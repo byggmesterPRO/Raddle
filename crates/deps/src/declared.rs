@@ -146,7 +146,7 @@ pub fn configuration_excludes<'a>(arena: &'a Bump, build: &'a Build) -> &'a [&'a
     let excludes = build
         .projects()
         .ids()
-        .flat_map(|project| configurations.of(project))
+        .flat_map(|project| configurations.of(project).chain(configurations.buildscript(project).configurations()))
         .map(|id| {
             ArenaVec::from_iter_in(
                 configurations

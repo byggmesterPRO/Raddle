@@ -201,7 +201,7 @@ fn plugin(
             };
             return Ok(CatalogPlugin {
                 id: id.to_owned(),
-                version: plain(alias, version.to_owned())?.into_required(),
+                version: plain(alias, version.to_owned())?.parts().0.to_owned(),
             });
         }
         PluginFile::Table { id, version } => (id, version),
@@ -209,7 +209,7 @@ fn plugin(
     let version = match version {
         None => String::new(),
         Some(VersionFile::Plain(version)) if version.is_empty() => version,
-        Some(VersionFile::Plain(version)) => plain(alias, version)?.into_required(),
+        Some(VersionFile::Plain(version)) => plain(alias, version)?.parts().0.to_owned(),
         Some(VersionFile::Reference { reference }) => {
             let reference = normalized(&reference);
             let index = names
@@ -217,7 +217,7 @@ fn plugin(
                 .map_err(|_| CatalogError::Version(reference))?;
             versions[index].parts().0.to_owned()
         }
-        Some(VersionFile::Rich(rich)) => VersionConstraint::default().configured(&rich).into_required(),
+        Some(VersionFile::Rich(rich)) => VersionConstraint::default().configured(&rich).parts().0.to_owned(),
     };
     let id = id.ok_or_else(|| CatalogError::PluginId {
         alias: alias.to_owned(),

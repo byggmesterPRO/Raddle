@@ -84,10 +84,6 @@ impl Projects {
         self.parent[id]
     }
 
-    pub(crate) fn ancestors(&self, id: ProjectId) -> impl Iterator<Item = ProjectId> {
-        iter::successors(self.parent[id], |&project| self.parent[project])
-    }
-
     fn build_root(&self, id: ProjectId) -> ProjectId {
         iter::successors(Some(id), |&project| self.parent[project])
             .last()

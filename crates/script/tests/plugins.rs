@@ -46,7 +46,7 @@ fn render((settings, build): (&str, &str)) -> String {
 }
 
 fn classpath(build: &Build) -> String {
-    let files = raddle_deps::files(build, build.configurations().script(Projects::ROOT));
+    let files = raddle_deps::files(build, build.configurations().buildscript(Projects::ROOT).classpath());
     files.map_or_else(
         |error| format!("error: {error}"),
         |files| {

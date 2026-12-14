@@ -31,6 +31,8 @@ pub use rules::{
 };
 pub use script::PluginError;
 pub(crate) use script::{PluginRequest, Resolution, Script, Scripts};
+pub use script::{Resolving, ScriptHandler};
+pub(crate) use version::banned;
 pub use version::{RichVersion, VersionConstraint};
 
 use super::{ConfigurationId, FilePattern, NotationError, ProjectId, Projects, TaskId, config};
@@ -238,50 +240,27 @@ impl Configurations {
     }
 
     #[must_use]
-    pub fn repositories(&self, project: ProjectId) -> &[Repository] {
-        self.repositories.get(project)
+    pub fn repositories(&self, project: ProjectId) -> (&[Repository], &[String]) {
+        (self.repositories.get(project), self.repository_names.get(project))
     }
 
     #[must_use]
-    pub fn repository_names(&self, project: ProjectId) -> &[String] {
-        self.repository_names.get(project)
-    }
-
-    #[must_use]
-    pub fn resolving(&self, id: ConfigurationId) -> (&[Repository], &[String]) {
+    pub fn resolving(&self, id: ConfigurationId) -> Resolving<'_> {
         let configuration = &self.declared[id];
         match configuration.script {
-            None => (
-                self.repositories(configuration.project),
-                self.repository_names(configuration.project),
-            ),
-            Some(script) => self.scripts.repositories(configuration.project, script),
+            None => {
+                let (repositories, names) = self.repositories(configuration.project);
+                (repositories, names, None)
+            }
+            Some(script) => self.scripts.resolving(configuration.project, script),
         }
     }
 
     #[must_use]
-    pub fn script_content(&self, id: ConfigurationId) -> Option<(&[Content], &[Exclusive])> {
-        let configuration = &self.declared[id];
-        configuration
-            .script
-            .map(|script| self.scripts.content(configuration.project, script))
-    }
-
-    #[must_use]
-    pub fn script(&self, project: ProjectId) -> ConfigurationId {
-        self.declared
-            .partition_point(|configuration| (configuration.project, configuration.is_script()) < (project, true))
-    }
-
-    pub fn resolve_plugins(
-        &self,
-        project: ProjectId,
-        found: impl FnMut(ConfigurationId) -> bool,
-    ) -> Result<(), PluginError> {
-        self.scripts.resolve((project, self.script(project)), found)
-    }
-
-    pub fn apply_plugins(&self, project: ProjectId) -> Result<(), PluginError> {
-        self.scripts.apply(project)
+    pub fn buildscript(&self, project: ProjectId) -> ScriptHandler<'_> {
+        let classpath = self
+            .declared
+            .partition_point(|configuration| (configuration.project, configuration.is_script()) < (project, true));
+        ScriptHandler::new(&self.scripts, (project, classpath))
     }
 }

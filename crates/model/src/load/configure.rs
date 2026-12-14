@@ -15,14 +15,14 @@ use script::{Buildscripts, Declaring};
 
 use super::{
     AttributeValue, Catalog, Configuration, ConfigurationId, Configurations, Dependency, FilePattern, LoadError,
-    LoadErrorKind, Module, Options, Path, ProjectId, Projects, ReferenceError, Repository, TaskId, VersionConstraint,
+    LoadErrorKind, Module, Options, Path, ProjectId, Projects, ReferenceError, Repository, TaskId,
     config,
     dependencies::StrategyFile,
     dependencies::{
         AttributesSchemaFile, BuildscriptFile, CatalogEntry, ComponentFile, ConfigurationFile, DependencyFile,
         DependencyNotation, ExclusiveFile, ModuleFile, RepositoryFile, ScriptFile, TransformFile,
     },
-    dependency::position,
+    dependency::{banned, position},
     dependency::{
         AttributeSchema, ComponentRule, Content, Exclusive, PluginRequest, Script, Scripts, Transform, Usage,
     },

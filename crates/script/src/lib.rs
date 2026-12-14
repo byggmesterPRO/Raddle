@@ -19,13 +19,14 @@ pub fn apply(build: &Build) -> Result<(), ScriptError> {
 
 fn classpath(build: &Build, project: ProjectId) -> Result<(), ScriptError> {
     let configurations = build.configurations();
-    configurations.resolve_plugins(project, |marker| raddle_deps::files(build, marker).is_ok())?;
-    let classpath = configurations.script(project);
+    let buildscript = configurations.buildscript(project);
+    buildscript.resolve(|marker| raddle_deps::files(build, marker).is_ok())?;
+    let classpath = buildscript.classpath();
     if configurations
         .dependencies(classpath)
         .any(|dependency| !matches!(dependency, Declared::Constraint { .. }))
     {
         raddle_deps::files(build, classpath)?;
     }
-    Ok(configurations.apply_plugins(project)?)
+    Ok(buildscript.apply()?)
 }

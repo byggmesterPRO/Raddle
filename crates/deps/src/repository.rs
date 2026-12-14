@@ -60,7 +60,8 @@ impl<'b> Repositories<'b> {
         let strategies = build.strategies();
         let configurations = build.configurations();
         let content = configurations
-            .script_content(configuration)
+            .resolving(configuration)
+            .2
             .unwrap_or_else(|| strategies.repository_content(project));
         Self {
             declared,

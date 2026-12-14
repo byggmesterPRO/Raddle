@@ -66,12 +66,13 @@ fn describe(build: &Build) -> String {
     let projects = build.projects();
     let configurations = build.configurations();
     let mut out = projects.ids().fold(String::new(), |mut out, project| {
+        let (repositories, names) = configurations.repositories(project);
         let described = writeln!(
             out,
             "{}: repositories {:?} {:?}, version {}, fromFirst {}, fromBuild {}, fromDot {}, gradle version {:?}",
             projects.path(project),
-            configurations.repository_names(project),
-            configurations.repositories(project),
+            names,
+            repositories,
             project_property(build, project, "version"),
             project_property(build, project, "fromFirst"),
             project_property(build, project, "fromBuild"),

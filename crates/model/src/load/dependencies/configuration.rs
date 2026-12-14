@@ -6,9 +6,15 @@ use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    AttributeValue, Compatibility, ConfigurationNoun, Exclude, Feature, JavaVersion, Name, StrategyFile, Usage,
+    AttributeValue, Compatibility, ConfigurationNoun, Exclude, JavaVersion, Name, StrategyFile, Usage,
     config::{COMPILE_CLASSPATH, RUNTIME_CLASSPATH, TEST_COMPILE_CLASSPATH, TEST_RUNTIME_CLASSPATH},
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Feature {
+    JavadocJar,
+    SourcesJar,
+}
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "kebab-case")]

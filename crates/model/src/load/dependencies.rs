@@ -19,7 +19,7 @@ use thiserror::Error;
 use toml::Spanned;
 
 use super::{
-    AttributeValue, CapabilityRequest, Compatibility, Credentials, Exclude, Feature, IvyRepository, IvyRoot,
+    AttributeValue, CapabilityRequest, Compatibility, Credentials, Exclude, IvyRepository, IvyRoot,
     JavaVersion, Module, ModuleDependency, NotationError, Repository, RichVersion, config,
     config::{
         DEFAULT_REPOSITORY_NAME, FLAT_DIR_NAME, GOOGLE_NAME, GOOGLE_URL, GRADLE_ARTIFACT_PATTERN, GRADLE_IVY_PATTERN,
@@ -39,7 +39,7 @@ pub use component::{
     CapabilityRulesFile, ComponentFile, DependencyRulesFile, FileRuleFile, FilesRulesFile, ModificationFile,
     RuleDependencyFile, RuleDependencyTable, VariantRuleFile,
 };
-pub use configuration::{ConfigurationFile, JavaFile};
+pub use configuration::{ConfigurationFile, Feature, JavaFile};
 pub use content::{ContentFile, ExclusiveFile};
 pub use credentials::CredentialsFile;
 pub use repository::RepositoryFile;

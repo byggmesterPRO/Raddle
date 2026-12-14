@@ -1,4 +1,6 @@
 mod error;
+mod handler;
+mod repository;
 
 use std::fmt::{self, Write};
 
@@ -7,13 +9,14 @@ use typed_index_collections::TiVec;
 
 pub use error::PluginError;
 use error::{InvalidRequest, Unrunnable};
+pub use handler::{Resolving, ScriptHandler};
+use repository::described;
 
 use super::{
     ConfigurationId, Content, Exclusive, IvyRepository, IvyRoot, ProjectId, Repository,
     config::{
-        self, CORE_NAMESPACE, CORE_SOURCE, FILE_SCHEME, GOOGLE_URL, MAVEN_CENTRAL_URL, MODULE_SEPARATOR, NOT_CORE,
-        NOT_FOUND, NOT_IN_NAMESPACE, PATH_SEPARATORS, PLUGIN_ID_SEPARATOR, PLUGIN_MARKER_SUFFIX, PLUGIN_PORTAL_URL,
-        REPOSITORIES_SOURCE, SEARCHED, UNRESOLVED_ARTIFACT, UNVERSIONED, URI_SEPARATOR,
+        self, CORE_NAMESPACE, CORE_SOURCE, MODULE_SEPARATOR, NOT_CORE, NOT_FOUND, NOT_IN_NAMESPACE, PLUGIN_ID_SEPARATOR,
+        PLUGIN_MARKER_SUFFIX, REPOSITORIES_SOURCE, SEARCHED, UNRESOLVED_ARTIFACT, UNVERSIONED,
     },
 };
 
@@ -106,13 +109,13 @@ impl PluginRequest {
 
     fn rejection(&self) -> Option<PluginError> {
         let invalid = match &self.resolution {
-            Resolution::Clarified(clarification) => InvalidRequest::Core(self.id.as_str().to_owned(), *clarification),
+            Resolution::Clarified(clarification) => InvalidRequest::Core(self.id.as_str().to_owned(), clarification),
             Resolution::Unknown => InvalidRequest::Unknown,
             Resolution::Different(existing) => InvalidRequest::Different(existing.as_str().to_owned()),
             Resolution::Module(problem) => {
                 return Some(PluginError::Module(
                     self.artifact.as_deref().unwrap_or_default().to_owned(),
-                    *problem,
+                    problem,
                 ));
             }
             Resolution::Core | Resolution::Unversioned | Resolution::Marker | Resolution::Classpath(_) => return None,
@@ -177,42 +180,6 @@ impl fmt::Display for PluginRequest {
     }
 }
 
-fn described<'a>(repository: &'a Repository, name: &'a str) -> impl fmt::Display + 'a {
-    fmt::from_fn(move |f| {
-        let path = match repository {
-            Repository::Remote(url, _)
-                if [MAVEN_CENTRAL_URL, GOOGLE_URL, PLUGIN_PORTAL_URL].contains(&url.as_str()) =>
-            {
-                return f.write_str(name);
-            }
-            Repository::Remote(url, _)
-            | Repository::Ivy(IvyRepository {
-                root: IvyRoot::Url(url),
-                ..
-            }) => return write!(f, "{name}({url})"),
-            Repository::FlatDir(dirs) => {
-                write!(f, "{name}(")?;
-                dirs.iter().enumerate().try_for_each(|(index, dir)| {
-                    let separator = if index == 0 { "" } else { ", " };
-                    write!(f, "{separator}{}", dir.display())
-                })?;
-                return f.write_char(')');
-            }
-            Repository::MavenLocal => return f.write_str(name),
-            Repository::Maven(path)
-            | Repository::Ivy(IvyRepository {
-                root: IvyRoot::Path(path),
-                ..
-            }) => path.to_string_lossy(),
-        };
-        write!(f, "{name}({FILE_SCHEME}")?;
-        path.split(PATH_SEPARATORS)
-            .filter(|part| !part.is_empty())
-            .try_for_each(|part| write!(f, "{part}{URI_SEPARATOR}"))?;
-        f.write_char(')')
-    })
-}
-
 #[derive(Debug)]
 pub(crate) struct Scripts {
     repositories: Rows<ProjectId, Repository>,
@@ -251,24 +218,21 @@ impl Scripts {
         }
     }
 
-    pub(crate) fn repositories(&self, project: ProjectId, script: Script) -> (&[Repository], &[String]) {
+    pub(crate) fn resolving(&self, project: ProjectId, script: Script) -> Resolving<'_> {
         let skipped = self.skipped(project, script);
-        (
-            &self.repositories.get(project)[skipped..],
-            &self.names.get(project)[skipped..],
-        )
-    }
-
-    pub(crate) fn content(&self, project: ProjectId, script: Script) -> (&[Content], &[Exclusive]) {
         let exclusive = if self.plugins[project] > 0 {
             &self.exclusive[..]
         } else {
             &[]
         };
-        (&self.contents.get(project)[self.skipped(project, script)..], exclusive)
+        (
+            &self.repositories.get(project)[skipped..],
+            &self.names.get(project)[skipped..],
+            Some((&self.contents.get(project)[skipped..], exclusive)),
+        )
     }
 
-    pub(crate) fn resolve(
+    fn resolve(
         &self,
         (project, classpath): (ProjectId, ConfigurationId),
         mut found: impl FnMut(ConfigurationId) -> bool,
@@ -277,7 +241,8 @@ impl Scripts {
         if plugins > 0 && !self.exclusive.is_empty() && self.repositories.get(project).len() > plugins {
             return Err(PluginError::Exclusive);
         }
-        let searched = self.repositories(project, Script::Marker);
+        let (repositories, names, _) = self.resolving(project, Script::Marker);
+        let searched = (repositories, names);
         let mut markers = (usize::from(classpath) + 1..).map(ConfigurationId::from);
         self.requests.get(project).iter().try_for_each(|request| {
             if let Some(rejection) = request.rejection() {
@@ -301,7 +266,7 @@ impl Scripts {
         })
     }
 
-    pub(crate) fn apply(&self, project: ProjectId) -> Result<(), PluginError> {
+    fn apply(&self, project: ProjectId) -> Result<(), PluginError> {
         self.requests.get(project).iter().try_for_each(PluginRequest::applying)
     }
 }

@@ -3,21 +3,17 @@ use toml::Spanned;
 
 use super::{
     BuildscriptFile, Catalog, DependencyNotation, ModuleDependency, Plugin, PluginError, PluginManagementFile,
-    PluginRequest, PluginSpec, ReferenceError, Rejected, Requested, Resolution, ScriptFile, applying,
+    PluginRequest, PluginSpec, ReferenceError, Rejected, Resolution, ScriptFile, applying,
     config::{CORE_APPLY, CORE_ARTIFACT, CORE_VERSION},
     core,
 };
-
-type Failure = (Rejected, SourceSpan);
-
-type Declared = (Requested, SourceSpan, usize);
 
 pub fn requests(
     specs: Vec<Spanned<PluginSpec>>,
     buildscript: BuildscriptFile,
     (catalog, management): (&Catalog, &PluginManagementFile),
     (applied, text): (Vec<Plugin>, &str),
-) -> Result<(Vec<Plugin>, ScriptFile), Failure> {
+) -> Result<(Vec<Plugin>, ScriptFile), (Rejected, SourceSpan)> {
     let declared = specs
         .into_iter()
         .map(|spec| {
@@ -27,7 +23,7 @@ pub fn requests(
                 .map(|requested| (requested, span, start))
                 .map_err(|rejected| (rejected, span))
         })
-        .collect::<Result<Vec<Declared>, Failure>>()?;
+        .collect::<Result<Vec<_>, _>>()?;
     duplicates(&declared, text)?;
     let requested = !declared.is_empty();
     declared
@@ -82,7 +78,10 @@ fn marker(
     Some(marker.map(DependencyNotation::Module))
 }
 
-fn duplicates(declared: &[Declared], text: &str) -> Result<(), Failure> {
+fn duplicates(
+    declared: &[((String, Option<String>, bool), SourceSpan, usize)],
+    text: &str,
+) -> Result<(), (Rejected, SourceSpan)> {
     declared
         .iter()
         .enumerate()

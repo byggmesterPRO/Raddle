@@ -1,11 +1,11 @@
-use std::marker::PhantomData;
+use std::{iter, marker::PhantomData};
 
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
     AttributeValue, BuildscriptFile, Catalog, Configuration, ConfigurationId, Content, Dependency, DependencyNotation,
     Exclusive, Failure, Link, Module, PluginRequest, ProjectId, Projects, Repository, RepositoryFile,
-    ResolutionStrategy, Scope, Script, ScriptFile, Scripts, StrategyFile, TaskId, Usage, VersionConstraint,
+    ResolutionStrategy, Scope, Script, ScriptFile, Scripts, StrategyFile, TaskId, Usage, banned,
     config::{BANNED_LOG4J, CLASSPATH_ATTRIBUTES, CLASSPATH_CONFIGURATION, DETACHED_CONFIGURATION},
 };
 
@@ -111,12 +111,18 @@ impl<'a> Buildscripts<'a, Declaring> {
     }
 
     fn ancestor(&self, project: ProjectId, request: &PluginRequest) -> Option<&PluginRequest> {
-        self.projects.ancestors(project).find_map(|ancestor| {
+        iter::successors(self.parent(project), |&parent| self.parent(parent)).find_map(|ancestor| {
             self.requests
                 .get(usize::from(ancestor))?
                 .iter()
                 .find(|known| known.provides(request))
         })
+    }
+
+    fn parent(&self, project: ProjectId) -> Option<ProjectId> {
+        self.projects
+            .ids()
+            .find(|&known| self.projects.children(known).contains(&project))
     }
 
     pub fn extend<E>(self, built: Result<Vec<Built>, E>) -> (Buildscripts<'a, Extended>, Result<Vec<Built>, E>) {
@@ -168,7 +174,7 @@ impl Buildscripts<'_, Extended> {
             let module = Module::new(group.to_owned(), name.to_owned());
             (
                 classpath,
-                Dependency::Constraint(module, VersionConstraint::banned(required, rejected), None),
+                Dependency::Constraint(module, banned(required, rejected), None),
             )
         }));
         let projects = self.projects;

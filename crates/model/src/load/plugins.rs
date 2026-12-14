@@ -67,10 +67,8 @@ pub enum PluginSpec {
     },
 }
 
-type Requested = (String, Option<String>, bool);
-
 impl PluginSpec {
-    fn requested(self, catalog: &Catalog) -> Result<Requested, Rejected> {
+    fn requested(self, catalog: &Catalog) -> Result<(String, Option<String>, bool), Rejected> {
         let (id, version, apply) = match self {
             Self::Id(id) => (id, None, true),
             Self::Request { id, version, apply } => (id, version, apply.unwrap_or(true)),
@@ -96,7 +94,7 @@ impl PluginSpec {
 pub fn applied(id: Spanned<String>) -> Result<Plugin, (Rejected, SourceSpan)> {
     let span = id.span().into();
     let id = id.into_inner();
-    core(&id).ok_or_else(|| (Rejected::Plugin(PluginError::Unknown(id)), span))
+    core(&id).ok_or((Rejected::Plugin(PluginError::Unknown(id)), span))
 }
 
 fn core(id: &str) -> Option<Plugin> {
@@ -166,12 +164,6 @@ impl Convention {
             PublicationKind::Ivy => Self::IvyPublications,
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Feature {
-    JavadocJar,
-    SourcesJar,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, EnumString, EnumIter, Display)]

@@ -48,8 +48,6 @@ struct EachPluginFile {
     use_module: Option<String>,
 }
 
-pub type Target<'m> = (Option<&'m str>, Option<&'m str>, Option<&'static str>);
-
 impl PluginManagementFile {
     pub fn checked(mut self, root: &FsPath) -> Result<Self, (Rejected, SourceSpan)> {
         self.plugins.iter().enumerate().try_for_each(|(index, spec)| {
@@ -82,7 +80,11 @@ impl PluginManagementFile {
         Ok(self)
     }
 
-    pub fn target<'m>(&'m self, id: &str, version: Option<&'m str>) -> Target<'m> {
+    pub fn target<'m>(
+        &'m self,
+        id: &str,
+        version: Option<&'m str>,
+    ) -> (Option<&'m str>, Option<&'m str>, Option<&'static str>) {
         let version = version.or_else(|| {
             self.plugins
                 .iter()
@@ -107,7 +109,7 @@ impl PluginManagementFile {
                 (
                     rule.use_version.as_deref().or(version),
                     module.map(|(notation, _)| notation).or(artifact),
-                    problem.or(module.and_then(|(_, problem)| problem)),
+                    problem.or_else(|| module.and_then(|(_, problem)| problem)),
                 )
             })
     }
@@ -123,9 +125,9 @@ impl PluginManagementFile {
 fn invalid(notation: &str) -> Option<&'static str> {
     let mut parts = notation.split(MODULE_SEPARATOR);
     let (group, version) = (parts.next(), parts.nth(1));
-    if !(1..=3).contains(&notation.matches(MODULE_SEPARATOR).count()) {
-        Some(MODULE_FORMAT)
-    } else {
+    if (1..=3).contains(&notation.matches(MODULE_SEPARATOR).count()) {
         (group.is_none_or(str::is_empty) || version.is_none_or(str::is_empty)).then_some(MODULE_EMPTY)
+    } else {
+        Some(MODULE_FORMAT)
     }
 }

@@ -22,10 +22,10 @@ mod strategy;
 
 use apply::TaskFiles;
 use catalog::CatalogFile;
-use dependencies::{DependencyFile, JavaFile};
+use dependencies::{DependencyFile, Feature, JavaFile};
 use file::{BuildFile, PublishingFile, SettingsFile, resolved};
 use init::{Init, Loaded};
-use plugins::{BaseFile, Convention, Feature, Plugin, PluginManagementFile, extension};
+use plugins::{BaseFile, Convention, Plugin, PluginManagementFile, extension};
 use toml::Spanned;
 
 use super::{
