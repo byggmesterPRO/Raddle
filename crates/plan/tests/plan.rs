@@ -404,3 +404,42 @@ const WIRED: &str = indoc! {r#"
 fn wired_outputs_schedule_their_producer_first_like_gradle() {
     assert_fixture_snapshot!(WIRED, render(WIRED, "", &["pack"], &[]));
 }
+
+const COMPOSITE: &str = indoc! {r#"
+    --- app/settings.toml
+    name = "app"
+    include-build = ["../lib"]
+    --- app/build.toml
+    [configurations.runtimeClasspath]
+    [dependencies]
+    runtimeClasspath = ["org.demo:lib:1.0"]
+    [tasks.build]
+    [tasks.dist]
+    type = "Copy"
+    from = [{ configuration = "runtimeClasspath" }]
+    into = "build/dist"
+    --- lib/settings.toml
+    name = "lib"
+    --- lib/build.toml
+    group = "org.demo"
+    [configurations.default]
+    artifacts = ["jar"]
+    [tasks.jar]
+    [tasks.build]
+"#};
+
+#[test]
+fn included_build_tasks_are_selected_by_build_path_like_gradle() {
+    let cases = [
+        vec!["dist"],
+        vec!["build"],
+        vec![":lib:build"],
+        vec!["li:jar"],
+        vec![":nope:build"],
+    ];
+    let out = cases
+        .iter()
+        .map(|requested| render(COMPOSITE, "app", requested, &[]))
+        .join("\n");
+    assert_fixture_snapshot!(COMPOSITE, out);
+}

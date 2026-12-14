@@ -1,6 +1,6 @@
 use fixedbitset::FixedBitSet;
 use itertools::Itertools;
-use raddle_model::{Build, OptionError, Path, ProjectId, Projects, SEPARATOR, TaskId};
+use raddle_model::{Build, OptionError, Path, ProjectId, Projects, SEPARATOR, TaskId, included_builds};
 
 use super::{
     config::{CONFIGURATION, CONFIGURATIONS},
@@ -72,10 +72,12 @@ impl<'a> Selector<'a> {
     fn child(&self, project: ProjectId, name: &str, request: Request) -> Result<ProjectId, PlanError> {
         let projects = self.build.projects();
         let children = || {
-            projects
-                .children(project)
-                .iter()
-                .map(|&child| (projects.path(child).name().unwrap_or_default(), child))
+            let builds = (project == Projects::ROOT).then(|| included_builds(projects));
+            builds
+                .into_iter()
+                .flatten()
+                .chain(projects.children(project).iter().copied())
+                .map(|child| (projects.path(child).name().unwrap_or_default(), child))
         };
         if let Some((_, child)) = children().find(|(child, _)| *child == name) {
             return Ok(child);

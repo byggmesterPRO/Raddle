@@ -255,7 +255,7 @@ impl<'a> ResolveState<'a> {
         };
         let main = self.dependency_reason(edge);
         fmt::from_fn(move |f| {
-            let custom = || main.as_deref().into_iter().chain(rules.iter().flatten().copied());
+            let custom = || main.as_deref().into_iter().chain(rules.iter().filter_map(|&(_, because)| because));
             match custom().count() {
                 0 => return Ok(()),
                 1 => f.write_str(" because of the following reason: ")?,

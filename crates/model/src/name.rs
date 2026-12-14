@@ -1,4 +1,4 @@
-use std::{borrow::Borrow, fmt, marker::PhantomData};
+use std::{borrow::Borrow, marker::PhantomData, path::PathBuf};
 
 use derive_more::Into;
 use itertools::Itertools;
@@ -8,19 +8,8 @@ use thiserror::Error;
 
 use super::{
     Path,
-    config::{FORBIDDEN, FORBIDDEN_AT_EDGE, GROUP_SEPARATOR, INCLUDE_HINT, SEPARATOR},
+    config::{FORBIDDEN, FORBIDDEN_AT_EDGE, INCLUDE_HINT, SEPARATOR},
 };
-
-pub(crate) fn implicit_group<'a>(path: &'a Path, root: &'a str) -> impl fmt::Display + 'a {
-    fmt::from_fn(move |f| {
-        let mut segments = path.segments();
-        if segments.next_back().is_none() {
-            return Ok(());
-        }
-        f.write_str(root)?;
-        segments.try_for_each(|segment| write!(f, "{GROUP_SEPARATOR}{segment}"))
-    })
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, IntoStaticStr, Display)]
 #[strum(serialize_all = "kebab-case")]
@@ -239,6 +228,24 @@ impl TryFrom<String> for Include {
             .map(Self)
             .map_err(IncludeError)
     }
+}
+
+#[derive(Debug, Error)]
+pub enum IncludedBuildError {
+    #[error("Included build '{}' does not exist.", .0.display())]
+    Missing(PathBuf),
+    #[error("Included build '{}' is not a directory.", .0.display())]
+    NotDirectory(PathBuf),
+    #[error("Included build {} has build name 'buildSrc' which cannot be used as it is a reserved name.", .0.display())]
+    ReservedName(PathBuf),
+    #[error(
+        "Included build {} has build path {path} which is the same as included build {}",
+        .dir.display(),
+        .existing.display()
+    )]
+    SamePath { dir: PathBuf, path: Path, existing: PathBuf },
+    #[error("Included build in {} has name '{name}' which is the same as a project of the main build.", .dir.display())]
+    ProjectName { dir: PathBuf, name: String },
 }
 
 pub fn validate(name: &str, description: &'static str) -> Result<(), NameError> {

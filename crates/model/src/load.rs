@@ -24,7 +24,7 @@ use apply::TaskFiles;
 use catalog::CatalogFile;
 use dependencies::DependencyFile;
 use file::{BuildFile, PublishingFile, SettingsFile};
-use init::{Init, Loaded};
+use init::{Init, Loaded, resolved};
 use plugin::{BaseFile, Convention, Feature, Plugin, extension};
 use toml::Spanned;
 
@@ -42,7 +42,7 @@ use super::{
         self, Catalog, CatalogPlugin, CatalogVersion, Dependency, Library, Options, RichVersion, VersionConstraint,
     },
     error::{self, Source},
-    name::{self, Name, Project},
+    name::{self, Name},
     project, publishing, resolution, task,
 };
 
@@ -120,9 +120,8 @@ fn layout(start: &FsPath) -> Result<project::Layout, LoadError> {
         }
         .into());
     }
-    let SettingsFile { name, include } = settings.map_or_default(|(_, settings)| settings);
-    let name = name.map_or_else(|| root_name(root), |name| Ok(Name::<Project>::into_string(name)))?;
-    project::Layout::new(root, name, include.into_iter().map(Into::into)).checked()
+    let definitions = file::definitions(root, settings.map_or_default(|(_, settings)| settings))?;
+    project::Layout::new(definitions)?.checked()
 }
 
 #[derive(Default)]
@@ -260,13 +259,6 @@ fn catalog(root: &FsPath) -> Result<Catalog, LoadError> {
         || Ok(Catalog::default()),
         |(_, file)| Catalog::try_from(file).map_err(LoadError::from),
     )
-}
-
-fn root_name(root: &FsPath) -> Result<String, LoadError> {
-    let name = root
-        .file_name()
-        .map_or_default(|name| name.to_string_lossy().into_owned());
-    name::validate(&name, "project name").map(|()| name).map_err(Into::into)
 }
 
 fn canonical(path: &FsPath) -> Result<PathBuf, LoadError> {

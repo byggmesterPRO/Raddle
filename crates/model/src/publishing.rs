@@ -1,11 +1,13 @@
 use std::{fmt, path::PathBuf};
 
+use itertools::Itertools;
 use serde::Deserialize;
 use typed_index_collections::TiVec;
 
 use super::{
-    ConfigurationId, Configurations, ProjectId, PublicationId, RepositoryId,
+    ConfigurationId, Configurations, ProjectId, Projects, PublicationId, RepositoryId,
     config::{IDENTIFIER_CHARACTERS, JAVA_VARIANTS, MODULE_SEPARATOR},
+    included_builds,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -190,6 +192,18 @@ impl Publications {
     #[must_use]
     pub fn implicit(&self, project: ProjectId) -> Coordinates<'_> {
         self.implicit[project].coordinates()
+    }
+
+    #[must_use]
+    pub fn composite_substitute(&self, projects: &Projects, group: &str, name: &str) -> Option<ProjectId> {
+        included_builds(projects)
+            .flat_map(|root| projects.ids().filter(move |&project| projects.is_within(project, root)))
+            .filter(|&project| {
+                let Coordinates { group: known, artifact, .. } = self.implicit(project);
+                known == group && artifact == name
+            })
+            .exactly_one()
+            .ok()
     }
 
     pub fn of(&self, project: ProjectId) -> impl Iterator<Item = PublicationId> {

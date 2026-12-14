@@ -144,7 +144,7 @@ impl Loaded {
     }
 }
 
-fn resolved(current: &FsPath, script: &FsPath) -> PathBuf {
+pub fn resolved(current: &FsPath, script: &FsPath) -> PathBuf {
     current
         .join(script)
         .components()

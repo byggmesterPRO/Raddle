@@ -1,11 +1,13 @@
 use std::slice;
 
-use raddle_model::{ArtifactSelection, ComponentRequest, PlatformCategory, RuleTarget, Substitute};
+use raddle_model::{ArtifactSelection, ComponentRequest, PlatformCategory, ProjectId, RuleTarget, Substitute};
 use smallvec::SmallVec;
 
 use super::{
     config::{CATEGORY_ATTRIBUTE, ENFORCED_PLATFORM, JAR_EXTENSION, REGULAR_PLATFORM},
-    descriptor::{Artifact, Attribute, AttributeValue, Dependency, Target, declared_attribute, selectors},
+    descriptor::{
+        Artifact, Attribute, AttributeValue, Dependency, SelectionCause, Target, declared_attribute, selectors,
+    },
     entities::Rule,
     state::{Converted, ResolveState},
     version::Requested,
@@ -39,12 +41,17 @@ impl<'a> ResolveState<'a> {
             }
             None => (forced, forced.is_some()),
         };
-        let mut reasons = SmallVec::<[Option<&'a str>; 2]>::new();
+        let mut reasons = SmallVec::<[Reason<'a>; 2]>::new();
         if let Some((_, substitution, _)) = substituted {
-            reasons.push(substitution.because.as_deref());
+            reasons.push((SelectionCause::SelectedByRule, substitution.because.as_deref()));
         }
         let ruled = self.ruled(requested, target, &mut reasons);
-        let Some(target) = ruled.map_or(target, |(ruled, _)| Some(ruled)) else {
+        let target = ruled.map_or(target, |(ruled, _)| Some(ruled));
+        let composite = self.composite(target.unwrap_or(requested));
+        if composite.is_some() {
+            reasons.push((SelectionCause::CompositeBuild, None));
+        }
+        let Some(target) = composite.map(Target::Project).or(target) else {
             return (dependency, false, Rule::Unruled);
         };
         let (attributes, capabilities, artifacts) = match substituted {
@@ -90,7 +97,7 @@ impl<'a> ResolveState<'a> {
         &self,
         requested: Target<'a>,
         target: Option<Target<'a>>,
-        reasons: &mut SmallVec<[Option<&'a str>; 2]>,
+        reasons: &mut SmallVec<[Reason<'a>; 2]>,
     ) -> Option<Ruled<'a>> {
         let Target::Module { module, .. } = requested else {
             return None;
@@ -116,14 +123,25 @@ impl<'a> ResolveState<'a> {
                         version: Requested::Declared(version),
                     },
                 };
-                reasons.push(rule.because.as_deref());
+                reasons.push((SelectionCause::SelectedByRule, rule.because.as_deref()));
                 let cleared = matches!(chosen, RuleTarget::Module(..)) || matches!(current, Some(Target::Project(_)));
                 Some((next, cleared))
             })
     }
+
+    fn composite(&self, target: Target<'a>) -> Option<ProjectId> {
+        let Target::Module { module, .. } = target else {
+            return None;
+        };
+        self.build
+            .publications()
+            .composite_substitute(self.build.projects(), module.group, module.name)
+    }
 }
 
 type Ruled<'a> = (Target<'a>, bool);
+
+type Reason<'a> = (SelectionCause, Option<&'a str>);
 
 pub type Substituted<'a> = (&'a Dependency<'a>, bool, Rule<'a>);
 

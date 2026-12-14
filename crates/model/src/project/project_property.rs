@@ -105,8 +105,8 @@ fn value(build: &Build, project: ProjectId, property: ProjectProperty) -> Value<
         ProjectProperty::Path => Value::Text(projects.path(project).as_ref()),
         ProjectProperty::ProjectDir => Value::Directory(projects.dir(project)),
         ProjectProperty::Properties => Value::Elided,
-        ProjectProperty::RootDir => Value::Directory(projects.dir(Projects::ROOT)),
-        ProjectProperty::RootProject => Value::Project(Projects::ROOT),
+        ProjectProperty::RootDir => Value::Directory(projects.dir(projects.build_root(project))),
+        ProjectProperty::RootProject => Value::Project(projects.build_root(project)),
         ProjectProperty::Status => assigned(Value::Text(projects.status(project))),
         ProjectProperty::Subprojects => Value::Projects {
             of: project,
@@ -138,11 +138,7 @@ fn shown<'a>(projects: &'a Projects, value: Value<'a>) -> impl Display {
 }
 
 fn group(f: &mut fmt::Formatter<'_>, projects: &Projects, project: ProjectId) -> fmt::Result {
-    write!(
-        f,
-        "{}",
-        implicit_group(projects.path(project), projects.name(Projects::ROOT))
-    )
+    write!(f, "{}", implicit_group(projects, project))
 }
 
 fn children(f: &mut fmt::Formatter<'_>, projects: &Projects, children: &[ProjectId]) -> fmt::Result {

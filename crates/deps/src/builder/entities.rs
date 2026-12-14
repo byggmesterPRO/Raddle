@@ -4,7 +4,7 @@ use derive_more::{From, Into};
 use raddle_model::{ConfigurationId, ProjectId};
 
 use super::{
-    descriptor::{Attribute, Capability, Coordinates, Dependency, Metadata, Target},
+    descriptor::{Attribute, Capability, Coordinates, Dependency, Metadata, SelectionCause, Target},
     exclude::ExcludeSpec,
     version::Constraint,
 };
@@ -222,7 +222,7 @@ pub struct EdgeState<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rule<'a> {
     Unruled,
-    Selected(&'a [Option<&'a str>]),
+    Selected(&'a [(SelectionCause, Option<&'a str>)]),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

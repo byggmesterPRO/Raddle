@@ -270,6 +270,7 @@ pub enum SelectionCause {
     Constraint,
     ByAncestor,
     Rejection,
+    CompositeBuild,
 }
 
 impl SelectionCause {
@@ -289,6 +290,7 @@ impl SelectionCause {
             Self::Constraint => "By constraint",
             Self::ByAncestor => "By ancestor",
             Self::Rejection => "Rejection",
+            Self::CompositeBuild => "By composite build",
         }
     }
 }

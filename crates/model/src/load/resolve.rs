@@ -145,7 +145,7 @@ impl Declared {
                         })?
                     }
                 };
-                relations[Relation::DependsOn].extend(wired(&spec, configurations));
+                relations[Relation::DependsOn].extend(wired(&spec, configurations, (projects, &publications)));
                 Ok::<_, LoadError>((spec, relations))
             })
             .process_results(|specs| specs.unzip())?;
@@ -189,10 +189,7 @@ fn task(
     let name = parsed.name().ok_or(ReferenceError::Root)?;
     let owner = match parsed.parent() {
         None => from,
-        Some(parent) => {
-            let parent = projects.path(from).absolute(parent);
-            projects.find(&parent).ok_or(ReferenceError::Project(parent))?
-        }
+        Some(parent) => projects.find(from, parent)?,
     };
     let (start, end): (usize, usize) = (
         project.partition_point(|&id| id < owner).into(),

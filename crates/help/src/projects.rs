@@ -3,8 +3,8 @@ use std::{
     path::MAIN_SEPARATOR,
 };
 
-use raddle_model::{Build, Builtin, Path, ProjectId, Projects, SEPARATOR};
-use raddle_text::{capitalized, heading, tree};
+use raddle_model::{Build, Builtin, Path, ProjectId, Projects, SEPARATOR, included_builds};
+use raddle_text::{capitalized, forest, heading, tree};
 use smallvec::SmallVec;
 
 use super::config::COMMAND;
@@ -41,6 +41,17 @@ pub fn report(out: &mut impl Write, build: &Build, project: ProjectId) -> fmt::R
         let relative = projects.dir(id).strip_prefix(root).unwrap_or_else(|_| projects.dir(id));
         writeln!(out, "{} - {MAIN_SEPARATOR}{}", projects.display(id), relative.display())
     })?;
+    let builds = included_builds(projects).collect::<SmallVec<[ProjectId; 8]>>();
+    if !builds.is_empty() && (project == Projects::ROOT || builds.contains(&project)) {
+        let (listed, _) = forest(
+            builds.iter().copied(),
+            [],
+            |_| None::<ProjectId>,
+            |_| [].iter().copied(),
+            |out, build, _| write!(out, "Included build '{}'", projects.path(build)),
+        );
+        write!(out, "\nIncluded builds:\n\n{listed}")?;
+    }
     let example = children.first().copied().unwrap_or(project);
     let tasks = Builtin::Tasks.name();
     let separator = if AsRef::<str>::as_ref(projects.path(example)).ends_with(SEPARATOR) {

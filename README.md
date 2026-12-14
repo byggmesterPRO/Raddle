@@ -81,7 +81,7 @@ raddle build -x test --parallel --continue
 - [ ] `distribution` plugin: `distZip`, `distTar`, `installDist`, `assembleDist` and the application's distribution
 - [ ] java toolchains
 - [ ] configuration cache
-- [ ] composite builds
+- [x] composite builds: `include-build` in `settings.toml` with directories or `{ path, name }` tables, build paths in task selection (`:lib:jar`) and the `projects` report, project and task references resolved within each build, automatic substitution of module dependencies by the projects of included builds with the `By composite build` reason, the producing tasks wired before the consumer, and gradle's included build errors
 - [ ] daemon, file watching, continuous build
 - [x] log levels `-q`, `-w`, `-i`, `-d` with the last one winning, and `org.gradle.logging.level`
 - [ ] rich console, info and debug logging

@@ -1,11 +1,13 @@
 mod application;
 mod notation;
 mod publishing;
+mod settings;
 mod split;
 
 pub use application::ApplicationFile;
 pub use notation::Unresolved;
 pub use publishing::{Publishing, PublishingFile, publications};
+pub use settings::{SettingsFile, definitions};
 pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
@@ -21,16 +23,21 @@ use toml::Spanned;
 
 use super::{
     Action, Command, Compatibility, Compile, ConfigurationId, Convention, FilePattern, FileSource, Javadoc, Launch,
-    LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation, Repository, Scope,
-    StartScripts, TaskId, TaskSpec, config,
+    LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation, Repository,
+    Scope, StartScripts, TaskId, TaskSpec, config,
     dependencies::{
         AttributesSchemaFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile, JavaFile,
         LockingFile, ModuleFile, RepositoryFile, TransformFile,
     },
     error::MissingValue,
-    name::{Configuration as ConfigurationNoun, Include, Name, Project, Task, TaskProperty, TaskType, implicit_group},
+    name::{
+        self, Configuration as ConfigurationNoun, Include, IncludedBuildError, Name, Project, Task, TaskProperty,
+        TaskType,
+    },
     plugin::{BaseFile, PluginRequest},
+    project::{Definition, implicit_group},
     publishing::{Component, Identity, Publication, Publications, PublishingRepository, RepositoryRoot},
+    read, resolved,
     task::{Implementation, OnlyIf},
 };
 
@@ -44,14 +51,6 @@ const _: () = assert!(
 pub type Reference = Spanned<String>;
 
 pub type Relations = EnumMap<Relation, Vec<TaskId>>;
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SettingsFile {
-    pub name: Option<Name<Project>>,
-    #[serde(default)]
-    pub include: Vec<Include>,
-}
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]

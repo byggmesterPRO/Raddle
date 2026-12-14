@@ -11,7 +11,7 @@ use thiserror::Error;
 use super::{
     Path,
     config::IDENTIFIER_PATTERN,
-    name::{NameError, TaskProperty, TaskType},
+    name::{IncludedBuildError, NameError, TaskProperty, TaskType},
 };
 
 pub type Source = NamedSource<String>;
@@ -68,6 +68,9 @@ pub enum LoadErrorKind {
     #[error(transparent)]
     #[diagnostic(code(raddle::root_name))]
     RootName(#[from] NameError),
+    #[error(transparent)]
+    #[diagnostic(code(raddle::included_build))]
+    IncludedBuild(#[from] IncludedBuildError),
     #[error("Could not set unknown property '{property}' for task '{task}' of type {}.", .task_type.qualified())]
     #[diagnostic(code(raddle::unknown_property))]
     UnknownProperty {
@@ -183,8 +186,8 @@ pub enum ReferenceError {
     Empty,
     #[error("The root path is not a valid task path")]
     Root,
-    #[error("Project with path '{0}' not found in build ':'.")]
-    Project(Path),
+    #[error("Project with path '{0}' not found in build '{1}'.")]
+    Project(Path, String),
     #[error("Task with name '{name}' not found in {project}.")]
     Task { name: String, project: String },
     #[error("Configuration with name '{0}' not found.")]
