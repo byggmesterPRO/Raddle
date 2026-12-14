@@ -3,6 +3,7 @@ mod detect;
 mod error;
 mod events;
 mod filter;
+mod framework;
 mod html;
 mod results;
 mod xml;
@@ -16,23 +17,33 @@ use std::{
 };
 
 use config::{
-    CLASS_OPTION, INDEX_FILE, LAUNCHER, METHODS_OPTION, REPORT_PREFIX, REPORTS_OPTION, SAFE_REPLACEMENT, STALE_PREFIX,
-    UNSAFE_CHARACTERS, XML_EXTENSION,
+    CLASS_OPTION, ENGINE_OPTION, EXCLUDE_TAG_OPTION, INCLUDE_TAG_OPTION, INDEX_FILE, LAUNCHER, METHODS_OPTION,
+    REPORT_PREFIX, REPORTS_OPTION, SAFE_REPLACEMENT, STALE_PREFIX, UNSAFE_CHARACTERS, XML_EXTENSION,
 };
 
 pub use error::{Launcher, TestError, Unavailable};
 pub use events::{failures, summary};
 pub use filter::Filter;
+pub use framework::Framework;
 pub use results::{Launched, Results};
 
 pub fn launcher(
     dirs: &[PathBuf],
-    filter: Filter<'_>,
+    (filter, (framework, includes, excludes)): (Filter<'_>, (Framework, &[String], &[String])),
     reports: &Path,
     mut argument: impl FnMut(fmt::Arguments<'_>) -> io::Result<()>,
 ) -> io::Result<usize> {
     LAUNCHER.iter().try_for_each(|word| argument(format_args!("{word}")))?;
     argument(format_args!("{REPORTS_OPTION}{}", reports.display()))?;
+    if let Some(engine) = framework.engine() {
+        argument(format_args!("{ENGINE_OPTION}{engine}"))?;
+    }
+    includes
+        .iter()
+        .try_for_each(|tag| argument(format_args!("{INCLUDE_TAG_OPTION}{tag}")))?;
+    excludes
+        .iter()
+        .try_for_each(|tag| argument(format_args!("{EXCLUDE_TAG_OPTION}{tag}")))?;
     if let Some(methods) = filter.methods() {
         argument(format_args!("{METHODS_OPTION}{methods}"))?;
     }

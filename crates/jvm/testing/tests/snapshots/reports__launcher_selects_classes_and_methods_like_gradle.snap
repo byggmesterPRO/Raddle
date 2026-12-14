@@ -1,5 +1,5 @@
 ---
-source: crates/testing-jvm/tests/reports.rs
+source: crates/jvm/testing/tests/reports.rs
 description: "--- classes/app/Calculator.class\n--- classes/app/CalculatorTest.class\n--- classes/app/CalculatorTest$1.class\n--- classes/app/CalculatorTest$Nested.class\n--- classes/app/notes.txt\n--- classes/module-info.class\n--- classes/other/SlowTest.class\n"
 ---
 [] selects 4:
@@ -26,6 +26,8 @@ execute
 --config=junit.platform.output.capture.stdout=true
 --config=junit.platform.output.capture.stderr=true
 --reports-dir=reports
+--include-engine=junit-vintage
+--include-tag=app.Fast
 --include-methodname=^(?=(?:(?:[^#]*\.)?(?=[^.#]*#)(?:CalculatorTest\.adds(?:\$[^#]*)?#.*|CalculatorTest[.#]adds)|(?:[^#]*divides(?:\$[^#]*)?#.*|.*divides))$)(?!(?:(?:[^#]*Slow[^#]*#.*|.*Slow.*))$).*$
 --select-class=app.Calculator
 --select-class=app.CalculatorTest$Nested
@@ -41,5 +43,7 @@ execute
 --config=junit.platform.output.capture.stdout=true
 --config=junit.platform.output.capture.stderr=true
 --reports-dir=reports
+--include-engine=testng
+--exclude-tag=slow
 --include-methodname=^(?=(?:(?:other\.[^#]*(?:\$[^#]*)?#.*|other[.#].*))$)(?!(?:(?:[^#]*Slow[^#]*#.*|.*Slow.*))$).*$
 --select-class=other.SlowTest

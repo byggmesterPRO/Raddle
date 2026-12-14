@@ -49,6 +49,8 @@ pub enum TaskProperty {
     TestClassesDirs,
     Reports,
     Filter,
+    #[strum(serialize = "testFramework")]
+    TestFramework,
     #[strum(serialize = "ignoreFailures")]
     IgnoreFailures,
 }
@@ -156,6 +158,7 @@ impl TaskType {
                 TaskProperty::JavaLauncher,
                 TaskProperty::Reports,
                 TaskProperty::Filter,
+                TaskProperty::TestFramework,
                 TaskProperty::IgnoreFailures,
             ],
         }

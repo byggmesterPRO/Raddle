@@ -1,7 +1,7 @@
 use std::{error::Error, fs, iter, path::Path, time::UNIX_EPOCH};
 
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
-use raddle_testing_jvm::{Filter, Launched, failures, launcher, summary, verdict, write};
+use raddle_testing_jvm::{Filter, Framework, Launched, failures, launcher, summary, verdict, write};
 
 const CLASSES: &str = indoc! {"
     --- classes/app/Calculator.class
@@ -18,11 +18,18 @@ fn launcher_selects_classes_and_methods_like_gradle() {
     let dir = unpack(CLASSES).expect("fixture unpacks");
     let classes = [dir.path().join("classes")];
     let excludes = ["*Slow*".to_owned()];
-    let runs = [&[][..], &["CalculatorTest.adds", "*divides"][..], &["other.*"][..]].map(|command_line| {
+    let (categories, groups) = (["app.Fast".to_owned()], ["slow".to_owned()]);
+    let frameworks = [
+        (Framework::JUnitPlatform, &[][..], &[][..]),
+        (Framework::JUnit, &categories[..], &[][..]),
+        (Framework::TestNg, &[][..], &groups[..]),
+    ];
+    let runs = [&[][..], &["CalculatorTest.adds", "*divides"][..], &["other.*"][..]];
+    let runs = runs.into_iter().zip(frameworks).map(|(command_line, framework)| {
         let mut arguments = Vec::new();
         let selected = launcher(
             &classes,
-            Filter::new((&[], &excludes), command_line),
+            (Filter::new((&[], &excludes), command_line), framework),
             Path::new("reports"),
             |argument| {
                 arguments.push(argument.to_string());
@@ -32,7 +39,7 @@ fn launcher_selects_classes_and_methods_like_gradle() {
         .expect("classes are scanned");
         format!("{command_line:?} selects {selected}:\n{}", arguments.join("\n"))
     });
-    assert_fixture_snapshot!(CLASSES, runs.join("\n\n"));
+    assert_fixture_snapshot!(CLASSES, runs.collect::<Vec<_>>().join("\n\n"));
 }
 
 const RESULTS: &str = indoc! {r#"

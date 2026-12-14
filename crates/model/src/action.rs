@@ -251,7 +251,7 @@ impl Hash for Action {
                 [test.classes(), test.classpath()]
                     .iter()
                     .for_each(|files| sources(state, files));
-                (test.includes(), test.excludes(), test.ignores_failures()).hash(state);
+                (test.filter(), test.framework(), test.ignores_failures()).hash(state);
             }
         }
     }

@@ -64,3 +64,8 @@ pub(crate) const ESCAPE: char = '\\';
 pub(crate) const FAILED: &str = "FAILED";
 pub(crate) const LOCATION_PREFIX: &str = " at ";
 pub(crate) const DISPLAY_NAME: &str = "display-name: ";
+pub(crate) const ENGINE_OPTION: &str = "--include-engine=";
+pub(crate) const INCLUDE_TAG_OPTION: &str = "--include-tag=";
+pub(crate) const EXCLUDE_TAG_OPTION: &str = "--exclude-tag=";
+pub(crate) const VINTAGE_ENGINE: &str = "junit-vintage";
+pub(crate) const TESTNG_ENGINE: &str = "testng";

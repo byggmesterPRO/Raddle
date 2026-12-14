@@ -2423,6 +2423,7 @@ dependencies = [
  "raddle-option",
  "raddle-rows",
  "raddle-testing",
+ "raddle-testing-jvm",
  "raddle-text",
  "raddle-toolchain",
  "regex",

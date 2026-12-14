@@ -22,7 +22,7 @@ use application::Launching;
 use copy::{Copying, SpecFile};
 use notation::{FileNotation, Notations, files};
 use split::OptionsFile;
-use testing::{FilterFile, ReportsFile, Testing};
+use testing::{FilterFile, FrameworkFile, ReportsFile, Testing};
 
 use std::{collections::BTreeMap, time::Duration};
 
@@ -113,6 +113,7 @@ pub struct TaskFile {
     test_classes_dirs: Notations,
     reports: Option<ReportsFile>,
     filter: Option<FilterFile>,
+    test_framework: Option<FrameworkFile>,
     ignore_failures: Option<bool>,
     #[serde(default)]
     inputs: Vec<FileNotation<FilePattern>>,
@@ -201,6 +202,7 @@ impl TaskFile {
             test_classes_dirs,
             reports,
             filter,
+            test_framework,
             ignore_failures,
             inputs,
             sources,
@@ -248,6 +250,7 @@ impl TaskFile {
         self.test_classes_dirs = test_classes_dirs.or(self.test_classes_dirs);
         self.reports = ReportsFile::merged(self.reports, reports);
         self.filter = filter.or(self.filter);
+        self.test_framework = test_framework.or(self.test_framework);
         self.ignore_failures = ignore_failures.or(self.ignore_failures);
         self.inputs.extend(inputs);
         self.sources.extend(sources);
