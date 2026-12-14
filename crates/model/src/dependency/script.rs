@@ -1,16 +1,20 @@
+mod error;
+
 use std::fmt::{self, Write};
 
 use raddle_rows::Rows;
-use thiserror::Error;
 use typed_index_collections::TiVec;
+
+pub use error::PluginError;
+use error::{InvalidRequest, Unrunnable};
 
 use super::{
     ConfigurationId, Content, Exclusive, IvyRepository, IvyRoot, ProjectId, Repository,
     config::{
-        CORE_NAMESPACE, CORE_SOURCE, DIFFERENT_ON_CLASSPATH, EXCLUSIVE_PLUGIN_REPOSITORIES, FILE_SCHEME, GOOGLE_URL,
+        self, CORE_NAMESPACE, CORE_SOURCE, FILE_SCHEME, GOOGLE_URL,
         MAVEN_CENTRAL_URL, MODULE_SEPARATOR, NOT_CORE, NOT_FOUND, NOT_IN_NAMESPACE, PATH_SEPARATORS,
         PLUGIN_ID_SEPARATOR, PLUGIN_MARKER_SUFFIX, PLUGIN_PORTAL_URL, REPOSITORIES_SOURCE, SEARCHED,
-        UNKNOWN_ON_CLASSPATH, UNRESOLVED_ARTIFACT, UNRUNNABLE, UNVERSIONED, URI_SEPARATOR,
+        UNRESOLVED_ARTIFACT, UNVERSIONED, URI_SEPARATOR,
     },
 };
 
@@ -19,46 +23,6 @@ pub(crate) enum Script {
     Classpath,
     Marker,
 }
-
-#[derive(Debug, Error)]
-pub enum PluginError {
-    #[error("Plugin with id '{0}' not found.")]
-    Unknown(String),
-    #[error("plugin id '{0}' is invalid: {1}")]
-    Id(String, String),
-    #[error("plugin version '' is invalid: {0}")]
-    Version(&'static str),
-    #[error("Plugin with id '{0}' was already requested at line {1}")]
-    Duplicate(String, usize),
-    #[error("Cannot provide multiple default versions for the same plugin.")]
-    DefaultVersion,
-    #[error("Cannot apply a plugin from within a pluginManagement block.")]
-    ManagementApply,
-    #[error("Invalid format: '{0}'. {1}")]
-    Module(String, &'static str),
-    #[error("{EXCLUSIVE_PLUGIN_REPOSITORIES}")]
-    Exclusive,
-    #[error("Error resolving plugin {0}")]
-    Resolving(String, #[source] InvalidRequest),
-    #[error("{0}")]
-    NotFound(String),
-    #[error("An exception occurred applying plugin request {0}")]
-    Apply(String, #[source] Unrunnable),
-}
-
-#[derive(Debug, Error)]
-pub enum InvalidRequest {
-    #[error("Plugin '{0}' is a core Gradle plugin, {1}")]
-    Core(String, &'static str),
-    #[error("{UNKNOWN_ON_CLASSPATH}")]
-    Unknown,
-    #[error("{DIFFERENT_ON_CLASSPATH} ({0}).")]
-    Different(String),
-}
-
-#[derive(Debug, Error)]
-#[error("{UNRUNNABLE} '{0}' cannot be applied.")]
-pub struct Unrunnable(String);
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Resolution {
