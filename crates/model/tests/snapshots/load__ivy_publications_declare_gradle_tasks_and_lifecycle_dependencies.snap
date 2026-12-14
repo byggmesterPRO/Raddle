@@ -8,7 +8,7 @@ current: :
 :build DependsOn=:assemble DependsOn=:check
 :buildDependents DependsOn=:build
 :buildNeeded DependsOn=:build
-:check
+:check DependsOn=:test
 :classes DependsOn=:compileJava DependsOn=:processResources
 :clean
 :cleanAssemble
@@ -43,6 +43,7 @@ current: :
 :cleanPublishMavenJavaPublicationToMavenRepository
 :cleanPublishToMavenLocal
 :cleanTasks
+:cleanTest
 :cleanTestClasses
 :compileJava
 :compileTestJava DependsOn=:compileJava DependsOn=:processResources
@@ -69,4 +70,5 @@ current: :
 :publishMavenJavaPublicationToMavenRepository DependsOn=:generateMetadataFileForMavenJavaPublication DependsOn=:generatePomFileForMavenJavaPublication DependsOn=:jar
 :publishToMavenLocal DependsOn=:publishMavenJavaPublicationToMavenLocal
 :tasks
+:test DependsOn=:classes DependsOn=:compileJava DependsOn=:compileTestJava DependsOn=:processResources DependsOn=:processTestResources DependsOn=:testClasses ShouldRunAfter=:jar
 :testClasses DependsOn=:compileTestJava DependsOn=:processTestResources

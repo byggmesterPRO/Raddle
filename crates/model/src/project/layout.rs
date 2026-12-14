@@ -1,6 +1,42 @@
 use std::{collections::btree_map::Entry, iter, path::Path as FsPath};
 
-use super::{BUILD_SRC, LoadError, LoadErrorKind, Located, NameError, Path, Settings, identity};
+use derive_more::Into;
+use serde::Deserialize;
+use thiserror::Error;
+
+use super::{
+    LoadError, LoadErrorKind, Located, NameError, Path, Settings, identity,
+    config::{BUILD_SRC, INCLUDE_HINT, SEPARATOR},
+    name::{Noun, Project, validate},
+};
+
+#[derive(Debug, Error)]
+#[error("{0} {INCLUDE_HINT}")]
+pub struct IncludeError(NameError);
+
+#[derive(Debug, Deserialize, Into)]
+#[serde(try_from = "String")]
+pub struct Include(Path);
+
+impl TryFrom<String> for Include {
+    type Error = IncludeError;
+
+    fn try_from(text: String) -> Result<Self, IncludeError> {
+        let text = text
+            .strip_prefix(SEPARATOR)
+            .unwrap_or(&text)
+            .trim_end_matches(SEPARATOR);
+        if text.is_empty() {
+            return Ok(Self(Path::ROOT));
+        }
+        text.split(SEPARATOR)
+            .try_fold(Path::ROOT, |path, segment| {
+                validate(segment, Project::DESCRIPTION).map(|()| path.child(segment))
+            })
+            .map(Self)
+            .map_err(IncludeError)
+    }
+}
 
 pub(super) fn locate(settings: Settings, located: &mut Located) -> Result<(Path, String), LoadError> {
     let (build, root, name, include) = settings;

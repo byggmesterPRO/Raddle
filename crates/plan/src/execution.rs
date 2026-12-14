@@ -97,6 +97,11 @@ impl<'a> ExecutionPlan<'a> {
     }
 
     #[must_use]
+    pub fn tests(&self, node: NodeId) -> &[&'a str] {
+        self.task(node).map_or_default(|task| self.requested.tests(task))
+    }
+
+    #[must_use]
     pub fn invocation(&self, node: NodeId) -> Option<&Invocation<'a>> {
         self.task(node).and_then(|task| self.requested.invocation(task))
     }

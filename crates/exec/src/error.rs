@@ -6,6 +6,7 @@ use raddle_copy::CopyError;
 use raddle_deps::ResolveError;
 use raddle_model::{Calculation, MissingValue, Path};
 use raddle_publish::PublishError;
+use raddle_testing_jvm::TestError;
 use thiserror::Error;
 
 #[derive(Debug, Error, Diagnostic)]
@@ -55,6 +56,8 @@ pub enum ActionError {
     Resolve(#[from] ResolveError),
     #[error(transparent)]
     Publish(#[from] PublishError),
+    #[error(transparent)]
+    Test(#[from] TestError),
     #[error("Timeout has been exceeded")]
     Timeout,
     #[error(transparent)]

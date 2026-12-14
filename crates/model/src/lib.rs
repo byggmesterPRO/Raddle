@@ -16,7 +16,7 @@ mod publishing;
 mod resolution;
 mod task;
 
-pub use action::{Action, Command, Copied, Role};
+pub use action::{Action, Command, Copied};
 pub use config::{BUILD_FILE, IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR, SETTINGS_FILE};
 pub use dependency::{
     Addition, ArtifactSelection, AttributeRule, AttributeSchema, AttributeValue, CapabilityRequest, CapabilityRules,
@@ -27,9 +27,10 @@ pub use dependency::{
     VersionConstraint,
 };
 pub use error::{CatalogError, LoadError, LoadErrorKind, MissingValue, NotationError, ReferenceError};
-pub use java::{Calculation, Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Toolchain};
+pub use java::{Calculation, Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Test, Toolchain};
 pub(crate) use java::{Compatibility, JavaVersion, Toolchains};
 pub use load::load;
+pub use name::Role;
 pub use project::{
     Network, Projects, Properties, Property, Scope, StartParameter, Writes, allprojects, composite_providers,
     project_properties, project_property,

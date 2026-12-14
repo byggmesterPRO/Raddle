@@ -171,6 +171,48 @@ pub struct StartScripts {
     pub output: FilePattern,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Test {
+    pub(crate) classes: Vec<FileSource>,
+    pub(crate) classpath: Vec<FileSource>,
+    pub(crate) reports: [FilePattern; 2],
+    pub(crate) includes: Vec<String>,
+    pub(crate) excludes: Vec<String>,
+    pub(crate) ignore_failures: bool,
+}
+
+impl Test {
+    #[must_use]
+    pub fn classes(&self) -> &[FileSource] {
+        &self.classes
+    }
+
+    #[must_use]
+    pub fn classpath(&self) -> &[FileSource] {
+        &self.classpath
+    }
+
+    #[must_use]
+    pub const fn reports(&self) -> &[FilePattern; 2] {
+        &self.reports
+    }
+
+    #[must_use]
+    pub fn includes(&self) -> &[String] {
+        &self.includes
+    }
+
+    #[must_use]
+    pub fn excludes(&self) -> &[String] {
+        &self.excludes
+    }
+
+    #[must_use]
+    pub const fn ignores_failures(&self) -> bool {
+        self.ignore_failures
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct Toolchains {
     registry: Registry,
@@ -244,39 +286,10 @@ mod tests {
 
     #[test]
     fn java_versions_parse_like_gradle() {
-        let parsed = [
-            "1.8",
-            "8",
-            "11",
-            "1.8.0_202",
-            "21.0.2",
-            "17.",
-            "40",
-            "1.0",
-            "08",
-            "x",
-            "",
-            "1..8",
-            ".5",
-        ]
-        .map(|text| JavaVersion::parse(text).map(|version| version.to_string()));
-        assert_eq!(
-            parsed,
-            [
-                Some("1.8".to_owned()),
-                Some("1.8".to_owned()),
-                Some("11".to_owned()),
-                Some("1.8".to_owned()),
-                Some("21".to_owned()),
-                Some("17".to_owned()),
-                Some("32".to_owned()),
-                None,
-                None,
-                None,
-                None,
-                None,
-                None
-            ]
-        );
+        let parsed = "1.8 8 11 1.8.0_202 21.0.2 17. 40 1.0 08 x  1..8 .5"
+            .split(' ')
+            .map(|text| JavaVersion::parse(text).map_or_else(String::new, |version| version.to_string()))
+            .collect::<Vec<_>>();
+        assert_eq!(parsed.join(","), "1.8,1.8,11,1.8,21,17,32,,,,,,");
     }
 }

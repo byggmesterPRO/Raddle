@@ -1,24 +1,16 @@
 use std::{
     fmt,
     hash::{Hash, Hasher},
-    process,
+    process, slice,
 };
 
-use enum_map::Enum;
 use raddle_copy::{Contents, Kind};
 use serde::Deserialize;
-use strum::EnumCount;
 
 use super::{
-    Compile, FilePattern, FileSource, Javadoc, Launch, StartScripts, TaskId, name::TaskType,
+    Compile, FilePattern, FileSource, Javadoc, Launch, StartScripts, TaskId, Test, name::TaskType,
     publishing::PublishingAction,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumCount)]
-pub enum Role {
-    Destroyer,
-    Producer,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "Vec<String>")]
@@ -83,6 +75,7 @@ pub enum Action {
     Javadoc(Javadoc),
     JavaExec(Launch, Vec<String>),
     CreateStartScripts(StartScripts),
+    Test(Test),
     Publishing(PublishingAction),
 }
 
@@ -111,12 +104,14 @@ impl Action {
             Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
                 (&[], &launch.classpath, &[])
             }
+            Self::Test(test) => (test.classes(), test.classpath(), &[]),
             Self::Exec(_) | Self::Clean(_) | Self::Delete(_) | Self::Publishing(_) => (&[], &[], &[]),
         }
     }
 
-    pub(crate) const fn outputs(&self) -> Option<&FilePattern> {
+    pub(crate) fn outputs(&self) -> &[FilePattern] {
         match self {
+            Self::Test(test) => test.reports(),
             Self::Copy(Copied { into: output, .. })
             | Self::JavaCompile(Compile {
                 destination: output, ..
@@ -124,9 +119,9 @@ impl Action {
             | Self::Javadoc(Javadoc {
                 destination: output, ..
             })
-            | Self::CreateStartScripts(StartScripts { output, .. }) => Some(output),
-            Self::Publishing(action) => action.output(),
-            Self::Exec(_) | Self::Clean(_) | Self::Delete(_) | Self::JavaExec(..) => None,
+            | Self::CreateStartScripts(StartScripts { output, .. }) => slice::from_ref(output),
+            Self::Publishing(action) => action.output().map_or_default(slice::from_ref),
+            Self::Exec(_) | Self::Clean(_) | Self::Delete(_) | Self::JavaExec(..) => &[],
         }
     }
 
@@ -140,6 +135,7 @@ impl Action {
             | Self::Javadoc(_)
             | Self::JavaExec(..)
             | Self::CreateStartScripts(_)
+            | Self::Test(_)
             | Self::Publishing(_) => &[],
         }
     }
@@ -158,7 +154,7 @@ impl Action {
     #[must_use]
     pub fn caching_disabled(&self) -> &'static str {
         match self.task_type() {
-            TaskType::DefaultTask | TaskType::JavaCompile | TaskType::Javadoc => {
+            TaskType::DefaultTask | TaskType::JavaCompile | TaskType::Javadoc | TaskType::Test => {
                 "Caching has not been enabled for the task"
             }
             TaskType::Exec | TaskType::JavaExec => "Gradle would require more information to cache this task",
@@ -189,6 +185,7 @@ impl Action {
             Self::Javadoc(_) => TaskType::Javadoc,
             Self::JavaExec(..) => TaskType::JavaExec,
             Self::CreateStartScripts(_) => TaskType::CreateStartScripts,
+            Self::Test(_) => TaskType::Test,
             Self::Publishing(action) => action.task_type(),
         }
     }
@@ -249,6 +246,12 @@ impl Hash for Action {
                 launched(state, &start.launch);
                 words(state, [&start.application_name, &start.executable_dir]);
                 words(state, [&start.output]);
+            }
+            Self::Test(test) => {
+                [test.classes(), test.classpath()]
+                    .iter()
+                    .for_each(|files| sources(state, files));
+                (test.includes(), test.excludes(), test.ignores_failures()).hash(state);
             }
         }
     }

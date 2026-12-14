@@ -40,7 +40,8 @@ pub fn run<'a>(
     let (jobs, queue) = crossbeam_channel::unbounded::<Job>();
     let (messages, inbox) = crossbeam_channel::unbounded::<Message<'a>>();
     let (recycle, recycled) = crossbeam_channel::bounded::<Vec<u8>>(RECYCLED);
-    let info = output.shows(LogLevel::Info);
+    let level = console::level(output);
+    let info = level <= LogLevel::Info;
     let console = Console::new(output, plan.nodes().count(), recycle);
     let mut scheduler = Scheduler::new(build, plan, (options, info), history, console);
     thread::scope(|scope| {
@@ -52,7 +53,7 @@ pub fn run<'a>(
             cache: options.build_cache,
             state,
             rerun_tasks: options.rerun,
-            info,
+            level,
         };
         let queue = &queue;
         (0..options.workers.get()).for_each(|_| {
@@ -236,6 +237,7 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
             action,
             previous: self.history.get(tasks.path(task).as_ref()),
             rerun: self.plan.reruns(node),
+            tests: self.plan.tests(node),
         };
         if jobs.send(job).is_ok() {
             self.running += 1;

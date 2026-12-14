@@ -22,6 +22,7 @@ raddle-publish = { path = "crates/publish" }
 raddle-toolchain = { path = "crates/toolchain" }
 raddle-copy = { path = "crates/copy" }
 raddle-console = { path = "crates/console" }
+raddle-testing-jvm = { path = "crates/testing-jvm" }
 blake3 = "1.8"
 bumpalo = { version = "3.20", features = ["collections", "std"] }
 clap = { version = "4.6", features = ["derive", "env"] }

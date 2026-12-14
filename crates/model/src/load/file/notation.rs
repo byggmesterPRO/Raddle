@@ -9,6 +9,8 @@ use toml::Spanned;
 
 use super::{FilePattern, FileSource, Reference, ReferenceError, Resolve};
 
+pub type Notations = Option<Vec<FileNotation<String>>>;
+
 #[derive(Debug)]
 pub struct Unresolved {
     pub reason: ReferenceError,
@@ -78,4 +80,12 @@ impl<T> FileNotation<T> {
             }
         }
     }
+}
+
+pub fn files(notations: Notations, resolver: &impl Resolve) -> Result<Vec<FileSource>, Unresolved> {
+    notations
+        .into_iter()
+        .flatten()
+        .map(|notation| notation.source(FilePattern::path, resolver))
+        .collect()
 }

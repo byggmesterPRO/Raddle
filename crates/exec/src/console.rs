@@ -72,6 +72,13 @@ impl fmt::Display for Log<'_> {
     }
 }
 
+pub fn level(output: &Output<'_>) -> LogLevel {
+    LogLevel::ALL
+        .into_iter()
+        .find(|&level| output.shows(level))
+        .unwrap_or(LogLevel::Quiet)
+}
+
 pub fn caching<'a>(task: &'a Path, enabled: bool, disabled: Option<&'static str>, outputs: bool) -> Option<Log<'a>> {
     let reason = disabled
         .or_else(|| (!outputs).then_some("No outputs declared"))

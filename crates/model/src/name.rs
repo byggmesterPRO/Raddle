@@ -1,15 +1,21 @@
 use std::{borrow::Borrow, marker::PhantomData};
 
-use derive_more::Into;
+use enum_map::Enum;
 use itertools::Itertools;
 use serde::Deserialize;
-use strum::{Display, IntoStaticStr};
+use strum::{Display, EnumCount, IntoStaticStr};
 use thiserror::Error;
 
 use super::{
-    JavaTool, Path,
-    config::{FORBIDDEN, FORBIDDEN_AT_EDGE, INCLUDE_HINT, SEPARATOR},
+    JavaTool, Path, TaskOption,
+    config::{FORBIDDEN, FORBIDDEN_AT_EDGE},
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumCount)]
+pub enum Role {
+    Destroyer,
+    Producer,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, IntoStaticStr, Display)]
 #[strum(serialize_all = "camelCase")]
@@ -39,6 +45,12 @@ pub enum TaskProperty {
     JavaCompiler,
     JavadocTool,
     JavaLauncher,
+    #[strum(serialize = "testClassesDirs")]
+    TestClassesDirs,
+    Reports,
+    Filter,
+    #[strum(serialize = "ignoreFailures")]
+    IgnoreFailures,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, IntoStaticStr, Display)]
@@ -55,6 +67,7 @@ pub enum TaskType {
     Javadoc,
     JavaExec,
     CreateStartScripts,
+    Test,
     #[serde(skip)]
     GenerateMavenPom,
     #[serde(skip)]
@@ -84,6 +97,7 @@ impl TaskType {
             Self::Javadoc => "raddle.Javadoc",
             Self::JavaExec => "raddle.JavaExec",
             Self::CreateStartScripts => "raddle.CreateStartScripts",
+            Self::Test => "raddle.Test",
             Self::GenerateMavenPom => "raddle.GenerateMavenPom",
             Self::GenerateModuleMetadata => "raddle.GenerateModuleMetadata",
             Self::PublishToMavenRepository => "raddle.PublishToMavenRepository",
@@ -136,6 +150,22 @@ impl TaskType {
                 TaskProperty::DefaultJvmOpts,
                 TaskProperty::OutputDirectory,
             ],
+            Self::Test => &[
+                TaskProperty::TestClassesDirs,
+                TaskProperty::Classpath,
+                TaskProperty::JavaLauncher,
+                TaskProperty::Reports,
+                TaskProperty::Filter,
+                TaskProperty::IgnoreFailures,
+            ],
+        }
+    }
+
+    pub(crate) const fn options(self) -> &'static [TaskOption] {
+        if matches!(self, Self::Test) {
+            &[TaskOption::Rerun, TaskOption::Tests]
+        } else {
+            &[TaskOption::Rerun]
         }
     }
 
@@ -243,34 +273,6 @@ pub enum NameError {
     SamePath { dir: String, path: Path, existing: String },
     #[error("Included build in {dir} has name '{name}' which is the same as a project of the main build.")]
     ProjectName { dir: String, name: String },
-}
-
-#[derive(Debug, Error)]
-#[error("{0} {INCLUDE_HINT}")]
-pub struct IncludeError(NameError);
-
-#[derive(Debug, Deserialize, Into)]
-#[serde(try_from = "String")]
-pub struct Include(Path);
-
-impl TryFrom<String> for Include {
-    type Error = IncludeError;
-
-    fn try_from(text: String) -> Result<Self, IncludeError> {
-        let text = text
-            .strip_prefix(SEPARATOR)
-            .unwrap_or(&text)
-            .trim_end_matches(SEPARATOR);
-        if text.is_empty() {
-            return Ok(Self(Path::ROOT));
-        }
-        text.split(SEPARATOR)
-            .try_fold(Path::ROOT, |path, segment| {
-                validate(segment, Project::DESCRIPTION).map(|()| path.child(segment))
-            })
-            .map(Self)
-            .map_err(IncludeError)
-    }
 }
 
 pub fn validate(name: &str, description: &'static str) -> Result<(), NameError> {

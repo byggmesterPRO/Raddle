@@ -16,6 +16,8 @@ use super::{
 pub struct Requested<'t> {
     invocations: FxHashMap<TaskId, Invocation<'t>>,
     reruns: FixedBitSet,
+    filters: Vec<&'t str>,
+    tests: FxHashMap<TaskId, (usize, usize)>,
 }
 
 #[derive(Debug, Default)]
@@ -48,6 +50,16 @@ impl<'t> Requested<'t> {
                         cause,
                     })
             })?;
+            let start = requested.filters.len();
+            requested.filters.extend(
+                arguments
+                    .iter()
+                    .filter_map(|&(option, value)| value.filter(|_| option == TaskOption::Tests)),
+            );
+            let range = (start, requested.filters.len());
+            if range.1 > start {
+                requested.tests.extend(selected.iter().map(|&task| (task, range)));
+            }
             if arguments.iter().any(|(option, _)| *option == TaskOption::Rerun) {
                 selected.iter().for_each(|&task| {
                     requested.reruns.grow(usize::from(task) + 1);
@@ -119,5 +131,11 @@ impl<'t> Requested<'t> {
 
     pub fn reruns(&self, task: TaskId) -> bool {
         self.reruns.contains(task.into())
+    }
+
+    pub fn tests(&self, task: TaskId) -> &[&'t str] {
+        self.tests
+            .get(&task)
+            .map_or_default(|&(start, end)| &self.filters[start..end])
     }
 }

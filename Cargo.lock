@@ -2331,6 +2331,7 @@ dependencies = [
  "raddle-plan",
  "raddle-publish",
  "raddle-testing",
+ "raddle-testing-jvm",
  "raddle-text",
  "rustc-hash",
  "serde",
@@ -2452,6 +2453,19 @@ dependencies = [
  "insta",
  "raddle-console",
  "tempfile",
+]
+
+[[package]]
+name = "raddle-testing-jvm"
+version = "0.1.0"
+dependencies = [
+ "humantime",
+ "insta",
+ "raddle-testing",
+ "roxmltree",
+ "thiserror",
+ "url",
+ "walkdir",
 ]
 
 [[package]]

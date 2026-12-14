@@ -6,11 +6,9 @@ use serde::Deserialize;
 
 use super::{
     Action, Command, Compile, FileNotation, FilePattern, FileSource, Implementation, JavaTool, Javadoc, Launching,
-    MissingValue, Reference, Relation, Relations, Resolve, Spec, TaskFile, TaskProperty, TaskSpec, TaskType,
-    Unresolved, config::JAVADOC_DIRECTORY, copy::Copying, extended,
+    MissingValue, Notations, Reference, Relation, Relations, Resolve, Spec, TaskFile, TaskProperty, TaskSpec, TaskType,
+    Testing, Unresolved, config::JAVADOC_DIRECTORY, copy::Copying, extended, files,
 };
-
-type Notations = Option<Vec<FileNotation<String>>>;
 
 type Patterns = Option<Vec<FileNotation<FilePattern>>>;
 
@@ -38,14 +36,6 @@ impl OptionsFile {
             release: configuration.release.or(self.release),
         }
     }
-}
-
-fn files(notations: Notations, resolver: &impl Resolve) -> Result<Vec<FileSource>, Unresolved> {
-    notations
-        .into_iter()
-        .flatten()
-        .map(|notation| notation.source(FilePattern::path, resolver))
-        .collect()
 }
 
 fn patterns(notations: Patterns, resolver: &impl Resolve) -> Result<Vec<FileSource>, Unresolved> {
@@ -114,6 +104,7 @@ struct TypedProperties {
     options: Option<OptionsFile>,
     title: Option<String>,
     launching: Launching,
+    testing: Testing,
     tools: Tools,
 }
 
@@ -134,6 +125,7 @@ impl TypedProperties {
         ])
         .filter_map(|(property, given)| given.then_some(property))
         .chain(self.launching.given())
+        .chain(self.testing.given())
         .chain(self.tools.given())
     }
 
@@ -162,6 +154,7 @@ impl TypedProperties {
             options,
             title,
             launching,
+            testing,
             tools,
         } = self;
         let toolchain = task_type.toolchain().and_then(|(tool, _)| tools.into_spec(tool));
@@ -202,6 +195,7 @@ impl TypedProperties {
             }))),
             TaskType::JavaExec => Some(launching.java_exec(files(classpath, resolver)?)),
             TaskType::CreateStartScripts => Some(launching.start_scripts(files(classpath, resolver)?)),
+            TaskType::Test => Some(testing.test(files(classpath, resolver)?, resolver)?),
         };
         Ok((implementation, toolchain))
     }
@@ -233,7 +227,7 @@ fn compile(
 }
 
 pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, Relations), Invalid> {
-    let (launching, tools) = (task.launching(), task.tools());
+    let (launching, testing, tools) = (task.launching(), task.testing(), task.tools());
     let copying = task.copying();
     let TaskFile {
         description,
@@ -270,6 +264,7 @@ pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, R
         options,
         title,
         launching,
+        testing,
         tools,
     };
     let (implementation, toolchain) = typed.into_implementation(task_type, resolver)?;

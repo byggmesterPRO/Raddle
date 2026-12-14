@@ -45,6 +45,7 @@ tasks - Displays the tasks runnable from root project 'demo'.
 Verification tasks
 ------------------
 check - Runs all checks.
+test - Runs the test suite.
 
 Other tasks
 -----------

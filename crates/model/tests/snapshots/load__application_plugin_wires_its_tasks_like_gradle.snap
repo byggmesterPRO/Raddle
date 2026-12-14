@@ -9,7 +9,7 @@ current: :
 :build DependsOn=:assemble DependsOn=:check
 :buildDependents DependsOn=:build
 :buildNeeded DependsOn=:build
-:check
+:check DependsOn=:test
 :classes DependsOn=:compileJava DependsOn=:processResources
 :clean
 :cleanAssemble
@@ -37,6 +37,7 @@ current: :
 :cleanRun
 :cleanStartScripts
 :cleanTasks
+:cleanTest
 :cleanTestClasses
 :compileJava
 :compileTestJava DependsOn=:compileJava DependsOn=:processResources
@@ -55,6 +56,7 @@ current: :
 :run DependsOn=:classes DependsOn=:compileJava DependsOn=:processResources
 :startScripts DependsOn=:jar
 :tasks
+:test DependsOn=:classes DependsOn=:compileJava DependsOn=:compileTestJava DependsOn=:processResources DependsOn=:processTestResources DependsOn=:testClasses ShouldRunAfter=:jar
 :testClasses DependsOn=:compileTestJava DependsOn=:processTestResources
 
 error: Unresolved reference: application

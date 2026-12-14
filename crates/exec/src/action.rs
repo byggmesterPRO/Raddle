@@ -1,6 +1,7 @@
 use std::{path::Path, process::Command as Process};
 
 use blake3::Hash;
+use raddle_console::LogLevel;
 use raddle_deps::Session;
 use raddle_model::{Action, Build, Path as TaskPath, TaskId, TaskSpec};
 use raddle_plan::NodeId;
@@ -11,7 +12,7 @@ use super::{
     fingerprint,
     history::{Change, Changes, Entry, Record, Snapshot},
     job::{self, Done, Execution, Job, Shared},
-    jvm::{javac, javadoc, launch, scripts},
+    jvm::{javac, javadoc, launch, scripts, test},
     operations,
 };
 
@@ -32,6 +33,7 @@ struct TaskRun<'a> {
     build: &'a Build,
     session: &'a Session,
     previous: Option<&'a Record>,
+    tests: &'a [&'a str],
 }
 
 pub fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
@@ -41,6 +43,7 @@ pub fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
         action,
         previous,
         rerun,
+        tests,
     } = job;
     let tasks = build.tasks();
     let run = TaskRun {
@@ -53,6 +56,7 @@ pub fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
         build,
         session: shared.session,
         previous,
+        tests,
     };
     let result = check(run, rerun, shared)
         .and_then(|check| match check {
@@ -99,6 +103,7 @@ fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, Act
         build,
         session,
         previous,
+        tests,
         ..
     } = run;
     if spec.sources().next().is_some()
@@ -106,7 +111,7 @@ fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, Act
     {
         return Ok(Check::NoSource);
     }
-    let (snapshot, inputs) = fingerprint::inputs((build, session), dir, spec, action, shared.files)?;
+    let (snapshot, inputs) = fingerprint::inputs((build, session), dir, (spec, action, tests), shared.files)?;
     let key = cache::key(inputs);
     let outputs = spec.outputs().next().is_some();
     let disabled = (!spec.cacheable()).then_some(action.caching_disabled());
@@ -180,7 +185,7 @@ fn act(run: TaskRun, shared: Shared<'_, '_>) -> Result<bool, ActionError> {
         Action::Exec(command) => job::spawn(
             (Process::from(command), command),
             dir,
-            (spec.timeout(), run.node),
+            (spec.timeout(), run.node, LogLevel::Quiet),
             shared,
             |code| {
                 ActionError::Exit(Exited {
@@ -198,7 +203,7 @@ fn act(run: TaskRun, shared: Shared<'_, '_>) -> Result<bool, ActionError> {
             job::spawn(
                 (process, &javac.display()),
                 dir,
-                (spec.timeout(), run.node),
+                (spec.timeout(), run.node, LogLevel::Quiet),
                 shared,
                 |code| ActionError::Compilation { code },
             )?
@@ -206,26 +211,43 @@ fn act(run: TaskRun, shared: Shared<'_, '_>) -> Result<bool, ActionError> {
         Action::Javadoc(javadoc) => {
             let (process, executable, options) = javadoc::command((build, session), dir, id, javadoc)?;
             let program = executable.display();
-            job::spawn((process, &program), dir, (spec.timeout(), run.node), shared, |code| {
-                ActionError::Javadoc {
+            job::spawn(
+                (process, &program),
+                dir,
+                (spec.timeout(), run.node, LogLevel::Quiet),
+                shared,
+                |code| ActionError::Javadoc {
                     options,
                     exit: Exited {
                         program: program.to_string(),
                         code,
                     },
-                }
-            })?
+                },
+            )?
         }
         Action::JavaExec(java, args) => {
             let (process, executable) = launch::command((build, session), dir, (id, java), args)?;
             let program = executable.display();
-            job::spawn((process, &program), dir, (spec.timeout(), run.node), shared, |code| {
-                ActionError::Exit(Exited {
-                    program: program.to_string(),
-                    code,
-                })
-            })?
+            job::spawn(
+                (process, &program),
+                dir,
+                (spec.timeout(), run.node, LogLevel::Quiet),
+                shared,
+                |code| {
+                    ActionError::Exit(Exited {
+                        program: program.to_string(),
+                        code,
+                    })
+                },
+            )?
         }
         Action::CreateStartScripts(start) => scripts::write((build, session), (dir, run.previous), start)?,
+        Action::Test(suite) => test::run(
+            (build, session),
+            (dir, id, run.task.name().unwrap_or_default()),
+            (suite, run.tests),
+            (spec.timeout(), run.node),
+            shared,
+        )?,
     })
 }

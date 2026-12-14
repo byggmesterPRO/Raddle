@@ -1,12 +1,15 @@
 mod application;
+mod build;
 mod copy;
 mod distribution;
 mod notation;
 mod publishing;
 mod settings;
 mod split;
+mod testing;
 
 pub use application::ApplicationFile;
+pub use build::BuildFile;
 pub use distribution::distribute;
 pub use notation::Unresolved;
 pub use publishing::{Publishing, PublishingFile, publications};
@@ -15,8 +18,9 @@ pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
 use copy::{Copying, SpecFile};
-use notation::FileNotation;
+use notation::{FileNotation, Notations, files};
 use split::OptionsFile;
+use testing::{FilterFile, ReportsFile, Testing};
 
 use std::{collections::BTreeMap, time::Duration};
 
@@ -30,15 +34,15 @@ use toml::Spanned;
 use super::{
     Action, Command, Compatibility, Compile, ConfigurationId, Convention, Copied, FilePattern, FileSource, IvyRoot,
     Javadoc, Launch, LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, ReferenceError,
-    Relation, Repository, Scope, StartScripts, TaskId, TaskSpec, config,
+    Relation, Repository, Scope, StartScripts, TaskId, TaskSpec, Test, config,
     dependencies::{
         AttributesSchemaFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile, JavaFile,
         LockingFile, ModuleFile, RepositoryFile, TransformFile,
     },
     error::MissingValue,
-    name::{self, Configuration as ConfigurationNoun, Include, Name, Project, Task, TaskProperty, TaskType},
+    name::{self, Configuration as ConfigurationNoun, Name, Project, Task, TaskProperty, TaskType},
     plugin::{BaseFile, PluginRequest},
-    project::Layout,
+    project::{Include, Layout},
     publishing::{
         Component, Identity, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
         is_identifier,
@@ -57,44 +61,6 @@ const _: () = assert!(
 pub type Reference = Spanned<String>;
 
 pub type Relations = EnumMap<Relation, Vec<TaskId>>;
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "kebab-case")]
-pub struct BuildFile {
-    #[serde(default)]
-    pub plugins: Vec<Spanned<PluginRequest>>,
-    pub group: Option<String>,
-    pub version: Option<String>,
-    pub description: Option<String>,
-    #[serde(default)]
-    pub default_tasks: Vec<String>,
-    #[serde(default)]
-    pub tasks: BTreeMap<Name<Task>, TaskFile>,
-    #[serde(default)]
-    pub repositories: Vec<RepositoryFile>,
-    #[serde(default)]
-    pub configurations: BTreeMap<Name<ConfigurationNoun>, ConfigurationFile>,
-    #[serde(default)]
-    pub dependencies: BTreeMap<Spanned<String>, Vec<DependencyNotation>>,
-    #[serde(default)]
-    pub constraints: BTreeMap<Spanned<String>, Vec<DependencyNotation>>,
-    #[serde(default)]
-    pub modules: IndexMap<Spanned<String>, ModuleFile>,
-    #[serde(default)]
-    pub components: IndexMap<Spanned<String>, ComponentFile>,
-    #[serde(default)]
-    pub dependency_locking: LockingFile,
-    #[serde(default)]
-    pub attributes_schema: AttributesSchemaFile,
-    #[serde(default)]
-    pub transforms: Vec<TransformFile>,
-    #[serde(default)]
-    pub exclusive_content: Vec<ExclusiveFile>,
-    pub java: Option<Spanned<JavaFile>>,
-    pub base: Option<Spanned<BaseFile>>,
-    pub application: Option<Spanned<ApplicationFile>>,
-    pub publishing: Option<Spanned<PublishingFile>>,
-}
 
 pub trait Resolve {
     fn task(&self, reference: &Reference) -> Result<TaskId, Unresolved>;
@@ -142,6 +108,10 @@ pub struct TaskFile {
     java_compiler: Option<Spec>,
     javadoc_tool: Option<Spec>,
     java_launcher: Option<Spec>,
+    test_classes_dirs: Notations,
+    reports: Option<ReportsFile>,
+    filter: Option<FilterFile>,
+    ignore_failures: Option<bool>,
     #[serde(default)]
     inputs: Vec<FileNotation<FilePattern>>,
     #[serde(default)]
@@ -226,6 +196,10 @@ impl TaskFile {
             java_compiler,
             javadoc_tool,
             java_launcher,
+            test_classes_dirs,
+            reports,
+            filter,
+            ignore_failures,
             inputs,
             sources,
             outputs,
@@ -269,6 +243,10 @@ impl TaskFile {
         self.java_compiler = java_compiler.or(self.java_compiler);
         self.javadoc_tool = javadoc_tool.or(self.javadoc_tool);
         self.java_launcher = java_launcher.or(self.java_launcher);
+        self.test_classes_dirs = test_classes_dirs.or(self.test_classes_dirs);
+        self.reports = ReportsFile::merged(self.reports, reports);
+        self.filter = filter.or(self.filter);
+        self.ignore_failures = ignore_failures.or(self.ignore_failures);
         self.inputs.extend(inputs);
         self.sources.extend(sources);
         self.outputs.extend(outputs);
