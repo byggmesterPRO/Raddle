@@ -7,39 +7,34 @@ mod walk;
 
 use std::path::{Path, PathBuf};
 
-pub use directory::Installation;
+pub use config::LIB_DIRECTORY;
+pub use directory::{guard, remove};
 pub use error::CopyError;
-pub use spec::{Permissions, PermissionsError, Spec, sources};
+pub use spec::{Contents, Permissions, PermissionsError, Spec};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Copy,
-    Sync(Option<Installation>),
+    Sync,
     Zip,
-    Jar(Option<String>),
     Tar,
+    Jar,
 }
 
 impl Kind {
-    #[must_use]
-    pub fn classifier(&self) -> Option<&str> {
-        match self {
-            Self::Jar(classifier) => classifier.as_deref(),
-            Self::Copy | Self::Sync(_) | Self::Zip | Self::Tar => None,
-        }
-    }
+    pub const ALL: [Self; 5] = [Self::Copy, Self::Sync, Self::Zip, Self::Tar, Self::Jar];
 }
 
 pub fn copy<'s, E: From<CopyError>>(
-    kind: &Kind,
+    kind: Kind,
     destination: &Path,
     specs: impl IntoIterator<Item = Result<(&'s Spec, Vec<PathBuf>), E>>,
 ) -> Result<bool, E> {
     match kind {
         Kind::Copy => directory::copy(destination, specs),
-        Kind::Sync(installation) => directory::sync(destination, specs, installation.as_ref()),
+        Kind::Sync => directory::sync(destination, specs),
         Kind::Zip => archive::zip(destination, specs, false),
-        Kind::Jar(_) => archive::zip(destination, specs, true),
+        Kind::Jar => archive::zip(destination, specs, true),
         Kind::Tar => archive::tar(destination, specs),
     }
 }

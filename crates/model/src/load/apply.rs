@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, ops::Range};
+use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use toml::Spanned;
@@ -66,32 +66,30 @@ pub fn apply(
     Ok((applied, configured))
 }
 
-pub enum Misconfigured {
-    Extension(&'static str, Range<usize>),
-    Invalid(LoadError),
-}
-
-impl Misconfigured {
-    pub fn located(self, source: Source) -> LoadError {
-        match self {
-            Self::Extension(name, span) => extension(name, span, source),
-            Self::Invalid(error) => error,
-        }
+pub fn application(
+    declared: Option<Spanned<ApplicationFile>>,
+    plugins: &[Plugin],
+    (tasks, project): (&mut TaskFiles, &str),
+    source: Source,
+) -> Result<Source, LoadError> {
+    match (declared, plugins.contains(&Plugin::Application)) {
+        (Some(declared), false) => Err(extension(APPLICATION_EXTENSION, declared.span(), source)),
+        (declared, _) => conventions(plugins, (tasks, project), declared.map(Spanned::into_inner)).map(|()| source),
     }
 }
 
 pub fn conventions(
-    application: Option<Spanned<ApplicationFile>>,
     plugins: &[Plugin],
     (tasks, project): (&mut TaskFiles, &str),
-) -> Result<(), Misconfigured> {
-    let configured = match (application, plugins.contains(&Plugin::Application)) {
-        (Some(application), false) => return Err(Misconfigured::Extension(APPLICATION_EXTENSION, application.span())),
-        (application, true) => application.map_or_default(Spanned::into_inner).configure(tasks, project),
-        (None, false) if plugins.contains(&Plugin::Distribution) => distribute(tasks, project, None),
-        (None, false) => Ok(()),
-    };
-    configured.map_err(Misconfigured::Invalid)
+    application: Option<ApplicationFile>,
+) -> Result<(), LoadError> {
+    if plugins.contains(&Plugin::Application) {
+        application.unwrap_or_default().configure(tasks, project)
+    } else if plugins.contains(&Plugin::Distribution) {
+        distribute(tasks, project, None)
+    } else {
+        Ok(())
+    }
 }
 
 fn merge<K: Ord, V>(into: &mut BTreeMap<K, V>, values: BTreeMap<K, V>, configure: impl Fn(V, V) -> V) {

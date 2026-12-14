@@ -39,6 +39,8 @@ pub enum CopyError {
         #[source]
         source: io::Error,
     },
+    #[error(transparent)]
+    Io(io::Error),
     #[error("Could not read '{}'.", .path.display())]
     Read {
         path: PathBuf,

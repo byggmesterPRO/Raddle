@@ -155,12 +155,7 @@ fn stale(run: &TaskRun, inputs: Hash, rerun: bool, shared: Shared<'_, '_>) -> Re
         )?,
         Action::Delete(paths) => operations::delete(dir, paths)?,
         Action::Clean(target) => operations::delete(dir, build.tasks().spec(*target).outputs())?,
-        Action::Copy {
-            from,
-            specs,
-            into,
-            kind,
-        } => operations::copy((build, session), dir, (from, specs), (into, kind))?,
+        Action::Copy(copied) => operations::copy((build, session), dir, copied)?,
         Action::GenerateMavenPom {
             publication,
             destination,

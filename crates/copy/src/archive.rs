@@ -39,13 +39,16 @@ pub fn zip<'s, E: From<CopyError>>(
                 .and_then(|()| writer.write_all(MANIFEST))
                 .map_err(failed)?;
         }
-        let seen = visit(specs, |relative, node| {
+        visit(specs, |relative, node| {
             if manifest && (named(relative, MANIFEST_DIRECTORY) || named(relative, MANIFEST_FILE)) {
                 return Ok(());
             }
             let added = match node {
-                Node::Directory(permissions) => writer
-                    .add_directory_from_path(relative, options.unix_permissions(mode(permissions, ARCHIVE_DIRECTORY_MODE)))
+                Node::Directory(_, permissions) => writer
+                    .add_directory_from_path(
+                        relative,
+                        options.unix_permissions(mode(permissions, ARCHIVE_DIRECTORY_MODE)),
+                    )
                     .map_err(io::Error::other),
                 Node::File(source, permissions) => writer
                     .start_file_from_path(relative, options.unix_permissions(mode(permissions, ARCHIVE_FILE_MODE)))
@@ -62,8 +65,8 @@ pub fn zip<'s, E: From<CopyError>>(
                 .into()
             })
         })?;
-        writer.finish().map_err(|error| failed(io::Error::other(error)))?;
-        Ok(!seen.is_empty())
+        writer.finish().map_err(|error| CopyError::Io(io::Error::other(error)))?;
+        Ok(true)
     });
     discarded(archive, written)
 }
@@ -88,7 +91,7 @@ pub fn tar<'s, E: From<CopyError>>(
                 .into()
             })
         })?;
-        builder.into_inner().and_then(padded).map_err(failed)?;
+        builder.into_inner().and_then(padded).map_err(CopyError::Io)?;
         Ok(true)
     });
     discarded(archive, written)
@@ -100,7 +103,7 @@ fn append(builder: &mut Builder<impl Write>, relative: &Path, node: Node<'_>) ->
     header.set_uid(0);
     header.set_gid(0);
     match node {
-        Node::Directory(permissions) => {
+        Node::Directory(_, permissions) => {
             header.set_entry_type(EntryType::Directory);
             header.set_mode(DIRECTORY_FLAG | mode(permissions, ARCHIVE_DIRECTORY_MODE));
             header.set_size(0);

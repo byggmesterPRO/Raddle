@@ -91,7 +91,6 @@ pub(crate) const DIST_TAR_TASK: &str = "distTar";
 pub(crate) const INSTALL_TASK: &str = "installDist";
 pub(crate) const INSTALL_DIRECTORY: &str = "build/install";
 pub(crate) const JAR_TASK: &str = "jar";
-pub(crate) const LIB_DIRECTORY: &str = "lib";
 pub(crate) const EXECUTABLE_PERMISSIONS: u32 = 0o755;
 pub(crate) const BASE_EXTENSION: &str = "base";
 pub(crate) const BUILD_NEEDED: &str = "buildNeeded";

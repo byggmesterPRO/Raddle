@@ -20,7 +20,6 @@ pub(crate) const PROCESSING_VERSION: u32 = 6;
 pub(crate) const LINE_SEPARATOR: &str = if cfg!(windows) { "\r\n" } else { "\n" };
 pub(crate) const UNSHARED_TABLE: &str = "-XDuseUnsharedTable=true";
 pub(crate) const CLASSPATH_SEPARATOR: char = if cfg!(windows) { ';' } else { ':' };
-pub(crate) const LIB_DIRECTORY: &str = "lib";
 pub(crate) const PARENT_DIRECTORY: &str = "..";
 pub(crate) const SCRIPT_GIT_REF: &str = "e709f5f3807c0b6382f8dc859fa7db25cd746d42";
 pub(crate) const BATCH_SUFFIX: &str = ".bat";

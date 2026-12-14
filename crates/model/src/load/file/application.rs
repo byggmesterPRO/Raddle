@@ -28,8 +28,11 @@ impl ApplicationFile {
             executable_dir,
         } = self;
         let application_name = application_name.unwrap_or_else(|| project.to_owned());
-        let installed = (application_name.as_str(), executable_dir.as_deref().unwrap_or(EXECUTABLE_DIR));
-        distribute(tasks, &application_name, Some(installed))?;
+        distribute(
+            tasks,
+            &application_name,
+            Some(executable_dir.as_deref().unwrap_or(EXECUTABLE_DIR)),
+        )?;
         if let Some(run) = tasks.get_mut(RUN_TASK) {
             run.convene(Launching {
                 main_class: main_class.as_deref().map(String::from),

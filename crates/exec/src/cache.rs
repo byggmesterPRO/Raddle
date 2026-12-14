@@ -7,6 +7,7 @@ use std::{
 
 use blake3::{Hash, Hasher};
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
+use raddle_copy::CopyError;
 use raddle_deps::File as Root;
 use raddle_model::{FilePattern, Path as TaskPath};
 use tar::{Archive, Builder};
@@ -48,7 +49,7 @@ pub fn load<'a>(
     let staged = stage(archive, state).map_err(failed)?;
     let existing = fingerprint::files(outputs.into_iter().map(|pattern| Root::Pattern(dir, pattern))).map_err(
         |error| match error {
-            ActionError::Fingerprint { source, .. } => failed(source),
+            ActionError::Copy(CopyError::Read { source, .. }) => failed(source),
             error => error,
         },
     )?;

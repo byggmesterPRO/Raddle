@@ -1,7 +1,10 @@
-use std::hash::{Hash, Hasher};
+use std::{
+    convert::Infallible,
+    hash::{Hash, Hasher},
+};
 
-use raddle_copy::{Kind, Spec};
-use raddle_model::{Action, FilePattern, FileSource};
+use raddle_copy::{Contents, Kind};
+use raddle_model::{Action, Copied, FilePattern, FileSource};
 
 #[derive(Default)]
 struct Recorder(Vec<u8>);
@@ -27,12 +30,16 @@ fn pattern(path: &str) -> FilePattern {
 }
 
 fn copy(from: &[&str], into: &str) -> Action {
-    Action::Copy {
-        from: from.iter().map(|path| FileSource::Pattern(pattern(path))).collect(),
-        specs: vec![Spec::new(from.len(), String::new(), (None, None))],
+    let mut contents = Contents::new();
+    let sources = from.iter().map(|path| Ok::<_, Infallible>(FileSource::Pattern(pattern(path))));
+    contents.push(String::new(), (None, None), sources).expect("sources are infallible");
+    Action::Copy(Copied {
+        contents,
         into: pattern(into),
         kind: Kind::Copy,
-    }
+        classifier: None,
+        installation: None,
+    })
 }
 
 #[test]

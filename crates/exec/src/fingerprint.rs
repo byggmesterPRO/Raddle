@@ -8,6 +8,7 @@ use std::{
 use blake3::{Hash, Hasher};
 use glob::Pattern;
 use parking_lot::Mutex;
+use raddle_copy::CopyError;
 use raddle_deps::{File as Root, Session};
 use raddle_model::{Action, Build, FileSource, Projects, TaskSpec};
 use walkdir::WalkDir;
@@ -219,7 +220,7 @@ fn is_tracked(dir: &Path, path: &Path) -> bool {
 }
 
 const fn unreadable(path: PathBuf, source: io::Error) -> ActionError {
-    ActionError::Fingerprint { path, source }
+    ActionError::Copy(CopyError::Read { path, source })
 }
 
 struct Feed<'h>(&'h mut Hasher);

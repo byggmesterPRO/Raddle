@@ -1,3 +1,5 @@
+mod archives;
+
 use std::{borrow::Cow, error::Error, fmt::Write, fs, io::Read, iter, num::NonZeroUsize, path::Path};
 
 use raddle_exec::{LogLevel, Options, execute};
@@ -5,6 +7,8 @@ use raddle_model::{JavaTool, StartParameter, load};
 use raddle_plan::plan;
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
 use zip::ZipArchive;
+
+use archives::{tarred, zipped};
 
 const OPTIONS: Options = Options {
     workers: NonZeroUsize::MIN,
@@ -417,33 +421,6 @@ const DISTRIBUTED: &str = indoc! {r#"
     }
 "#};
 
-fn moded(archive: &Path) -> String {
-    let mut zip = ZipArchive::new(fs::File::open(archive).expect("archive opens")).expect("archive reads");
-    (0..zip.len())
-        .map(|index| {
-            let file = zip.by_index(index).expect("entry reads");
-            format!("{} {:o}", file.name(), file.unix_mode().unwrap_or_default())
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-fn tarred(archive: &Path) -> String {
-    let mut tar = tar::Archive::new(fs::File::open(archive).expect("archive opens"));
-    tar.entries()
-        .expect("archive reads")
-        .map(|entry| {
-            let entry = entry.expect("entry reads");
-            format!(
-                "{} {:o}",
-                String::from_utf8_lossy(&entry.path_bytes()),
-                entry.header().mode().unwrap_or_default()
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 #[test]
 fn application_distribution_bundles_jars_and_scripts_like_gradle() {
     let dir = unpack(DISTRIBUTED).expect("fixture unpacks");
@@ -459,7 +436,7 @@ fn application_distribution_bundles_jars_and_scripts_like_gradle() {
     let guarded = summary(dir.path(), &["installDist"], &[]);
     let out = [
         built,
-        moded(&dir.path().join("build/distributions/demo-2.0.zip")),
+        zipped(&dir.path().join("build/distributions/demo-2.0.zip")),
         tarred(&dir.path().join("build/distributions/demo-2.0.tar")),
         format!("installed lib: {}", files.join(" ")),
         normalized(dir.path(), &guarded),

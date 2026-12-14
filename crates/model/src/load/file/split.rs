@@ -2,7 +2,6 @@ use std::{borrow::Cow, convert};
 
 use derive_more::From;
 use enum_map::EnumMap;
-use raddle_copy::Kind;
 use serde::Deserialize;
 
 use super::{
@@ -143,11 +142,9 @@ impl TypedProperties {
             TaskType::Delete => Some(action(Action::Delete(
                 delete.into_iter().flatten().map(FilePattern::path).collect(),
             ))),
-            TaskType::Copy => Some(copying.implementation(Kind::Copy, resolver)?),
-            TaskType::Sync => Some(copying.implementation(Kind::Sync(None), resolver)?),
-            TaskType::Zip => Some(copying.implementation(Kind::Zip, resolver)?),
-            TaskType::Tar => Some(copying.implementation(Kind::Tar, resolver)?),
-            TaskType::Jar => Some(copying.implementation(Kind::Jar(None), resolver)?),
+            TaskType::Copy | TaskType::Sync | TaskType::Zip | TaskType::Tar | TaskType::Jar => {
+                copying.implementation(task_type, resolver)?
+            }
             TaskType::JavaCompile => Some(match (classpath, destination_directory) {
                 (None, _) => missing(TaskProperty::Classpath),
                 (_, None) => missing(TaskProperty::DestinationDirectory),

@@ -5,7 +5,7 @@ use super::config::{
     MODE_LIMIT, NO_PERMISSION, NUMERIC_LENGTH, NUMERIC_PREFIX, OCTAL, PERMISSION_FLAGS, SYMBOLIC_LENGTH,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "String")]
 pub struct Permissions(u32);
 
@@ -15,7 +15,8 @@ impl Permissions {
         Self(mode)
     }
 
-    pub(crate) const fn mode(self) -> u32 {
+    #[must_use]
+    pub const fn mode(self) -> u32 {
         self.0
     }
 }
@@ -80,7 +81,7 @@ fn parse(text: &str) -> Result<u32, Reason> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Spec {
     sources: usize,
     destination: String,
@@ -89,20 +90,6 @@ pub struct Spec {
 }
 
 impl Spec {
-    #[must_use]
-    pub const fn new(
-        sources: usize,
-        destination: String,
-        (file, directory): (Option<Permissions>, Option<Permissions>),
-    ) -> Self {
-        Self {
-            sources,
-            destination,
-            file,
-            directory,
-        }
-    }
-
     #[must_use]
     pub fn destination(&self) -> &str {
         &self.destination
@@ -114,11 +101,62 @@ impl Spec {
     }
 }
 
-pub fn sources<'a, T>(specs: &'a [Spec], from: &'a [T]) -> impl Iterator<Item = (&'a Spec, &'a [T])> {
-    specs.iter().scan(from, |rest, spec| {
-        let all: &'a [T] = rest;
-        let (own, tail) = all.split_at(spec.sources.min(all.len()));
-        *rest = tail;
-        Some((spec, own))
-    })
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Contents<S> {
+    sources: Vec<S>,
+    specs: Vec<Spec>,
+}
+
+impl<S> Default for Contents<S> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<S> Contents<S> {
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            sources: Vec::new(),
+            specs: Vec::new(),
+        }
+    }
+
+    pub fn push<E>(
+        &mut self,
+        destination: String,
+        (file, directory): (Option<Permissions>, Option<Permissions>),
+        sources: impl IntoIterator<Item = Result<S, E>>,
+    ) -> Result<usize, E> {
+        let start = self.sources.len();
+        sources
+            .into_iter()
+            .try_for_each(|source| source.map(|source| self.sources.push(source)))?;
+        self.specs.push(Spec {
+            sources: self.sources.len() - start,
+            destination,
+            file,
+            directory,
+        });
+        Ok(self.specs.len() - 1)
+    }
+
+    #[must_use]
+    pub fn spec(&self, index: usize) -> Option<&Spec> {
+        self.specs.get(index)
+    }
+
+    #[must_use]
+    pub fn sources(&self) -> &[S] {
+        &self.sources
+    }
+
+    pub fn specs(&self) -> impl ExactSizeIterator<Item = (&Spec, &[S])> {
+        let mut rest = self.sources.as_slice();
+        self.specs.iter().map(move |spec| {
+            let (own, tail) = rest.split_at(spec.sources);
+            rest = tail;
+            (spec, own)
+        })
+    }
 }

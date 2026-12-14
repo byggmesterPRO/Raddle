@@ -1,4 +1,4 @@
-use raddle_model::{Action, Build, ProjectId, Relation, StartParameter, Work, load};
+use raddle_model::{Action, Build, Copied, ProjectId, Relation, StartParameter, Work, load};
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
 use strum::IntoEnumIterator;
 
@@ -607,12 +607,13 @@ fn copied(fixture: &str) -> String {
         .ids()
         .filter_map(|task| {
             let spec = tasks.spec(task);
-            let Work::Action(Action::Copy {
-                from,
-                specs,
+            let Work::Action(Action::Copy(Copied {
+                contents,
                 into,
                 kind,
-            }) = spec.work()
+                classifier,
+                installation,
+            })) = spec.work()
             else {
                 return (spec.group() == Some("distribution")).then(|| {
                     let related = tasks.related(task, Relation::DependsOn).iter();
@@ -622,14 +623,16 @@ fn copied(fixture: &str) -> String {
             };
             let related = tasks.related(task, Relation::DependsOn).iter();
             let related = related.map(|&other| tasks.path(other).to_string()).collect::<Vec<_>>();
+            let specs = contents.specs().map(|(spec, from)| format!("\n  {spec:?} from {}", from.len()));
             Some(format!(
-                "{} {} {:?} {:?} {related:?}\n  into {} {kind:?} from {}\n  {specs:?}\n",
+                "{} {} {:?} {:?} {related:?}\n  into {} {kind:?} {classifier:?} {:?}{}\n",
                 tasks.path(task),
                 spec.type_name().1,
                 spec.group(),
                 spec.description(),
                 AsRef::<str>::as_ref(into),
-                from.len(),
+                installation.map(|task| tasks.path(task).to_string()),
+                specs.collect::<String>(),
             ))
         })
         .collect()

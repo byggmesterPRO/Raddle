@@ -4,9 +4,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use raddle_copy::{Kind, Spec};
+use raddle_copy::CopyError;
 use raddle_deps::{File as Root, Session};
-use raddle_model::{Build, FilePattern, FileSource};
+use raddle_model::{Action, Build, Copied, FilePattern, Work};
 
 use super::{ActionError, fingerprint};
 
@@ -15,43 +15,50 @@ pub fn delete<'a>(dir: &Path, patterns: impl IntoIterator<Item = &'a FilePattern
         if !pattern.is_path() {
             return fingerprint::files([Root::Pattern(dir, pattern)])?
                 .into_iter()
-                .try_fold(deleted, |_, path| remove(path, false));
+                .try_fold(deleted, |_, path| removed(&path, false));
         }
         let path = dir.join(pattern.as_ref());
         match fs::symlink_metadata(&path) {
-            Ok(metadata) => remove(path, metadata.is_dir()),
+            Ok(metadata) => removed(&path, metadata.is_dir()),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(deleted),
-            Err(source) => Err(ActionError::Remove {
+            Err(source) => Err(CopyError::Remove {
                 path,
                 directory: false,
                 source,
-            }),
+            }
+            .into()),
         }
     })
 }
 
-fn remove(path: PathBuf, directory: bool) -> Result<bool, ActionError> {
-    let removed = if directory {
-        fs::remove_dir_all(&path)
-    } else {
-        fs::remove_file(&path)
-    };
-    removed.map(|()| true).map_err(|source| ActionError::Remove {
-        path,
-        directory,
-        source,
-    })
+fn removed(path: &Path, directory: bool) -> Result<bool, ActionError> {
+    raddle_copy::remove(path, directory)
+        .map(|()| true)
+        .map_err(ActionError::from)
 }
 
-pub fn copy(
-    context: (&Build, &Session),
-    dir: &Path,
-    (from, specs): (&[FileSource], &[Spec]),
-    (into, kind): (&FilePattern, &Kind),
-) -> Result<bool, ActionError> {
-    let specs = raddle_copy::sources(specs, from)
+pub fn copy(context: (&Build, &Session), dir: &Path, copied: &Copied) -> Result<bool, ActionError> {
+    let Copied {
+        contents,
+        into,
+        kind,
+        installation,
+        ..
+    } = copied;
+    let destination = dir.join(into.as_ref());
+    let installed = installation.and_then(|task| {
+        let Work::Action(Action::CreateStartScripts(start)) = context.0.tasks().spec(task).work() else {
+            return None;
+        };
+        Some((start.application_name.as_str(), start.executable_dir.as_str()))
+    });
+    if let Some((application, executable_dir)) = installed {
+        raddle_copy::guard(&destination, application, executable_dir)?;
+    }
+    let specs = contents
+        .specs()
         .map(|(spec, from)| Ok::<_, ActionError>((spec, expand(fingerprint::roots(context, dir, from)?)?)));
-    raddle_copy::copy(kind, &dir.join(into.as_ref()), specs)
+    raddle_copy::copy(*kind, &destination, specs)
 }
 
 pub fn expand(roots: Vec<Root<'_>>) -> Result<Vec<PathBuf>, ActionError> {

@@ -30,7 +30,8 @@ use toml::Spanned;
 
 use super::{
     Action, AttributeValue, Build, Builtin, CapabilityRequest, CatalogError, Command, Compatibility, Compile,
-    Configuration, ConfigurationId, Configurations, Credentials, Exclude, FilePattern, FileSource, IvyRepository,
+    Configuration, ConfigurationId, Configurations, Copied, Credentials, Exclude, FilePattern, FileSource,
+    IvyRepository,
     IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency, NotationError, Path,
     ProjectId, Projects, Properties, Property, PublicationId, Publish, ReferenceError, Relation, Repository,
     RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks,
@@ -216,9 +217,7 @@ fn declaration(
             let java = java.map_or_default(Spanned::into_inner);
             let features = (&plugins[..], java.features());
             let (mut tasks, mut configurations) = apply::apply(features, tasks, configurations).map_err(duplicate)?;
-            if let Err(misconfigured) = apply::conventions(application, &plugins, (&mut tasks, name)) {
-                return Err(misconfigured.located(source));
-            }
+            let source = apply::application(application, &plugins, (&mut tasks, name), source)?;
             if let Some(consistency) = java.consistent_resolution {
                 consistency.apply(&mut configurations);
             }

@@ -13,40 +13,24 @@ use super::{
     walk::{Node, visit},
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Installation {
-    application: String,
-    executable_dir: String,
-}
-
-impl Installation {
-    #[must_use]
-    pub const fn new(application: String, executable_dir: String) -> Self {
-        Self {
-            application,
-            executable_dir,
-        }
+pub fn guard(destination: &Path, application: &str, executable_dir: &str) -> Result<(), CopyError> {
+    if !destination.is_dir() {
+        return Ok(());
     }
-
-    fn check(&self, destination: &Path) -> Result<(), CopyError> {
-        if !destination.is_dir() {
-            return Ok(());
-        }
-        let mut children = fs::read_dir(destination).map_err(|source| CopyError::List {
-            path: destination.to_path_buf(),
-            source,
-        })?;
-        let installed = [LIB_DIRECTORY, self.executable_dir.as_str()]
-            .iter()
-            .all(|child| destination.join(child).is_dir());
-        if children.next().is_none() || installed {
-            return Ok(());
-        }
-        Err(CopyError::Overwrite {
-            destination: destination.to_path_buf(),
-            application: self.application.to_owned(),
-        })
+    let mut children = fs::read_dir(destination).map_err(|source| CopyError::List {
+        path: destination.to_path_buf(),
+        source,
+    })?;
+    let installed = [LIB_DIRECTORY, executable_dir]
+        .iter()
+        .all(|child| destination.join(child).is_dir());
+    if children.next().is_none() || installed {
+        return Ok(());
     }
+    Err(CopyError::Overwrite {
+        destination: destination.to_path_buf(),
+        application: application.to_owned(),
+    })
 }
 
 pub fn copy<'s, E: From<CopyError>>(
@@ -59,11 +43,7 @@ pub fn copy<'s, E: From<CopyError>>(
 pub fn sync<'s, E: From<CopyError>>(
     destination: &Path,
     specs: impl IntoIterator<Item = Result<(&'s Spec, Vec<PathBuf>), E>>,
-    installation: Option<&Installation>,
 ) -> Result<bool, E> {
-    if let Some(installation) = installation {
-        installation.check(destination)?;
-    }
     let seen = visit(specs, |relative, node| place(destination, relative, node).map_err(E::from))?;
     if !destination.is_dir() {
         return Ok(!seen.is_empty());
@@ -92,7 +72,7 @@ pub fn sync<'s, E: From<CopyError>>(
 fn place(destination: &Path, relative: &Path, node: Node<'_>) -> Result<(), CopyError> {
     let target = destination.join(relative);
     let placed = match node {
-        Node::Directory(permissions) => fs::create_dir_all(&target).and_then(|()| chmod(&target, permissions)),
+        Node::Directory(_, permissions) => fs::create_dir_all(&target).and_then(|()| chmod(&target, permissions)),
         Node::File(source, permissions) => target
             .parent()
             .map_or(Ok(()), fs::create_dir_all)
@@ -106,7 +86,7 @@ fn place(destination: &Path, relative: &Path, node: Node<'_>) -> Result<(), Copy
     })
 }
 
-fn remove(path: &Path, directory: bool) -> Result<(), CopyError> {
+pub fn remove(path: &Path, directory: bool) -> Result<(), CopyError> {
     let removed = if directory {
         fs::remove_dir_all(path)
     } else {

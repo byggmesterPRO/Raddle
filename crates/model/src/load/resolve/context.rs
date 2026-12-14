@@ -3,7 +3,7 @@ use typed_index_collections::TiSlice;
 use super::{
     BaseFile, Compatibility, ConfigurationId, Configurations, Path, ProjectId, Projects, Properties, ReferenceError,
     Scope, TaskId,
-    config::{DEFAULT_VERSION, VERSION},
+    config::{DEFAULT_VERSION, INSTALL_TASK, START_SCRIPTS_TASK, VERSION},
     file::{Reference, Resolve, Unresolved},
     located_reference, task,
 };
@@ -15,7 +15,9 @@ pub struct Context<'a> {
     pub path: &'a TiSlice<TaskId, Path>,
     pub configurations: &'a Configurations,
     pub owner: ProjectId,
+    pub task: TaskId,
     pub archives: Option<&'a (BaseFile, Option<Compatibility>)>,
+    pub application: bool,
 }
 
 impl Context<'_> {
@@ -48,6 +50,13 @@ impl Resolve for Context<'_> {
         let name = self.projects.name(self.owner);
         self.version()
             .map_or_else(|| format!("{name} API"), |version| format!("{name} {version} API"))
+    }
+
+    fn installation(&self) -> Option<TaskId> {
+        let installing = self.application && self.path[self.task].name() == Some(INSTALL_TASK);
+        installing
+            .then(|| task(self.projects, self.project, self.path, self.owner, START_SCRIPTS_TASK).ok())
+            .flatten()
     }
 
     fn configuration(&self, reference: &Reference) -> Result<ConfigurationId, Unresolved> {

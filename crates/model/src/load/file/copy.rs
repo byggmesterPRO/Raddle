@@ -1,11 +1,11 @@
 use std::path;
 
 use itertools::Itertools;
-use raddle_copy::{Installation, Kind, Permissions, Spec};
+use raddle_copy::{Contents, Kind, Permissions, Spec};
 use serde::Deserialize;
 
 use super::{
-    Action, FileNotation, FilePattern, FileSource, Implementation, MissingValue, Resolve, TaskFile, TaskProperty,
+    Action, Copied, FileNotation, FilePattern, FileSource, Implementation, MissingValue, Resolve, TaskProperty,
     TaskType, Unresolved,
     config::{DESTINATION_SEPARATOR, JAR_EXTENSION, TAR_EXTENSION, ZIP_EXTENSION},
 };
@@ -60,8 +60,10 @@ impl SpecFile {
     }
 }
 
+type Sources = Option<Vec<FileNotation<String>>>;
+
 pub struct Copying {
-    from: Option<Vec<FileNotation<String>>>,
+    from: Sources,
     into: Option<String>,
     with: Option<Vec<SpecFile>>,
     file_permissions: Option<Permissions>,
@@ -69,26 +71,26 @@ pub struct Copying {
     archive: Option<String>,
     archive_base_name: Option<String>,
     archive_classifier: Option<String>,
-    installation: Option<Installation>,
-}
-
-impl TaskFile {
-    pub(super) const fn copying(&mut self) -> Copying {
-        Copying {
-            from: self.from.take(),
-            into: self.into.take(),
-            with: self.with.take(),
-            file_permissions: self.file_permissions.take(),
-            dir_permissions: self.dir_permissions.take(),
-            archive: self.archive.take(),
-            archive_base_name: self.archive_base_name.take(),
-            archive_classifier: self.archive_classifier.take(),
-            installation: self.installation.take(),
-        }
-    }
 }
 
 impl Copying {
+    pub(super) const fn new(
+        (from, into, with): (Sources, Option<String>, Option<Vec<SpecFile>>),
+        (file_permissions, dir_permissions): (Option<Permissions>, Option<Permissions>),
+        (archive, archive_base_name, archive_classifier): (Option<String>, Option<String>, Option<String>),
+    ) -> Self {
+        Self {
+            from,
+            into,
+            with,
+            file_permissions,
+            dir_permissions,
+            archive,
+            archive_base_name,
+            archive_classifier,
+        }
+    }
+
     pub fn given(&self) -> impl Iterator<Item = TaskProperty> {
         [
             (TaskProperty::From, self.from.is_some()),
@@ -104,7 +106,14 @@ impl Copying {
         .filter_map(|(property, given)| given.then_some(property))
     }
 
-    pub fn implementation(self, kind: Kind, resolver: &impl Resolve) -> Result<Implementation, Unresolved> {
+    pub fn implementation(
+        self,
+        task_type: TaskType,
+        resolver: &impl Resolve,
+    ) -> Result<Option<Implementation>, Unresolved> {
+        let Some(kind) = Kind::ALL.into_iter().find(|&kind| TaskType::from(kind) == task_type) else {
+            return Ok(None);
+        };
         let Self {
             from,
             into,
@@ -114,13 +123,12 @@ impl Copying {
             archive,
             archive_base_name,
             archive_classifier,
-            installation,
         } = self;
         let extension = match kind {
-            Kind::Copy | Kind::Sync(_) => None,
+            Kind::Copy | Kind::Sync => None,
             Kind::Zip => Some(ZIP_EXTENSION),
             Kind::Tar => Some(TAR_EXTENSION),
-            Kind::Jar(_) => Some(JAR_EXTENSION),
+            Kind::Jar => Some(JAR_EXTENSION),
         };
         let (destination, root, property) = match extension {
             None => (into, None, TaskProperty::Into),
@@ -140,56 +148,49 @@ impl Copying {
             dir_permissions,
         };
         let name = destination.as_deref().map_or_default(|archive| archive_name(archive, extension));
-        let (from, specs) = flatten(root, name, resolver)?;
-        let kind = match kind {
-            Kind::Sync(_) => Kind::Sync(installation),
-            Kind::Jar(_) => Kind::Jar(archive_classifier),
-            kind @ (Kind::Copy | Kind::Zip | Kind::Tar) => kind,
-        };
-        Ok(match destination {
-            None => Implementation::Invalid(MissingValue::new(TaskType::from(&kind), property)),
-            Some(destination) => Implementation::Action(Action::Copy {
-                from,
-                specs,
+        let contents = flatten(root, name, resolver)?;
+        Ok(Some(match destination {
+            None => Implementation::Invalid(MissingValue::new(task_type, property)),
+            Some(destination) => Implementation::Action(Action::Copy(Copied {
+                contents,
                 into: FilePattern::path(destination),
                 kind,
-            }),
-        })
+                classifier: archive_classifier,
+                installation: resolver.installation().filter(|_| kind == Kind::Sync),
+            })),
+        }))
     }
 }
 
-fn flatten(root: SpecFile, archive_name: &str, resolver: &impl Resolve) -> Result<(Vec<FileSource>, Vec<Spec>), Unresolved> {
-    let (mut from, mut specs) = (Vec::new(), Vec::<Spec>::new());
+fn flatten(
+    root: SpecFile,
+    archive_name: &str,
+    resolver: &impl Resolve,
+) -> Result<Contents<FileSource>, Unresolved> {
+    let mut contents = Contents::new();
     let mut pending = vec![(None, root)];
     while let Some((parent, spec)) = pending.pop() {
         let SpecFile {
             into,
-            from: sources,
+            from,
             with,
             file_permissions,
             dir_permissions,
         } = spec;
-        let (path, (file, directory)) = parent.map_or(("", (None, None)), |parent: usize| {
-            (specs[parent].destination(), specs[parent].permissions())
+        let parent = parent.and_then(|parent| contents.spec(parent));
+        let (file, directory) = parent.map_or((None, None), Spec::permissions);
+        let into = into.as_ref().map(|into| match into {
+            Destination::Path(path) => path.as_str(),
+            Destination::ArchiveName => archive_name,
         });
-        let path = joined(
-            path,
-            into.as_ref().map(|into| match into {
-                Destination::Path(path) => path.as_str(),
-                Destination::ArchiveName => archive_name,
-            }),
-        );
-        pending.extend(with.into_iter().rev().map(|child| (Some(specs.len()), child)));
-        specs.push(Spec::new(
-            sources.len(),
-            path,
-            (file_permissions.or(file), dir_permissions.or(directory)),
-        ));
-        sources
+        let path = joined(parent.map_or("", Spec::destination), into);
+        let sources = from
             .into_iter()
-            .try_for_each(|notation| notation.source(FilePattern::path, resolver).map(|source| from.push(source)))?;
+            .map(|notation| notation.source(FilePattern::path, resolver));
+        let index = contents.push(path, (file_permissions.or(file), dir_permissions.or(directory)), sources)?;
+        pending.extend(with.into_iter().rev().map(|child| (Some(index), child)));
     }
-    Ok((from, specs))
+    Ok(contents)
 }
 
 fn joined(parent: &str, into: Option<&str>) -> String {

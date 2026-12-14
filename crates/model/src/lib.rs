@@ -16,7 +16,7 @@ mod publishing;
 mod resolution;
 mod task;
 
-pub use action::{Action, Command, Publish};
+pub use action::{Action, Command, Copied, Publish};
 pub use config::{IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR};
 pub use dependency::{
     Addition, ArtifactSelection, AttributeRule, AttributeSchema, AttributeValue, CapabilityRequest, CapabilityRules,

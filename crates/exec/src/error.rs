@@ -57,13 +57,6 @@ pub enum ActionError {
     Publish(#[from] PublishError),
     #[error("Timeout has been exceeded")]
     Timeout,
-    #[error("Unable to delete {} '{}'", if *.directory { "directory" } else { "file" }, .path.display())]
-    Remove {
-        path: PathBuf,
-        directory: bool,
-        #[source]
-        source: io::Error,
-    },
     #[error(transparent)]
     Copy(#[from] CopyError),
     #[error("Failed to load cache entry {key} for task '{task}': {source}")]
@@ -129,12 +122,6 @@ pub enum ActionError {
         options: PathBuf,
         #[source]
         exit: Exited,
-    },
-    #[error("Could not read '{}'.", .path.display())]
-    Fingerprint {
-        path: PathBuf,
-        #[source]
-        source: io::Error,
     },
 }
 

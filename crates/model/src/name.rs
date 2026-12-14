@@ -160,14 +160,14 @@ const COPIED: &[TaskProperty] = &[
     TaskProperty::ArchiveClassifier,
 ];
 
-impl From<&Kind> for TaskType {
-    fn from(kind: &Kind) -> Self {
+impl From<Kind> for TaskType {
+    fn from(kind: Kind) -> Self {
         match kind {
             Kind::Copy => Self::Copy,
-            Kind::Sync(_) => Self::Sync,
+            Kind::Sync => Self::Sync,
             Kind::Zip => Self::Zip,
             Kind::Tar => Self::Tar,
-            Kind::Jar(_) => Self::Jar,
+            Kind::Jar => Self::Jar,
         }
     }
 }
