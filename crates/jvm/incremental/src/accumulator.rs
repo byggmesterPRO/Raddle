@@ -17,7 +17,6 @@ pub(crate) struct Accumulator<'a> {
     accessible: FxHashMap<&'a str, Set<'a>>,
     constants: FxHashMap<&'a str, Cow<'a, [u64]>>,
     origins: FxHashMap<&'a str, &'a str>,
-    cause: Option<Cause<'a>>,
 }
 
 impl<'a> Accumulator<'a> {
@@ -41,23 +40,22 @@ impl<'a> Accumulator<'a> {
         }
         let private: &[&str] = if abi { &[] } else { &class.private };
         let all = &self.all;
-        [(&mut self.private, private), (&mut self.accessible, &class.accessible[..])]
-            .into_iter()
-            .for_each(|(dependents, dependencies)| {
-                dependencies
-                    .iter()
-                    .filter(|&&dependency| dependency != class.name && !all.contains_key(dependency))
-                    .for_each(|&dependency| {
-                        dependents.entry(names.intern(dependency)).or_default().insert(name);
-                    });
-            });
+        [
+            (&mut self.private, private),
+            (&mut self.accessible, &class.accessible[..]),
+        ]
+        .into_iter()
+        .for_each(|(dependents, dependencies)| {
+            dependencies
+                .iter()
+                .filter(|&&dependency| dependency != class.name && !all.contains_key(dependency))
+                .for_each(|&dependency| {
+                    dependents.entry(names.intern(dependency)).or_default().insert(name);
+                });
+        });
     }
 
-    pub(crate) fn fail(&mut self, cause: Cause<'a>) {
-        self.cause = Some(cause);
-    }
-
-    pub(crate) fn finish(self) -> ClassSet<'a> {
+    pub(crate) fn finish(self, cause: Option<Cause<'a>>) -> ClassSet<'a> {
         let Self {
             seen,
             all,
@@ -65,7 +63,6 @@ impl<'a> Accumulator<'a> {
             accessible,
             constants,
             origins,
-            cause,
         } = self;
         if cause.is_some() {
             return ClassSet::new(Default::default(), Default::default(), cause);

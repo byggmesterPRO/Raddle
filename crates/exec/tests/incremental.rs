@@ -22,12 +22,9 @@ fn summary(dir: &Path) -> String {
     let plan = plan(&build, current, &REQUESTED, &EXCLUDED).expect("plan builds");
     let summary = quietly(|output| execute(&build, &plan, OPTIONS, output)).expect("history is writable");
     let statistics = summary.to_string();
-    summary
-        .into_failures()
-        .iter()
-        .fold(statistics, |mut out, failure| {
-            write!(out, "\n{failure}").map_or_else(|_| String::new(), |()| out)
-        })
+    summary.into_failures().iter().fold(statistics, |mut out, failure| {
+        write!(out, "\n{failure}").map_or_else(|_| String::new(), |()| out)
+    })
 }
 
 fn compiled(dir: &Path) -> String {
@@ -42,7 +39,9 @@ fn compiled(dir: &Path) -> String {
         .skip_while(|line| *line != "-classpath")
         .nth(1)
         .and_then(|classpath| classpath.trim_matches('"').split(SEPARATOR).next())
-        .is_some_and(|first| first.ends_with("/build/classes/java/main") && !first.ends_with("lib/build/classes/java/main"));
+        .is_some_and(|first| {
+            first.ends_with("/build/classes/java/main") && !first.ends_with("lib/build/classes/java/main")
+        });
     let sources = lines
         .filter_map(|line| line.trim_matches('"').split_once("src/main/java/"))
         .map(|(_, source)| source)
@@ -96,9 +95,17 @@ fn source_changes_recompile_only_dependents_like_gradle() {
     let dir = unpack(PROJECT).expect("fixture unpacks");
     let dir = dir.path();
     let mut out = vec![summary(dir), compiled(dir)];
-    write(dir, "src/main/java/app/Alone.java", "package app;\n\nfinal class Alone {\n    int one() {\n        return 1;\n    }\n}\n");
+    write(
+        dir,
+        "src/main/java/app/Alone.java",
+        "package app;\n\nfinal class Alone {\n    int one() {\n        return 1;\n    }\n}\n",
+    );
     out.extend([summary(dir), compiled(dir)]);
-    write(dir, "src/main/java/app/Base.java", "package app;\n\npublic class Base {\n    public int size() {\n        return 22;\n    }\n}\n");
+    write(
+        dir,
+        "src/main/java/app/Base.java",
+        "package app;\n\npublic class Base {\n    public int size() {\n        return 22;\n    }\n}\n",
+    );
     out.extend([summary(dir), compiled(dir)]);
     fs::remove_file(dir.join("src/main/java/app/Gone.java")).expect("source is removable");
     out.extend([summary(dir), compiled(dir)]);
@@ -154,10 +161,22 @@ fn classpath_changes_recompile_only_dependents_like_gradle() {
     let greeting = "lib/src/main/java/lib/Greeting.java";
     let steps = [
         None,
-        Some((greeting, "package lib;\n\npublic final class Greeting {\n    public static String text() {\n        return \"hi\";\n    }\n}\n")),
-        Some(("lib/src/main/java/lib/Unused.java", "package lib;\n\npublic final class Unused {\n    void use() {}\n}\n")),
-        Some((greeting, "package lib;\n\npublic final class Greeting {\n    public static final String NAME = \"x\";\n\n    public static String text() {\n        return \"hi\";\n    }\n}\n")),
-        Some((greeting, "package lib;\n\npublic final class Greeting {\n    public static final String NAME = \"yy\";\n\n    public static String text() {\n        return \"hi\";\n    }\n}\n")),
+        Some((
+            greeting,
+            "package lib;\n\npublic final class Greeting {\n    public static String text() {\n        return \"hi\";\n    }\n}\n",
+        )),
+        Some((
+            "lib/src/main/java/lib/Unused.java",
+            "package lib;\n\npublic final class Unused {\n    void use() {}\n}\n",
+        )),
+        Some((
+            greeting,
+            "package lib;\n\npublic final class Greeting {\n    public static final String NAME = \"x\";\n\n    public static String text() {\n        return \"hi\";\n    }\n}\n",
+        )),
+        Some((
+            greeting,
+            "package lib;\n\npublic final class Greeting {\n    public static final String NAME = \"yy\";\n\n    public static String text() {\n        return \"hi\";\n    }\n}\n",
+        )),
     ];
     let out = steps.map(|step| {
         if let Some((file, text)) = step {
@@ -165,8 +184,7 @@ fn classpath_changes_recompile_only_dependents_like_gradle() {
         }
         let failures = summary(dir)
             .split_once('\n')
-            .map(|(_, failures)| format!("\n{failures}"))
-            .unwrap_or_default();
+            .map_or_else(String::new, |(_, failures)| format!("\n{failures}"));
         format!("{}{failures}", compiled(dir))
     });
     assert_fixture_snapshot!(LIBRARY, out.join("\n"));

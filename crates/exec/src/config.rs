@@ -44,3 +44,6 @@ pub(crate) const BINDING_OPEN: &str = "{{";
 pub(crate) const BINDING_CLOSE: &str = "}}";
 #[cfg(unix)]
 pub(crate) const EXECUTABLE_MODE: u32 = 0o555;
+pub(crate) const MILLIS_PER_SECOND: f64 = 1000.0;
+pub(crate) const MILLIS_PER_MINUTE: u128 = 60_000;
+pub(crate) const MILLIS_PER_HOUR: u128 = 60 * MILLIS_PER_MINUTE;

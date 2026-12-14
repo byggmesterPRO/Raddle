@@ -13,7 +13,7 @@ const KEY: [u8; 32] = [7; 32];
 const UNCHANGED: [u8; 32] = [0; 32];
 const CHANGED: [u8; 32] = [1; 32];
 
-const SOURCES: &str = indoc! {r#"
+const SOURCES: &str = indoc! {r"
     --- a/Base.java
     package a;
 
@@ -88,7 +88,7 @@ const SOURCES: &str = indoc! {r#"
             return Outer.Inner.SIZE;
         }
     }
-"#};
+"};
 
 const FILES: [&str; 9] = [
     "a/Alone.java",
@@ -104,7 +104,10 @@ const FILES: [&str; 9] = [
 
 fn javac() -> PathBuf {
     env::var_os("JAVA_HOME")
-        .map_or_else(|| PathBuf::from("javac"), |home| Path::new(&home).join("bin").join("javac"))
+        .map_or_else(
+            || PathBuf::from("javac"),
+            |home| Path::new(&home).join("bin").join("javac"),
+        )
         .with_extension(EXE_EXTENSION)
 }
 
@@ -153,18 +156,39 @@ fn source_changes_recompile_dependents_like_gradle() {
     let output = analyzer.output(&dir.path().join("out"));
     let classpath = analyzer.classpath(&[]);
     let data = dir.path().join("previous-compilation-data.bin");
-    store(&data, (&KEY, &KEY), &sources(&FILES, ""), &output, analyzer.classpath(&[]))
-        .expect("previous compilation is stored");
+    store(
+        &data,
+        (&KEY, &KEY),
+        &sources(&FILES, ""),
+        &output,
+        analyzer.classpath(&[]),
+    )
+    .expect("previous compilation is stored");
     let bytes = fs::read(&data).expect("previous compilation reads");
     let removed = &FILES[1..];
     let added = [&FILES[..], &["a/Extra.java"]].concat();
     let out = [
         format!("unchanged: {}", recompiled(&bytes, &classpath, &FILES, "")),
-        format!("a/Base.java modified: {}", recompiled(&bytes, &classpath, &FILES, "a/Base.java")),
-        format!("a/Alone.java modified: {}", recompiled(&bytes, &classpath, &FILES, "a/Alone.java")),
-        format!("a/Constants.java modified: {}", recompiled(&bytes, &classpath, &FILES, "a/Constants.java")),
-        format!("a/Marker.java modified: {}", recompiled(&bytes, &classpath, &FILES, "a/Marker.java")),
-        format!("a/Outer.java modified: {}", recompiled(&bytes, &classpath, &FILES, "a/Outer.java")),
+        format!(
+            "a/Base.java modified: {}",
+            recompiled(&bytes, &classpath, &FILES, "a/Base.java")
+        ),
+        format!(
+            "a/Alone.java modified: {}",
+            recompiled(&bytes, &classpath, &FILES, "a/Alone.java")
+        ),
+        format!(
+            "a/Constants.java modified: {}",
+            recompiled(&bytes, &classpath, &FILES, "a/Constants.java")
+        ),
+        format!(
+            "a/Marker.java modified: {}",
+            recompiled(&bytes, &classpath, &FILES, "a/Marker.java")
+        ),
+        format!(
+            "a/Outer.java modified: {}",
+            recompiled(&bytes, &classpath, &FILES, "a/Outer.java")
+        ),
         format!("a/Alone.java removed: {}", recompiled(&bytes, &classpath, removed, "")),
         format!("a/Extra.java added: {}", recompiled(&bytes, &classpath, &added, "")),
         format!("located: {}", located(&bytes, &FILES)),

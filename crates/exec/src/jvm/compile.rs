@@ -1,4 +1,5 @@
 use std::{
+    fmt::{self, Display},
     fs,
     path::{Path, PathBuf},
     time::{Duration, Instant},
@@ -11,12 +12,14 @@ use raddle_deps::{File as Root, Session};
 use raddle_java_incremental::{Analyzer, Cause, ClassSet, Previous, Recompilation, Source, store};
 use raddle_model::{Action, Build, Compile, FilePattern, TaskId, TaskSpec};
 use raddle_plan::NodeId;
-use raddle_text::verbose;
 
 use super::{
-    ActionError, Record, Shared,
-    config::{PREVIOUS_COMPILATION_DATA, RECURSIVE, TEMPORARY_DIRECTORY, UNIX_SEPARATOR},
-    Snapshot, fingerprint,
+    ActionError, Record, Shared, Snapshot,
+    config::{
+        MILLIS_PER_HOUR, MILLIS_PER_MINUTE, MILLIS_PER_SECOND, PREVIOUS_COMPILATION_DATA, RECURSIVE,
+        TEMPORARY_DIRECTORY, UNIX_SEPARATOR,
+    },
+    fingerprint,
     javac::{self, Setup},
     spawn,
 };
@@ -25,11 +28,6 @@ struct Sources<'a> {
     paths: Vec<PathBuf>,
     digests: Vec<Source<'a>>,
     inferred: bool,
-}
-
-enum Decision<'a> {
-    Full,
-    Incremental(Recompilation<'a>),
 }
 
 pub fn run(
@@ -67,14 +65,18 @@ pub fn run(
     let javac = (&setup, temporary.as_path(), compile.arguments.as_slice());
     let process = (dir, spec.timeout(), node);
     match decision {
-        Decision::Full => {
+        None => {
             fingerprint::clean(dir, record)?;
             fingerprint::remove(&temporary, &data)?;
             let all = sources.paths.iter().map(PathBuf::as_path);
             compiled(javac, (all, false), process, shared)?;
         }
-        Decision::Incremental(recompilation) => {
-            let dirs = [Some(setup.destination.as_path()), setup.generated.as_deref(), setup.headers.as_deref()];
+        Some(recompilation) => {
+            let dirs = [
+                Some(setup.destination.as_path()),
+                setup.generated.as_deref(),
+                setup.headers.as_deref(),
+            ];
             recompilation.delete(dirs.into_iter().flatten(), fingerprint::remove)?;
             let mut selected = sources
                 .paths
@@ -124,28 +126,28 @@ fn decide<'a>(
     (sources, setup): (&Sources<'a>, &Setup),
     (analyzer, classpath): (&mut Analyzer<'a>, &mut Option<ClassSet<'a>>),
     (shared, node, started): (Shared<'_, '_>, NodeId, Instant),
-) -> Decision<'a> {
+) -> Option<Recompilation<'a>> {
     let cause = match previous {
         Err(cause) => cause,
         Ok(previous) if sources.inferred && previous.locates(&sources.digests) => {
             let current = classpath.insert(snapshot_of(analyzer, &setup.classpath, shared, node));
             let processors = !setup.processors.is_empty();
             return match previous.recompilation(current, &sources.digests, processors) {
-                Ok(recompilation) => Decision::Incremental(recompilation),
+                Ok(recompilation) => Some(recompilation),
                 Err(cause) => {
                     let analysis = verbose(started.elapsed());
                     shared.log(
                         node,
                         format_args!("Full recompilation is required because {cause}. Analysis took {analysis}.\n"),
                     );
-                    Decision::Full
+                    None
                 }
             };
         }
         Ok(_) => Cause::Roots,
     };
     shared.log(node, format_args!("Full recompilation is required because {cause}.\n"));
-    Decision::Full
+    None
 }
 
 fn compiled<'p>(
@@ -155,9 +157,13 @@ fn compiled<'p>(
     shared: Shared<'_, '_>,
 ) -> Result<bool, ActionError> {
     let process = javac::command(setup, temporary, arguments, sources, incremental)?;
-    spawn((process, &setup.javac.display()), dir, (timeout, node, LogLevel::Quiet), shared, |code| {
-        ActionError::Compilation { code }
-    })
+    spawn(
+        (process, &setup.javac.display()),
+        dir,
+        (timeout, node, LogLevel::Quiet),
+        shared,
+        |code| ActionError::Compilation { code },
+    )
 }
 
 fn snapshot_of<'a>(
@@ -239,4 +245,17 @@ fn text<'a>(arena: &'a Bump, path: &Path) -> Option<&'a str> {
         Some(())
     })?;
     (!text.is_empty()).then(|| text.into_bump_str())
+}
+
+fn verbose(duration: Duration) -> impl Display {
+    let millis = duration.as_millis();
+    fmt::from_fn(move |f| {
+        if millis > MILLIS_PER_HOUR {
+            write!(f, "{} hrs ", millis / MILLIS_PER_HOUR)?;
+        }
+        if millis > MILLIS_PER_MINUTE {
+            write!(f, "{} mins ", (millis % MILLIS_PER_HOUR) / MILLIS_PER_MINUTE)?;
+        }
+        write!(f, "{:?} secs", (millis % MILLIS_PER_MINUTE) as f64 / MILLIS_PER_SECOND)
+    })
 }
