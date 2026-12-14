@@ -1,0 +1,21 @@
+[package]
+name = "raddle-testing-jvm"
+description = "the jvm test task of a raddle build: junit platform launching, test selection, junit xml results and reports"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+humantime.workspace = true
+roxmltree.workspace = true
+thiserror.workspace = true
+url.workspace = true
+walkdir.workspace = true
+
+[dev-dependencies]
+raddle-testing.workspace = true
+insta.workspace = true
+
+[lints]
+workspace = true

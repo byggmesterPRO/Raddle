@@ -1,0 +1,74 @@
+---
+source: crates/model/tests/load.rs
+description: "--- settings.toml\nname = \"demo\"\n--- build.toml\nplugins = [\"java\", \"maven-publish\", \"ivy-publish\"]\n[publishing]\nrepositories = [{ maven = \"repo\" }, { ivy = \"ivy\" }, { ivy = { name = \"flat\", url = \"flat\", layout = \"ivy\" } }]\n[publishing.publications.ivyJava]\ntype = \"ivy\"\nfrom = \"java\"\norganisation = \"org.example\"\nmodule = \"renamed\"\nrevision = \"2.0\"\n[publishing.publications.mavenJava]\nfrom = \"java\"\n"
+---
+current: :
+: (root project 'demo')
+:assemble DependsOn=:jar
+:build DependsOn=:assemble DependsOn=:check
+:buildDependents DependsOn=:build
+:buildNeeded DependsOn=:build
+:check DependsOn=:test
+:classes DependsOn=:compileJava DependsOn=:processResources
+:clean
+:cleanAssemble
+:cleanBuild
+:cleanBuildDependents
+:cleanBuildNeeded
+:cleanCheck
+:cleanClasses
+:cleanClean
+:cleanCompileJava
+:cleanCompileTestJava
+:cleanDependencies
+:cleanDependencyInsight
+:cleanGenerateDescriptorFileForIvyJavaPublication
+:cleanGenerateMetadataFileForIvyJavaPublication
+:cleanGenerateMetadataFileForMavenJavaPublication
+:cleanGeneratePomFileForMavenJavaPublication
+:cleanHelp
+:cleanJar
+:cleanJavadoc
+:cleanProcessResources
+:cleanProcessTestResources
+:cleanProjects
+:cleanProperties
+:cleanPublish
+:cleanPublishAllPublicationsToFlatRepository
+:cleanPublishAllPublicationsToIvyRepository
+:cleanPublishAllPublicationsToMavenRepository
+:cleanPublishIvyJavaPublicationToFlatRepository
+:cleanPublishIvyJavaPublicationToIvyRepository
+:cleanPublishMavenJavaPublicationToMavenLocal
+:cleanPublishMavenJavaPublicationToMavenRepository
+:cleanPublishToMavenLocal
+:cleanTasks
+:cleanTest
+:cleanTestClasses
+:compileJava
+:compileTestJava DependsOn=:compileJava DependsOn=:processResources
+:dependencies
+:dependencyInsight
+:generateDescriptorFileForIvyJavaPublication
+:generateMetadataFileForIvyJavaPublication DependsOn=:jar
+:generateMetadataFileForMavenJavaPublication DependsOn=:jar
+:generatePomFileForMavenJavaPublication
+:help
+:jar DependsOn=:classes DependsOn=:compileJava DependsOn=:processResources
+:javadoc DependsOn=:compileJava DependsOn=:processResources
+:processResources
+:processTestResources
+:projects
+:properties
+:publish DependsOn=:publishIvyJavaPublicationToFlatRepository DependsOn=:publishIvyJavaPublicationToIvyRepository DependsOn=:publishMavenJavaPublicationToMavenRepository
+:publishAllPublicationsToFlatRepository DependsOn=:publishIvyJavaPublicationToFlatRepository
+:publishAllPublicationsToIvyRepository DependsOn=:publishIvyJavaPublicationToIvyRepository
+:publishAllPublicationsToMavenRepository DependsOn=:publishMavenJavaPublicationToMavenRepository
+:publishIvyJavaPublicationToFlatRepository DependsOn=:generateDescriptorFileForIvyJavaPublication DependsOn=:generateMetadataFileForIvyJavaPublication DependsOn=:jar
+:publishIvyJavaPublicationToIvyRepository DependsOn=:generateDescriptorFileForIvyJavaPublication DependsOn=:generateMetadataFileForIvyJavaPublication DependsOn=:jar
+:publishMavenJavaPublicationToMavenLocal DependsOn=:generateMetadataFileForMavenJavaPublication DependsOn=:generatePomFileForMavenJavaPublication DependsOn=:jar
+:publishMavenJavaPublicationToMavenRepository DependsOn=:generateMetadataFileForMavenJavaPublication DependsOn=:generatePomFileForMavenJavaPublication DependsOn=:jar
+:publishToMavenLocal DependsOn=:publishMavenJavaPublicationToMavenLocal
+:tasks
+:test DependsOn=:classes DependsOn=:compileJava DependsOn=:compileTestJava DependsOn=:processResources DependsOn=:processTestResources DependsOn=:testClasses ShouldRunAfter=:jar
+:testClasses DependsOn=:compileTestJava DependsOn=:processTestResources

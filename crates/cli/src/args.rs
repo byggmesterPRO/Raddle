@@ -1,7 +1,7 @@
 use std::{
     borrow::Cow,
     env,
-    io::{self, Write},
+    io::{self, IsTerminal},
     path::{Path, PathBuf},
     process::ExitCode,
     time::Instant,
@@ -9,15 +9,17 @@ use std::{
 
 use clap::{Args, CommandFactory, Parser, error::ErrorKind};
 use miette::{IntoDiagnostic, Result};
-use raddle_configuration_cache::Request;
-use raddle_exec::{LogLevel, Summary};
+use raddle_configuration_cache::{CacheAction, Request};
+use raddle_console::Output;
+use raddle_exec::Summary;
 use raddle_model::{Build, Builtin, LoadErrorKind, ProjectId, StartParameter};
 
 use super::{
-    config::{BUILD_CACHE, END_OF_OPTIONS},
+    config::{BUILD_CACHE, END_OF_OPTIONS, NO_COLOR},
+    lifecycle,
     logging::Logging,
     options::{ConfigurationCache, Execution, configuration_cache, options},
-    report::{self, Finished},
+    report,
     split::split,
     start::Start,
 };
@@ -80,29 +82,35 @@ impl Cli {
 impl Launch {
     fn execute(&self, start: Start, started: Instant) -> ExitCode {
         let elapsed = || started.elapsed();
+        let (mut stdout, mut stderr) = (io::stdout(), io::stderr());
+        let terminals = (stdout.is_terminal(), stderr.is_terminal());
+        let colors = env::var_os(NO_COLOR).is_none_or(|value| value.is_empty());
+        let mut output = Output::new(self.logging.initial(), (&mut stdout, &mut stderr), terminals, colors);
         let user_home = start.user_home();
-        let initial = self.logging.command_line().unwrap_or(LogLevel::Lifecycle);
-        match self.load(start.into_parameter(user_home.as_deref()), initial) {
-            Ok(Some((build, current))) => match self.logging.level(build.properties()) {
-                Ok(level) => report::finish(
-                    self.run(&build, current, user_home.as_deref(), level).map(Some),
-                    level,
-                    elapsed(),
-                ),
-                Err(error) => report::finish(Err(error), initial, elapsed()),
-            },
-            other => report::finish(other.map(|_| None), initial, elapsed()),
+        match self.load(start.into_parameter(user_home.as_deref()), &mut output) {
+            Ok(Some((build, current))) => {
+                let mut cached = None;
+                let summary = self
+                    .logging
+                    .configured(build.properties())
+                    .and_then(|(level, console)| {
+                        output.configure(level, console);
+                        self.run(&build, current, user_home.as_deref(), &mut output, &mut cached)
+                    });
+                report::finish(summary.map(Some), cached, &mut output, elapsed())
+            }
+            other => report::finish(other.map(|_| None), None, &mut output, elapsed()),
         }
     }
 
-    fn load(&self, parameter: StartParameter, level: LogLevel) -> Result<Option<(Build, ProjectId)>> {
+    fn load(&self, parameter: StartParameter, output: &mut Output<'_>) -> Result<Option<(Build, ProjectId)>> {
         let start = match &self.project_dir {
             Some(dir) => Cow::Borrowed(dir.as_path()),
             None => Cow::Owned(env::current_dir().into_diagnostic()?),
         };
         match raddle_model::load(&start, parameter) {
             Err(error) if matches!(error.kind(), LoadErrorKind::NoBuild { .. }) && self.asks_for_help() => {
-                report::missing_build(&start, level).map(|()| None).into_diagnostic()
+                report::missing_build(&start, output).map(|()| None).into_diagnostic()
             }
             loaded => Ok(Some(loaded?)),
         }
@@ -113,35 +121,36 @@ impl Launch {
         build: &'a Build,
         current: ProjectId,
         user_home: Option<&Path>,
-        level: LogLevel,
-    ) -> Result<Finished<'a>> {
+        output: &mut Output<'_>,
+        cached: &mut Option<CacheAction>,
+    ) -> Result<Summary<'a>> {
+        lifecycle::evaluated(build, output).unwrap_or(());
         let build_cache = user_home.map(|home| home.join(BUILD_CACHE));
-        let options = options(&self.execution, build.properties(), build_cache.as_deref(), level)?;
-        let (mut stdout, mut sink) = (io::stdout(), io::sink());
-        let lifecycle: &mut dyn Write = if level.shows(LogLevel::Lifecycle) {
-            &mut stdout
-        } else {
-            &mut sink
-        };
+        let options = options(&self.execution, build.properties(), build_cache.as_deref())?;
         let request = Request {
             current,
             tasks: &self.tasks,
             excluded: &self.excluded,
         };
+        let mut work = Vec::new();
         let probed = configuration_cache(&self.configuration, build.properties())
-            .then(|| raddle_configuration_cache::probe(build, request, lifecycle))
+            .then(|| raddle_configuration_cache::probe(build, request, &mut work, output))
             .transpose()?;
-        let (plan, cached) = match &probed {
-            Some(probed) => probed
-                .plan(|| raddle_plan::plan(build, current, &self.tasks, &self.excluded))
-                .map(|(plan, action)| (plan, Some(action)))?,
-            None => (raddle_plan::plan(build, current, &self.tasks, &self.excluded)?, None),
+        let plan = match probed {
+            Some(probed) => {
+                let (plan, action) =
+                    probed.plan(build, || raddle_plan::plan(build, current, &self.tasks, &self.excluded))?;
+                *cached = Some(action);
+                plan
+            }
+            None => raddle_plan::plan(build, current, &self.tasks, &self.excluded)?,
         };
+        lifecycle::prepared(build, &plan, output).unwrap_or(());
         if self.dry_run {
-            raddle_exec::dry_run(build, &plan, level);
-            return Ok((Summary::default(), cached));
+            raddle_exec::dry_run(build, &plan, output).unwrap_or(());
+            return Ok(Summary::default());
         }
-        Ok((raddle_exec::execute(build, &plan, options)?, cached))
+        Ok(raddle_exec::execute(build, &plan, options, output)?)
     }
 
     fn asks_for_help(&self) -> bool {

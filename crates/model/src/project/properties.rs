@@ -160,6 +160,7 @@ pub struct Properties {
     init_scripts: Vec<PathBuf>,
     user_home: Layer,
     projects: TiVec<ProjectId, Layer>,
+    roots: TiVec<ProjectId, ProjectId>,
     assigned: TiVec<ProjectId, Layer>,
 }
 
@@ -170,6 +171,7 @@ impl Properties {
         (assigned, (init, init_scripts)): (TiVec<ProjectId, Vec<Property>>, (Layer, Vec<PathBuf>)),
     ) -> Result<Self, LoadError> {
         let user_home = start.user_home.map(read).transpose()?.unwrap_or_default();
+        let roots = projects.ids().map(|project| projects.build_root(project)).collect();
         let projects = projects
             .ids()
             .map(|project| read(projects.dir(project)))
@@ -183,6 +185,7 @@ impl Properties {
             init_scripts,
             user_home,
             projects,
+            roots,
             assigned: assigned.into_iter().map(|pairs| pairs.into_iter().collect()).collect(),
         })
     }
@@ -209,11 +212,11 @@ impl Properties {
     pub fn inputs<'a>(&'a self, projects: &'a Projects) -> impl Iterator<Item = Input<'a>> {
         let home = self.gradle_user_home.as_deref();
         [
+            Input::InitScripts(&self.init_scripts),
             Input::UserHome(home),
             Input::ProjectProperties(&self.overrides.project),
             Input::SystemProperties(SYSTEM_PREFIX, &self.overrides.system_project),
             Input::EnvironmentVariables(ENVIRONMENT_PREFIX, &self.overrides.environment),
-            Input::InitScripts(&self.init_scripts),
         ]
         .into_iter()
         .chain(projects.configuration_files(home).map(Input::File))
@@ -257,7 +260,7 @@ impl Properties {
             &self.overrides.environment,
             &self.user_home,
             &self.projects[project],
-            &self.projects[Projects::ROOT],
+            &self.projects[self.roots[project]],
         ]
         .into_iter()
     }

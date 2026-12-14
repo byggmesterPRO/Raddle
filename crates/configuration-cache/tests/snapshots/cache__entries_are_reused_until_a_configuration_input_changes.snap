@@ -51,7 +51,7 @@ Calculating task graph as configuration cache cannot be reused due to --refresh-
 Configuration cache entry stored.
   tasks: :lib:build :build
 > user home moved
-Calculating task graph as configuration cache cannot be reused because Gradle user home directory has changed.
+Calculating task graph as configuration cache cannot be reused because init script 'home/init.d/b.toml' has been removed.
 Configuration cache entry stored.
   tasks: :lib:build :build
 > other tasks requested

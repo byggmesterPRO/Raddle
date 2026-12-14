@@ -1,0 +1,100 @@
+---
+source: crates/exec/tests/console.rs
+description: "--- src/a.txt\na\n--- build.toml\n[tasks.copy]\ntype = \"Copy\"\nfrom = [\"src\"]\ninto = \"out\"\ncacheable = true\n[tasks.empty]\ntype = \"Copy\"\nfrom = [\"missing\"]\ninto = \"none\"\n[tasks.assemble]\ndepends-on = [\"copy\", \"empty\"]\n"
+---
+
+> Task :copy
+Caching disabled for task ':copy' because:
+  Build cache is disabled
+Task ':copy' is not up-to-date because:
+  No history is available.
+
+> Task :empty NO-SOURCE
+Skipping task ':empty' as it has no source files and no previous output files.
+
+> Task :assemble
+Skipping task ':assemble' as it has no actions.
+1 actionable task: 1 executed
+---
+
+> Task :copy UP-TO-DATE
+Caching disabled for task ':copy' because:
+  Build cache is disabled
+Skipping task ':copy' as it is up-to-date.
+
+> Task :empty NO-SOURCE
+Skipping task ':empty' as it has no source files and no previous output files.
+
+> Task :assemble UP-TO-DATE
+Skipping task ':assemble' as it has no actions.
+1 actionable task: 1 up-to-date
+---
+
+> Task :copy
+Caching disabled for task ':copy' because:
+  Build cache is disabled
+Task ':copy' is not up-to-date because:
+  Output property 'outputs' file <dir>/out/a.txt has been removed.
+
+> Task :empty NO-SOURCE
+Skipping task ':empty' as it has no source files and no previous output files.
+
+> Task :assemble
+Skipping task ':assemble' as it has no actions.
+1 actionable task: 1 executed
+---
+
+> Task :copy
+Caching disabled for task ':copy' because:
+  Build cache is disabled
+Task ':copy' is not up-to-date because:
+  Input property 'sources' file <dir>/src/a.txt has changed.
+
+> Task :empty NO-SOURCE
+Skipping task ':empty' as it has no source files and no previous output files.
+
+> Task :assemble
+Skipping task ':assemble' as it has no actions.
+1 actionable task: 1 executed
+---
+
+> Task :copy
+Caching disabled for task ':copy' because:
+  Build cache is disabled
+Task ':copy' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+
+> Task :empty NO-SOURCE
+Skipping task ':empty' as it has no source files and no previous output files.
+
+> Task :assemble
+Skipping task ':assemble' as it has no actions.
+1 actionable task: 1 executed
+---
+
+> Task :copy
+Build cache key for task ':copy' is <key>
+Task ':copy' is not up-to-date because:
+  Executed with '--rerun-tasks'.
+Stored cache entry for task ':copy' with cache key <key>
+
+> Task :empty NO-SOURCE
+Skipping task ':empty' as it has no source files and no previous output files.
+
+> Task :assemble
+Skipping task ':assemble' as it has no actions.
+1 actionable task: 1 executed
+---
+
+> Task :copy FROM-CACHE
+Build cache key for task ':copy' is <key>
+Task ':copy' is not up-to-date because:
+  Output property 'outputs' file <dir>/out/a.txt has been removed.
+Loaded cache entry for task ':copy' with cache key <key>
+
+> Task :empty NO-SOURCE
+Skipping task ':empty' as it has no source files and no previous output files.
+
+> Task :assemble UP-TO-DATE
+Skipping task ':assemble' as it has no actions.
+1 actionable task: 1 from cache

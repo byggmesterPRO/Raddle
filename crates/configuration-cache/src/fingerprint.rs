@@ -4,19 +4,33 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use raddle_model::{Build, Input};
+use blake3::Hasher;
+use raddle_model::{Build, Input, Relation};
+use strum::IntoEnumIterator;
 
 use super::{
     config::GRADLE_PROPERTIES_PREFIX,
+    key::{count, put},
     reason::{Changes, Listed, Reason, Snapshot},
     record::{FileState, InputFile, Reader, Record},
 };
 
-pub fn write<W: Write>(out: W, build: &Build) -> postcard::Result<W> {
-    build.properties().inputs(build.projects()).try_fold(out, record)
+pub enum Checked<'a> {
+    Valid,
+    Invalid(Reason<'a>),
+    Unknown,
 }
 
-pub fn check<'a>(bytes: &'a [u8], build: &'a Build) -> postcard::Result<Option<Reason<'a>>> {
+pub fn write<W: Write>(out: W, build: &Build) -> postcard::Result<W> {
+    let out = build.properties().inputs(build.projects()).try_fold(out, record)?;
+    postcard::to_io(&Record::TaskGraph(graph(build)), out)
+}
+
+pub fn check<'a>(bytes: &'a [u8], build: &'a Build) -> Checked<'a> {
+    checked(bytes, build).unwrap_or(Checked::Unknown)
+}
+
+fn checked<'a>(bytes: &'a [u8], build: &'a Build) -> postcard::Result<Checked<'a>> {
     let mut current = build.properties().inputs(build.projects());
     let mut reader = Reader::new(bytes);
     while !reader.is_empty() {
@@ -25,13 +39,34 @@ pub fn check<'a>(bytes: &'a [u8], build: &'a Build) -> postcard::Result<Option<R
                 let now = FileState::of(Path::new(&*file));
                 (now != state).then_some(Reason::File(file, now))
             }
+            Record::TaskGraph(hash) if hash == graph(build) => None,
+            Record::TaskGraph(_) => return Ok(Checked::Unknown),
             record => compare(record, current.next(), &mut reader)?,
         };
-        if reason.is_some() {
-            return Ok(reason);
+        if let Some(reason) = reason {
+            return Ok(Checked::Invalid(reason));
         }
     }
-    Ok(None)
+    Ok(Checked::Valid)
+}
+
+fn graph(build: &Build) -> [u8; 32] {
+    let (tasks, projects) = (build.tasks(), build.projects());
+    let mut hasher = Hasher::new();
+    tasks.ids().for_each(|task| {
+        put(&mut hasher, AsRef::<str>::as_ref(tasks.path(task)).as_bytes());
+        Relation::iter().for_each(|relation| {
+            let related = tasks.related(task, relation);
+            count(&mut hasher, related.len());
+            related.iter().for_each(|&other| count(&mut hasher, usize::from(other)));
+        });
+    });
+    projects.ids().for_each(|project| {
+        let defaults = projects.default_tasks(project);
+        count(&mut hasher, defaults.len());
+        defaults.iter().for_each(|name| put(&mut hasher, name.as_bytes()));
+    });
+    *hasher.finalize().as_bytes()
 }
 
 fn record<W: Write>(out: W, input: Input<'_>) -> postcard::Result<W> {

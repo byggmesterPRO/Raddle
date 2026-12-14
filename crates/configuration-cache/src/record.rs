@@ -9,12 +9,13 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub enum Record<'a> {
+    InitScripts(usize),
     GradleEnvironment(#[serde(borrow)] Option<&'a str>),
     StartParameterProjectProperties(usize),
     SystemPropertiesPrefixedBy(&'a str, usize),
     EnvironmentVariablesPrefixedBy(&'a str, usize),
-    InitScripts(usize),
     InputFile(#[serde(borrow)] InputFile<'a>),
+    TaskGraph([u8; 32]),
 }
 
 #[derive(Debug, Serialize, Deserialize)]

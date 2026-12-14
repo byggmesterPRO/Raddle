@@ -7,8 +7,9 @@ use std::{
 
 use super::{
     config::{
-        CURRENT_DIR, LAST_SEPARATOR, LIST_SEPARATOR, ORDINAL_BASE, ORDINAL_CENTURY, ORDINAL_EXCEPTIONS,
-        ORDINAL_SUFFIXES, PAIR_SEPARATOR,
+        ADDED, CHANGED, CURRENT_DIR, FILE_CHANGED, FILE_REMOVED, FILE_REPLACED, LAST_SEPARATOR, LIST_SEPARATOR,
+        ORDINAL_BASE, ORDINAL_CENTURY, ORDINAL_EXCEPTIONS, ORDINAL_SUFFIXES, PAIR_SEPARATOR, REMOVED,
+        USER_HOME_CHANGED,
     },
     record::{FileState, Pairs},
 };
@@ -55,17 +56,17 @@ impl Reason<'_> {
         fmt::from_fn(move |f| match self {
             Self::File(file, state) => {
                 let change = match state {
-                    FileState::RegularFile(_) => "has changed",
-                    FileState::Directory => "has been replaced by a directory",
-                    FileState::Missing => "has been removed",
+                    FileState::RegularFile(_) => FILE_CHANGED,
+                    FileState::Directory => FILE_REPLACED,
+                    FileState::Missing => FILE_REMOVED,
                 };
                 write!(f, "file '{}' {change}", relative(Path::new(&**file), root))
             }
             Self::InitScripts { script, more, listed } => {
                 let script = relative(Path::new(&**script), root);
                 let verb = match listed {
-                    Listed::Added => "added",
-                    Listed::Removed => "removed",
+                    Listed::Added => ADDED,
+                    Listed::Removed => REMOVED,
                 };
                 match more {
                     0 => write!(f, "init script '{script}' has been {verb}"),
@@ -79,7 +80,7 @@ impl Reason<'_> {
                 ordinal(*position),
                 relative(Path::new(&**script), root)
             ),
-            Self::UserHome => f.write_str("Gradle user home directory has changed"),
+            Self::UserHome => f.write_str(USER_HOME_CHANGED),
             Self::Properties(Snapshot::Gradle, changes) => write!(f, "the set of Gradle properties has changed: {changes}"),
             Self::Properties(Snapshot::System(prefix), changes) => {
                 write!(f, "the set of system properties prefixed by '{prefix}' has changed: {changes}")
@@ -119,9 +120,9 @@ impl<'a> Changes<'a> {
             let prefix = self.prefix;
             let list = oxford(names.map(move |name| fmt::from_fn(move |f| write!(f, "'{prefix}{name}'"))));
             let verb = match kind {
-                Kind::Changed => "changed",
-                Kind::Added => "added",
-                Kind::Removed => "removed",
+                Kind::Changed => CHANGED,
+                Kind::Added => ADDED,
+                Kind::Removed => REMOVED,
             };
             match (kind, many) {
                 (Kind::Changed, false) => write!(f, "the value of {list} was {verb}"),

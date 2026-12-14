@@ -16,8 +16,8 @@ mod publishing;
 mod resolution;
 mod task;
 
-pub use action::{Action, Command, Publish};
-pub use config::{IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR};
+pub use action::{Action, Command, Copied};
+pub use config::{BUILD_FILE, IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR, SETTINGS_FILE, STATE_DIR};
 pub use dependency::{
     Addition, ArtifactSelection, AttributeRule, AttributeSchema, AttributeValue, CapabilityRequest, CapabilityRules,
     ComponentDetails, ComponentRule, Configuration, Configurations, Content, ContentMatch, ContentSpec, Credentials,
@@ -27,20 +27,24 @@ pub use dependency::{
     VersionConstraint,
 };
 pub use error::{CatalogError, LoadError, LoadErrorKind, MissingValue, NotationError, ReferenceError};
-pub(crate) use java::{Compatibility, JavaVersion};
-pub use java::{Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Toolchain};
+pub use java::{Calculation, Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Test, Toolchain};
+pub(crate) use java::{Compatibility, JavaVersion, Toolchains};
 pub use load::load;
+pub use name::Role;
 pub use project::{
-    Input, Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties,
-    project_property,
+    Input, Network, Projects, Properties, Property, Scope, StartParameter, Writes, allprojects, composite_providers,
+    project_properties, project_property,
 };
-pub use publishing::{Component, Coordinates, Publication, Publications, PublishingRepository, RepositoryRoot};
+pub use publishing::{
+    Component, Coordinates, Publication, PublicationKind, Publications, Publish, PublishingAction,
+    PublishingRepository, RepositoryRoot, is_identifier,
+};
 pub use raddle_option::{Argument, Builtin, OptionError, TaskOption, Token};
 pub use resolution::{
     CapabilityRule, CapabilitySelect, ComponentRequest, FailOn, LockMode, Locking, ResolutionStrategy, SelectionRule,
     Strategies,
 };
-pub use task::{Relation, Role, TaskSpec, Tasks, Work};
+pub use task::{Relation, TaskSpec, Tasks, Work};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
 pub struct ProjectId(pub(crate) usize);
@@ -64,14 +68,20 @@ pub struct Build {
     configurations: Configurations,
     strategies: Strategies,
     properties: Properties,
-    toolchain: Option<Toolchain>,
+    toolchains: Toolchains,
     publications: Publications,
+    included: Vec<ProjectId>,
 }
 
 impl Build {
     #[must_use]
     pub const fn projects(&self) -> &Projects {
         &self.projects
+    }
+
+    #[must_use]
+    pub const fn included_builds(&self) -> &[ProjectId] {
+        self.included.as_slice()
     }
 
     #[must_use]
@@ -94,18 +104,19 @@ impl Build {
         &self.properties
     }
 
-    #[must_use]
-    pub const fn toolchain(&self) -> Option<&Toolchain> {
-        self.toolchain.as_ref()
+    pub fn toolchain(&self, task: TaskId) -> Result<&Toolchain, Calculation> {
+        let (tasks, request) = (&self.tasks, self.tasks.spec(task).toolchain());
+        self.toolchains.find((tasks.project(task), tasks.path(task)), request)
     }
 
-    #[must_use]
-    pub fn target_jvm(&self, configuration: ConfigurationId) -> Option<u32> {
-        let task = self.configurations.get(configuration).target_jvm?;
-        let Work::Action(Action::JavaCompile(compile)) = self.tasks.spec(task).work() else {
-            return None;
+    pub fn target_jvm(&self, configuration: ConfigurationId) -> Result<Option<u32>, Calculation> {
+        let Some(task) = self.configurations.get(configuration).target_jvm else {
+            return Ok(None);
         };
-        compile.language(self.toolchain.as_ref()?).map(Language::target_jvm)
+        let Work::Action(Action::JavaCompile(compile)) = self.tasks.spec(task).work() else {
+            return Ok(None);
+        };
+        Ok(compile.language(self.toolchain(task)?).map(Language::target_jvm))
     }
 
     #[must_use]
@@ -173,14 +184,6 @@ impl Path {
             ":"
         };
         Self(Cow::Owned(format!("{}{separator}{name}", self.0)))
-    }
-
-    pub(crate) fn absolute(&self, path: Self) -> Self {
-        if path.is_absolute() {
-            return path;
-        }
-        let separator = if self.0.ends_with(SEPARATOR) { "" } else { ":" };
-        Self(Cow::Owned(format!("{}{separator}{}", self.0, path.0)))
     }
 
     #[must_use]

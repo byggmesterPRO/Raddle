@@ -1,0 +1,19 @@
+---
+source: crates/plan/tests/plan.rs
+description: "--- app/settings.toml\nname = \"app\"\ninclude-build = [\"../lib\"]\n--- app/build.toml\n[configurations.runtimeClasspath]\n[dependencies]\nruntimeClasspath = [\"org.demo:lib:1.0\"]\n[tasks.build]\n[tasks.dist]\ntype = \"Copy\"\nfrom = [{ configuration = \"runtimeClasspath\" }]\ninto = \"build/dist\"\n--- lib/settings.toml\nname = \"lib\"\n--- lib/build.toml\ngroup = \"org.demo\"\n[configurations.default]\nartifacts = [\"jar\"]\n[tasks.jar]\n[tasks.build]\n"
+---
+requested: ["dist"] excluded: []
+0: :lib:jar []
+1: :dist [dep 0]
+
+requested: ["build"] excluded: []
+0: :build []
+
+requested: [":lib:build"] excluded: []
+0: :lib:build []
+
+requested: ["li:jar"] excluded: []
+0: :lib:jar []
+
+requested: [":nope:build"] excluded: []
+error: Cannot locate tasks that match ':nope:build' as project 'nope' not found in root project 'app'.

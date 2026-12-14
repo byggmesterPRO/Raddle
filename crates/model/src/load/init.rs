@@ -1,20 +1,20 @@
 use std::{
     collections::BTreeMap,
     fs, iter, mem,
-    path::{Component, Path as FsPath, PathBuf},
+    path::{Path as FsPath, PathBuf},
 };
 
 use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    BuildFile, Catalog, Compatibility, Declaration, DependencyFile, LoadError, LoadErrorKind, Plugin, Source,
+    BuildFile, Catalog, Declaration, DependencyFile, JavaFile, LoadError, LoadErrorKind, Plugin, Source,
     StartParameter, apply,
     config::{INIT_DIR, INIT_FILE, SCRIPT_EXTENSION},
     dependencies::RepositoryFile,
     duplicate,
     plugin::{self, BaseFile, PluginRequest, applying},
-    read,
+    read, resolved,
 };
 
 #[derive(Debug, Deserialize)]
@@ -128,7 +128,7 @@ impl Loaded {
         } = BuildFile::default();
         let (mut tasks, configurations) =
             apply::apply((&self.plugins[..], iter::empty()), tasks, configurations).map_err(duplicate)?;
-        apply::application(None, &self.plugins, (&mut tasks, name)).unwrap_or_default();
+        apply::conventions(&self.plugins, (&mut tasks, name), None)?;
         let dependencies = DependencyFile {
             configurations,
             ..DependencyFile::default()
@@ -136,7 +136,7 @@ impl Loaded {
         let base = self
             .plugins
             .contains(&Plugin::Base)
-            .then(|| (BaseFile::default(), Compatibility::default()));
+            .then(|| (BaseFile::default(), JavaFile::default()));
         Ok((
             (Vec::new(), Vec::new()),
             (self.plugins().to_vec(), base),
@@ -153,22 +153,6 @@ impl Loaded {
     pub fn take_applied(&mut self) -> (BTreeMap<String, String>, Vec<PathBuf>) {
         (mem::take(&mut self.properties), mem::take(&mut self.scripts))
     }
-}
-
-fn resolved(current: &FsPath, script: &FsPath) -> PathBuf {
-    current
-        .join(script)
-        .components()
-        .fold(PathBuf::new(), |mut normal, component| {
-            match component {
-                Component::CurDir => {}
-                Component::ParentDir => {
-                    normal.pop();
-                }
-                Component::Prefix(_) | Component::RootDir | Component::Normal(_) => normal.push(component),
-            }
-            normal
-        })
 }
 
 fn validated(script: &FsPath) -> Result<(), LoadError> {

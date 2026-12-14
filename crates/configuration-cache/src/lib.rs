@@ -13,16 +13,17 @@ use std::{
 };
 
 use itertools::Itertools;
-use raddle_exec::STATE_DIR;
-use raddle_model::{Build, ProjectId, Projects};
+use raddle_console::{LogLevel, Output, Target};
+use raddle_model::{Build, ProjectId, Projects, STATE_DIR};
 use raddle_plan::{ExecutionPlan, PlanError};
 use raddle_text::capitalized;
 
 use config::{
-    ACTION, CACHE_DIR, FINGERPRINT_FILE, KEY_NAME, REFRESH_FLAG, REUSED, REUSING, STORED, TASK_SEPARATOR,
-    UPDATE_LOCKS_FLAG, WORK_FILE, WRITE_LOCKS_FLAG,
+    ACTION, CACHE_DIR, FINGERPRINT_FILE, KEY_NAME, LOCK_FILE, REFRESH_FLAG, REUSED, REUSING, STORED, TASK_SEPARATOR,
+    TEMPORARY_EXTENSION, UPDATE_LOCKS_FLAG, WORK_FILE, WRITE_LOCKS_FLAG,
 };
 pub use error::CacheError;
+use fingerprint::Checked;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Request<'r> {
@@ -32,9 +33,9 @@ pub struct Request<'r> {
 }
 
 #[derive(Debug)]
-pub enum Probed<'b> {
-    Hit(Vec<u8>),
-    Miss { dir: PathBuf, build: &'b Build },
+pub enum Probed<'w> {
+    Hit(ExecutionPlan<'w>),
+    Miss(PathBuf),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,59 +53,73 @@ impl fmt::Display for CacheAction {
     }
 }
 
-impl Probed<'_> {
-    pub fn plan<'p>(
-        &'p self,
-        calculate: impl FnOnce() -> Result<ExecutionPlan<'p>, PlanError>,
-    ) -> Result<(ExecutionPlan<'p>, CacheAction), CacheError> {
+impl<'w> Probed<'w> {
+    pub fn plan(
+        self,
+        build: &Build,
+        calculate: impl FnOnce() -> Result<ExecutionPlan<'w>, PlanError>,
+    ) -> Result<(ExecutionPlan<'w>, CacheAction), CacheError> {
         match self {
-            Self::Hit(work) => Ok((postcard::from_bytes(work)?, CacheAction::Load)),
-            Self::Miss { dir, build } => {
+            Self::Hit(plan) => Ok((plan, CacheAction::Load)),
+            Self::Miss(dir) => {
                 let plan = calculate()?;
-                store(dir, build, &plan)?;
+                store(&dir, build, &plan)?;
                 Ok((plan, CacheAction::Store))
             }
         }
     }
 }
 
-pub fn probe<'b>(build: &'b Build, request: Request<'_>, mut out: impl Write) -> Result<Probed<'b>, CacheError> {
+pub fn probe<'w>(
+    build: &Build,
+    request: Request<'_>,
+    work: &'w mut Vec<u8>,
+    output: &mut Output<'_>,
+) -> Result<Probed<'w>, CacheError> {
     let root = build.projects().dir(Projects::ROOT);
     let dir = root
         .join(STATE_DIR)
         .join(CACHE_DIR)
         .join(key::key(build, request).to_hex().as_str());
     let action = capitalized(ACTION);
-    let console = |written: io::Result<()>| written.map_err(CacheError::Console);
+    let shown = output.shows(LogLevel::Lifecycle);
+    let mut console = |message: fmt::Arguments<'_>| {
+        if shown {
+            writeln!(output.sink(Target::Out), "{message}").map_err(CacheError::Console)
+        } else {
+            Ok(())
+        }
+    };
     if let Some(flag) = blocker(build) {
-        console(writeln!(out, "{action} as configuration cache cannot be reused due to {flag}"))?;
-        return Ok(Probed::Miss { dir, build });
+        console(format_args!("{action} as configuration cache cannot be reused due to {flag}"))?;
+        return Ok(Probed::Miss(dir));
     }
+    let _lock = dir.is_dir().then(|| locked(&dir, File::lock_shared)).transpose()?;
     let stored = read(&dir.join(FINGERPRINT_FILE))?;
     let checked = stored
         .as_deref()
-        .and_then(|bytes| fingerprint::check(bytes, build).ok());
-    let work = match checked {
-        Some(None) => read(&dir.join(WORK_FILE))?,
-        _ => None,
-    };
-    match (checked, work) {
-        (Some(None), Some(work)) => {
-            console(writeln!(out, "{REUSING}"))?;
-            return Ok(Probed::Hit(work));
+        .map_or(Checked::Unknown, |bytes| fingerprint::check(bytes, build));
+    if let Checked::Valid = checked
+        && let Some(bytes) = read(&dir.join(WORK_FILE))?
+    {
+        *work = bytes;
+        let work: &'w [u8] = work;
+        if let Ok(plan) = postcard::from_bytes(work) {
+            console(format_args!("{REUSING}"))?;
+            return Ok(Probed::Hit(plan));
         }
-        (Some(Some(reason)), _) => console(writeln!(
-            out,
+    }
+    match checked {
+        Checked::Invalid(reason) => console(format_args!(
             "{action} as configuration cache cannot be reused because {}.",
             reason.display(root)
         ))?,
-        _ => console(writeln!(
-            out,
+        Checked::Valid | Checked::Unknown => console(format_args!(
             "{action} as no cached configuration is available for {KEY_NAME} {}",
             request.tasks.iter().format(TASK_SEPARATOR)
         ))?,
     }
-    Ok(Probed::Miss { dir, build })
+    Ok(Probed::Miss(dir))
 }
 
 fn blocker(build: &Build) -> Option<&'static str> {
@@ -121,18 +136,38 @@ fn blocker(build: &Build) -> Option<&'static str> {
 
 fn store(dir: &Path, build: &Build, plan: &ExecutionPlan<'_>) -> Result<(), CacheError> {
     fs::create_dir_all(dir).map_err(|source| io_error(dir, source))?;
+    let _lock = locked(dir, File::lock)?;
+    let fingerprint = dir.join(FINGERPRINT_FILE);
+    match fs::remove_file(&fingerprint) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(io_error(&fingerprint, error)),
+        _ => Ok(()),
+    }?;
     write(&dir.join(WORK_FILE), |out| postcard::to_io(plan, out))?;
-    write(&dir.join(FINGERPRINT_FILE), |out| fingerprint::write(out, build))
+    write(&fingerprint, |out| fingerprint::write(out, build))
+}
+
+fn locked(dir: &Path, lock: fn(&File) -> io::Result<()>) -> Result<File, CacheError> {
+    let path = dir.join(LOCK_FILE);
+    File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .and_then(|file| lock(&file).map(|()| file))
+        .map_err(|source| io_error(&path, source))
 }
 
 fn write(
     path: &Path,
     contents: impl FnOnce(BufWriter<File>) -> postcard::Result<BufWriter<File>>,
 ) -> Result<(), CacheError> {
-    let file = File::create(path).map_err(|source| io_error(path, source))?;
+    let temporary = path.with_extension(TEMPORARY_EXTENSION);
+    let file = File::create(&temporary).map_err(|source| io_error(&temporary, source))?;
     contents(BufWriter::new(file))?
-        .flush()
-        .map_err(|source| io_error(path, source))
+        .into_inner()
+        .map_err(|error| io_error(&temporary, error.into_error()))
+        .and_then(|file| file.sync_all().map_err(|source| io_error(&temporary, source)))?;
+    fs::rename(&temporary, path).map_err(|source| io_error(path, source))
 }
 
 fn read(path: &Path) -> Result<Option<Vec<u8>>, CacheError> {

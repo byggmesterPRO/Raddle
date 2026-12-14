@@ -30,11 +30,11 @@ pub fn key(build: &Build, request: Request<'_>) -> Hash {
     hasher.finalize()
 }
 
-fn put(hasher: &mut Hasher, bytes: &[u8]) {
+pub fn put(hasher: &mut Hasher, bytes: &[u8]) {
     count(hasher, bytes.len());
     hasher.update(bytes);
 }
 
-fn count(hasher: &mut Hasher, count: usize) {
+pub fn count(hasher: &mut Hasher, count: usize) {
     hasher.update(&u64::try_from(count).unwrap_or(u64::MAX).to_le_bytes());
 }

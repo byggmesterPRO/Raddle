@@ -43,6 +43,19 @@ description = "Assembles test classes."
 group = "build"
 depends-on = ["compileTestJava", "processTestResources"]
 
+[tasks.test]
+type = "Test"
+description = "Runs the test suite."
+group = "verification"
+test-classes-dirs = [{ outputs = "compileTestJava" }]
+classpath = [{ outputs = "compileTestJava" }, { outputs = "processTestResources" }, { outputs = "compileJava" }, { outputs = "processResources" }, { configuration = "testRuntimeClasspath" }]
+reports = { junit-xml = "build/test-results/test", html = "build/reports/tests/test" }
+depends-on = ["classes", "testClasses"]
+should-run-after = ["jar"]
+
+[tasks.check]
+depends-on = ["test"]
+
 [tasks.javadoc]
 type = "Javadoc"
 description = "Generates Javadoc API documentation for the 'main' feature."

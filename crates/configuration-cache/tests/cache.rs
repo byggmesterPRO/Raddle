@@ -5,6 +5,7 @@ use std::{
 };
 
 use raddle_configuration_cache::{Request, probe};
+use raddle_console::{ConsoleOutput, LogLevel, Output};
 use raddle_model::{Property, StartParameter, load};
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
 
@@ -69,18 +70,28 @@ fn run(root: &Path, tasks: &[&str], inputs: &Inputs) -> String {
         tasks: &tasks,
         excluded: &[],
     };
-    let mut out = Vec::new();
-    let probed = probe(&build, request, &mut out).expect("cache is probed");
-    let (plan, action) = probed
-        .plan(|| raddle_plan::plan(&build, current, &tasks, &[] as &[&str]))
-        .expect("task graph is calculated");
-    let order = plan
-        .tasks()
-        .iter()
-        .map(|&task| build.tasks().path(task).to_string())
-        .collect::<Vec<_>>()
-        .join(" ");
-    format!("{}{action}\n  tasks: {order}\n", String::from_utf8_lossy(&out)).replace(MAIN_SEPARATOR, "/")
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    let (order, action) = {
+        let mut output = Output::new(
+            (LogLevel::Lifecycle, ConsoleOutput::Plain),
+            (&mut stdout, &mut stderr),
+            (false, false),
+            false,
+        );
+        let mut work = Vec::new();
+        let probed = probe(&build, request, &mut work, &mut output).expect("cache is probed");
+        let (plan, action) = probed
+            .plan(&build, || raddle_plan::plan(&build, current, &tasks, &[] as &[&str]))
+            .expect("task graph is calculated");
+        let order = plan
+            .tasks()
+            .iter()
+            .map(|&task| build.tasks().path(task).to_string())
+            .collect::<Vec<_>>()
+            .join(" ");
+        (order, action)
+    };
+    format!("{}{action}\n  tasks: {order}\n", String::from_utf8_lossy(&stdout)).replace(MAIN_SEPARATOR, "/")
 }
 
 fn write(path: &Path, text: &str) {

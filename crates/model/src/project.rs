@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     fmt, iter,
     path::{Path as FsPath, PathBuf},
 };
@@ -7,33 +7,35 @@ use std::{
 use raddle_rows::Rows;
 use typed_index_collections::{TiSlice, TiVec};
 
+mod input;
+mod layout;
 mod project_property;
 mod properties;
 
+pub use input::Input;
+pub use layout::Include;
 pub use project_property::{project_properties, project_property};
 pub use properties::{Network, Properties, Property, Scope, StartParameter, Writes};
 
-use super::{Build, LoadError, LoadErrorKind, Path, ProjectId, config, name::implicit_group};
+use super::{
+    Build, LoadError, LoadErrorKind, Path, ProjectId, ReferenceError,
+    config::{self, GROUP_SEPARATOR, SEPARATOR},
+    name::{self, NameError},
+};
 
-#[derive(Debug)]
-pub enum Input<'a> {
-    UserHome(Option<&'a FsPath>),
-    ProjectProperties(&'a BTreeMap<String, String>),
-    SystemProperties(&'static str, &'a BTreeMap<String, String>),
-    EnvironmentVariables(&'static str, &'a BTreeMap<String, String>),
-    InitScripts(&'a [PathBuf]),
-    File(PathBuf),
-}
+type Included = Vec<(ProjectId, String)>;
+
+type Modules = TiVec<ProjectId, (String, String)>;
 
 #[derive(Debug)]
 pub struct Projects {
     root_name: String,
+    included: Included,
     path: TiVec<ProjectId, Path>,
     dir: TiVec<ProjectId, PathBuf>,
     parent: TiVec<ProjectId, Option<ProjectId>>,
     children: Rows<ProjectId, ProjectId>,
     default_tasks: Rows<ProjectId, String>,
-    rules: Rows<ProjectId, &'static str>,
     status: TiVec<ProjectId, &'static str>,
 }
 
@@ -49,9 +51,8 @@ impl Projects {
         &self.path[id]
     }
 
-    #[must_use]
-    pub fn name(&self, id: ProjectId) -> &str {
-        name(&self.path[id], &self.root_name)
+    fn name(&self, id: ProjectId) -> &str {
+        name(&self.path[id], id, (&self.root_name, &self.included))
     }
 
     #[must_use]
@@ -64,22 +65,29 @@ impl Projects {
         self.default_tasks.get(id)
     }
 
-    #[must_use]
-    pub(crate) fn find(&self, path: &Path) -> Option<ProjectId> {
-        find(&self.path, path)
+    pub(crate) fn find(&self, from: ProjectId, path: Path) -> Result<ProjectId, ReferenceError> {
+        let root = self.build_root(from);
+        let build = &self.path[root];
+        let path = identity(if path.is_absolute() { build } else { &self.path[from] }, path);
+        let found = find(&self.path, &path).filter(|&project| self.build_root(project) == root);
+        found.ok_or_else(|| {
+            let local = Path::parse(&format!("{SEPARATOR}{}", path.relative_to(build)));
+            ReferenceError::Project(local.unwrap_or(path), build.to_string())
+        })
     }
 
-    #[must_use]
-    pub fn rules(&self, id: ProjectId) -> &[&'static str] {
-        self.rules.get(id)
-    }
-
-    pub(crate) fn status(&self, id: ProjectId) -> &'static str {
+    fn status(&self, id: ProjectId) -> &'static str {
         self.status[id]
     }
 
-    pub(crate) fn parent(&self, id: ProjectId) -> Option<ProjectId> {
+    fn parent(&self, id: ProjectId) -> Option<ProjectId> {
         self.parent[id]
+    }
+
+    fn build_root(&self, id: ProjectId) -> ProjectId {
+        iter::successors(Some(id), |&project| self.parent[project])
+            .last()
+            .unwrap_or(id)
     }
 
     #[must_use]
@@ -87,59 +95,58 @@ impl Projects {
         self.children.get(id)
     }
 
-    #[must_use]
-    pub fn is_within(&self, id: ProjectId, ancestor: ProjectId) -> bool {
+    fn is_within(&self, id: ProjectId, ancestor: ProjectId) -> bool {
         iter::successors(Some(id), |&project| self.parent[project]).any(|project| project == ancestor)
-    }
-
-    fn configuration_files<'a>(&'a self, home: Option<&'a FsPath>) -> impl Iterator<Item = PathBuf> {
-        let root = self.dir(Self::ROOT);
-        home.into_iter()
-            .map(|home| home.join(config::PROPERTIES_FILE))
-            .chain([config::SETTINGS_FILE, config::CATALOG_FILE].into_iter().map(move |name| root.join(name)))
-            .chain(self.dir.iter().flat_map(|dir| {
-                [config::PROPERTIES_FILE, config::BUILD_FILE].map(|name| dir.join(name))
-            }))
     }
 
     #[must_use]
     pub fn display(&self, id: ProjectId) -> impl fmt::Display {
         fmt::from_fn(move |f| match id {
-            Self::ROOT => write!(f, "root project '{}'", self.root_name),
+            Self::ROOT => write!(f, "root project '{}'", self.name(id)),
             _ => write!(f, "project '{}'", self.path[id]),
         })
     }
 }
 
+type Located = BTreeMap<(usize, Path), PathBuf>;
+
+type Settings = (Path, PathBuf, String, Vec<Include>);
+
 #[derive(Debug)]
 pub struct Layout {
     root_name: String,
+    included: Included,
     path: TiVec<ProjectId, Path>,
     dir: TiVec<ProjectId, PathBuf>,
 }
 
 impl Layout {
-    pub(crate) fn new(root: &FsPath, root_name: String, include: impl Iterator<Item = Path>) -> Self {
-        let path: TiVec<ProjectId, Path> = include
-            .flat_map(|path| iter::successors(Some(path), Path::parent))
-            .chain([Path::ROOT])
-            .map(|path| (path.depth(), path))
-            .collect::<BTreeSet<_>>()
+    pub(crate) fn new(
+        main: (Path, PathBuf, String, Vec<Include>),
+        included: Vec<(Path, PathBuf, String, Vec<Include>)>,
+    ) -> Result<Self, LoadError> {
+        let mut located = Located::new();
+        let (_, root_name) = layout::locate(main, &mut located)?;
+        let included = included
             .into_iter()
-            .map(|(_, path)| path)
+            .map(|settings| layout::locate(settings, &mut located))
+            .collect::<Result<Vec<_>, _>>()?;
+        let (path, dir): (TiVec<ProjectId, Path>, TiVec<ProjectId, PathBuf>) =
+            located.into_iter().map(|((_, path), dir)| (path, dir)).unzip();
+        let included = included
+            .into_iter()
+            .filter_map(|(build, name)| Some((find(&path, &build)?, name)))
             .collect();
-        let dir = path.iter().map(|path| dir(root, path)).collect();
-        Self { root_name, path, dir }
+        Self {
+            root_name,
+            included,
+            path,
+            dir,
+        }
+        .checked()
     }
 
-    pub(crate) fn checked(mut self) -> Result<Self, LoadError> {
-        if self
-            .path
-            .iter()
-            .any(|path| path.depth() == 1 && path.name() == Some(config::BUILD_SRC))
-        {
-            return Err(LoadErrorKind::ReservedName.into());
-        }
+    fn checked(mut self) -> Result<Self, LoadError> {
         if let Some(missing) = self.dir.iter().skip(1).position(|dir| !dir.is_dir()) {
             let missing = ProjectId::from(missing + 1);
             let (path, dir) = (self.path.swap_remove(missing), self.dir.swap_remove(missing));
@@ -154,8 +161,8 @@ impl Layout {
 
     pub(crate) fn named(&self) -> impl Iterator<Item = (&PathBuf, &str)> {
         self.dir
-            .iter()
-            .zip(self.path.iter().map(|path| name(path, &self.root_name)))
+            .iter_enumerated()
+            .map(|(id, dir)| (dir, name(&self.path[id], id, (&self.root_name, &self.included))))
     }
 
     pub(crate) fn into_root_name(self) -> String {
@@ -165,15 +172,22 @@ impl Layout {
     pub(crate) fn into_projects(
         self,
         default_tasks: TiVec<ProjectId, Vec<String>>,
-        rules: TiVec<ProjectId, Vec<&'static str>>,
         status: TiVec<ProjectId, &'static str>,
-    ) -> Projects {
-        let Self { root_name, path, dir } = self;
+    ) -> (Projects, Vec<ProjectId>, Modules) {
+        let Self {
+            root_name,
+            included,
+            path,
+            dir,
+        } = self;
         debug_assert!(path.len() == dir.len() && path.len() == default_tasks.len());
         debug_assert_eq!(path.first(), Some(&Path::ROOT));
         let parent: TiVec<ProjectId, Option<ProjectId>> = path
-            .iter()
-            .map(|child| child.parent().and_then(|parent| find(&path, &parent)))
+            .iter_enumerated()
+            .map(|(id, child)| {
+                let root = included.iter().any(|&(root, _)| root == id);
+                child.parent().filter(|_| !root).and_then(|parent| find(&path, &parent))
+            })
             .collect();
         let children = Rows::grouped(
             path.len(),
@@ -181,26 +195,80 @@ impl Layout {
                 .iter_enumerated()
                 .filter_map(|(child, &parent)| Some((parent?, child))),
         );
-        Projects {
+        let roots = included.iter().map(|&(root, _)| root).collect();
+        let projects = Projects {
             root_name,
+            included,
             path,
             dir,
             parent,
             children,
             default_tasks: default_tasks.into_iter().collect(),
-            rules: rules.into_iter().collect(),
             status,
-        }
+        };
+        let modules = projects
+            .ids()
+            .map(|id| (implicit_group(&projects, id).to_string(), projects.name(id).to_owned()))
+            .collect();
+        (projects, roots, modules)
     }
 }
 
-fn name<'a>(path: &'a Path, root_name: &'a str) -> &'a str {
-    path.name().unwrap_or(root_name)
+pub fn allprojects<'a>(
+    root: ProjectId,
+    children: impl Fn(ProjectId) -> &'a [ProjectId] + 'a,
+) -> impl Iterator<Item = ProjectId> + 'a {
+    let mut pending = vec![root];
+    iter::from_fn(move || {
+        let next = pending.pop()?;
+        pending.extend_from_slice(children(next));
+        Some(next)
+    })
 }
 
-fn dir(root: &FsPath, path: &Path) -> PathBuf {
-    path.segments()
-        .fold(root.to_path_buf(), |dir, segment| dir.join(segment))
+pub fn composite_providers<'a>(
+    builds: &'a [ProjectId],
+    children: impl Fn(ProjectId) -> &'a [ProjectId] + Copy + 'a,
+    offers: impl Fn(ProjectId) -> bool + 'a,
+) -> impl Iterator<Item = ProjectId> + 'a {
+    builds
+        .iter()
+        .flat_map(move |&root| allprojects(root, children))
+        .filter(move |&project| offers(project))
+}
+
+fn implicit_group(projects: &Projects, project: ProjectId) -> impl fmt::Display {
+    let root = projects.build_root(project);
+    fmt::from_fn(move |f| {
+        if project == root {
+            return Ok(());
+        }
+        f.write_str(projects.name(root))?;
+        let local = projects.path(project).relative_to(projects.path(root));
+        local.rsplit_once(SEPARATOR).map_or(Ok(()), |(parent, _)| {
+            parent
+                .split(SEPARATOR)
+                .try_for_each(|segment| write!(f, "{GROUP_SEPARATOR}{segment}"))
+        })
+    })
+}
+
+fn identity(base: &Path, path: Path) -> Path {
+    match (*base == Path::ROOT && path.is_absolute(), path == Path::ROOT) {
+        (true, _) => path,
+        (false, true) => Path::ROOT.child(base.relative_to(&Path::ROOT)),
+        (false, false) => base.child(path.relative_to(&Path::ROOT)),
+    }
+}
+
+fn name<'a>(path: &'a Path, id: ProjectId, (root_name, included): (&'a str, &'a [(ProjectId, String)])) -> &'a str {
+    if id == Projects::ROOT {
+        return root_name;
+    }
+    included
+        .iter()
+        .find(|(root, _)| *root == id)
+        .map_or_else(|| path.name().unwrap_or_default(), |(_, name)| name.as_str())
 }
 
 fn find(paths: &TiSlice<ProjectId, Path>, path: &Path) -> Option<ProjectId> {

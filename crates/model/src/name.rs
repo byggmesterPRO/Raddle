@@ -1,56 +1,56 @@
-use std::{borrow::Borrow, fmt, marker::PhantomData};
+use std::{borrow::Borrow, marker::PhantomData};
 
-use derive_more::Into;
+use enum_map::Enum;
 use itertools::Itertools;
 use serde::Deserialize;
-use strum::{Display, IntoStaticStr};
+use strum::{Display, EnumCount, IntoStaticStr};
 use thiserror::Error;
 
 use super::{
-    Path,
-    config::{FORBIDDEN, FORBIDDEN_AT_EDGE, GROUP_SEPARATOR, INCLUDE_HINT, SEPARATOR},
+    JavaTool, Path, TaskOption,
+    config::{FORBIDDEN, FORBIDDEN_AT_EDGE},
 };
 
-pub(crate) fn implicit_group<'a>(path: &'a Path, root: &'a str) -> impl fmt::Display + 'a {
-    fmt::from_fn(move |f| {
-        let mut segments = path.segments();
-        if segments.next_back().is_none() {
-            return Ok(());
-        }
-        f.write_str(root)?;
-        segments.try_for_each(|segment| write!(f, "{GROUP_SEPARATOR}{segment}"))
-    })
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumCount)]
+pub enum Role {
+    Destroyer,
+    Producer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, IntoStaticStr, Display)]
-#[strum(serialize_all = "kebab-case")]
+#[strum(serialize_all = "camelCase")]
 pub enum TaskProperty {
     Command,
     Delete,
     From,
     Into,
+    With,
+    FilePermissions,
+    DirPermissions,
     Archive,
-    #[strum(serialize = "archiveClassifier")]
+    ArchiveBaseName,
     ArchiveClassifier,
     Source,
     Classpath,
-    #[strum(serialize = "destinationDirectory")]
     DestinationDirectory,
     Options,
     Title,
-    #[strum(serialize = "mainClass")]
     MainClass,
-    #[strum(serialize = "jvmArgs")]
     JvmArgs,
     Args,
-    #[strum(serialize = "applicationName")]
     ApplicationName,
-    #[strum(serialize = "executableDir")]
     ExecutableDir,
-    #[strum(serialize = "defaultJvmOpts")]
     DefaultJvmOpts,
-    #[strum(serialize = "outputDirectory")]
     OutputDirectory,
+    JavaCompiler,
+    JavadocTool,
+    JavaLauncher,
+    #[strum(serialize = "testClassesDirs")]
+    TestClassesDirs,
+    Reports,
+    Filter,
+    #[strum(serialize = "ignoreFailures")]
+    IgnoreFailures,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, IntoStaticStr, Display)]
@@ -59,12 +59,15 @@ pub enum TaskType {
     Exec,
     Delete,
     Copy,
+    Sync,
     Zip,
+    Tar,
     Jar,
     JavaCompile,
     Javadoc,
     JavaExec,
     CreateStartScripts,
+    Test,
     #[serde(skip)]
     GenerateMavenPom,
     #[serde(skip)]
@@ -73,6 +76,10 @@ pub enum TaskType {
     PublishToMavenRepository,
     #[serde(skip)]
     PublishToMavenLocal,
+    #[serde(skip)]
+    GenerateIvyDescriptor,
+    #[serde(skip)]
+    PublishToIvyRepository,
 }
 
 impl TaskType {
@@ -82,16 +89,21 @@ impl TaskType {
             Self::Exec => "raddle.Exec",
             Self::Delete => "raddle.Delete",
             Self::Copy => "raddle.Copy",
+            Self::Sync => "raddle.Sync",
             Self::Zip => "raddle.Zip",
+            Self::Tar => "raddle.Tar",
             Self::Jar => "raddle.Jar",
             Self::JavaCompile => "raddle.JavaCompile",
             Self::Javadoc => "raddle.Javadoc",
             Self::JavaExec => "raddle.JavaExec",
             Self::CreateStartScripts => "raddle.CreateStartScripts",
+            Self::Test => "raddle.Test",
             Self::GenerateMavenPom => "raddle.GenerateMavenPom",
             Self::GenerateModuleMetadata => "raddle.GenerateModuleMetadata",
             Self::PublishToMavenRepository => "raddle.PublishToMavenRepository",
             Self::PublishToMavenLocal => "raddle.PublishToMavenLocal",
+            Self::GenerateIvyDescriptor => "raddle.GenerateIvyDescriptor",
+            Self::PublishToIvyRepository => "raddle.PublishToIvyRepository",
         }
     }
 
@@ -101,33 +113,34 @@ impl TaskType {
             | Self::GenerateMavenPom
             | Self::GenerateModuleMetadata
             | Self::PublishToMavenRepository
-            | Self::PublishToMavenLocal => &[],
+            | Self::PublishToMavenLocal
+            | Self::GenerateIvyDescriptor
+            | Self::PublishToIvyRepository => &[],
             Self::Exec => &[TaskProperty::Command],
             Self::Delete => &[TaskProperty::Delete],
-            Self::Copy => &[TaskProperty::From, TaskProperty::Into],
-            Self::Zip => &[TaskProperty::From, TaskProperty::Archive],
-            Self::Jar => &[
-                TaskProperty::From,
-                TaskProperty::Archive,
-                TaskProperty::ArchiveClassifier,
-            ],
+            Self::Copy | Self::Sync => COPIED.split_at(COPIED.len() - 3).0,
+            Self::Zip | Self::Tar => COPIED.split_at(COPIED.len() - 1).0,
+            Self::Jar => COPIED,
             Self::JavaCompile => &[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
                 TaskProperty::DestinationDirectory,
                 TaskProperty::Options,
+                TaskProperty::JavaCompiler,
             ],
             Self::Javadoc => &[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
                 TaskProperty::DestinationDirectory,
                 TaskProperty::Title,
+                TaskProperty::JavadocTool,
             ],
             Self::JavaExec => &[
                 TaskProperty::Classpath,
                 TaskProperty::MainClass,
                 TaskProperty::JvmArgs,
                 TaskProperty::Args,
+                TaskProperty::JavaLauncher,
             ],
             Self::CreateStartScripts => &[
                 TaskProperty::Classpath,
@@ -137,9 +150,48 @@ impl TaskType {
                 TaskProperty::DefaultJvmOpts,
                 TaskProperty::OutputDirectory,
             ],
+            Self::Test => &[
+                TaskProperty::TestClassesDirs,
+                TaskProperty::Classpath,
+                TaskProperty::JavaLauncher,
+                TaskProperty::Reports,
+                TaskProperty::Filter,
+                TaskProperty::IgnoreFailures,
+            ],
         }
     }
+
+    pub(crate) const fn options(self) -> &'static [TaskOption] {
+        if matches!(self, Self::Test) {
+            &[TaskOption::Rerun, TaskOption::Tests]
+        } else {
+            &[TaskOption::Rerun]
+        }
+    }
+
+    pub(crate) fn toolchain(self) -> Option<(JavaTool, TaskProperty)> {
+        TOOLS
+            .into_iter()
+            .find(|(_, property)| self.properties().contains(property))
+    }
 }
+
+const TOOLS: [(JavaTool, TaskProperty); 3] = [
+    (JavaTool::Javac, TaskProperty::JavaCompiler),
+    (JavaTool::Javadoc, TaskProperty::JavadocTool),
+    (JavaTool::Java, TaskProperty::JavaLauncher),
+];
+
+const COPIED: &[TaskProperty] = &[
+    TaskProperty::From,
+    TaskProperty::Into,
+    TaskProperty::With,
+    TaskProperty::FilePermissions,
+    TaskProperty::DirPermissions,
+    TaskProperty::Archive,
+    TaskProperty::ArchiveBaseName,
+    TaskProperty::ArchiveClassifier,
+];
 
 pub trait Noun {
     const DESCRIPTION: &'static str;
@@ -211,34 +263,16 @@ pub enum NameError {
     Forbidden { description: &'static str, name: String },
     #[error("The {description} '{name}' must not start or end with a '{FORBIDDEN_AT_EDGE}'.")]
     Edge { description: &'static str, name: String },
-}
-
-#[derive(Debug, Error)]
-#[error("{0} {INCLUDE_HINT}")]
-pub struct IncludeError(NameError);
-
-#[derive(Debug, Deserialize, Into)]
-#[serde(try_from = "String")]
-pub struct Include(Path);
-
-impl TryFrom<String> for Include {
-    type Error = IncludeError;
-
-    fn try_from(text: String) -> Result<Self, IncludeError> {
-        let text = text
-            .strip_prefix(SEPARATOR)
-            .unwrap_or(&text)
-            .trim_end_matches(SEPARATOR);
-        if text.is_empty() {
-            return Ok(Self(Path::ROOT));
-        }
-        text.split(SEPARATOR)
-            .try_fold(Path::ROOT, |path, segment| {
-                validate(segment, Project::DESCRIPTION).map(|()| path.child(segment))
-            })
-            .map(Self)
-            .map_err(IncludeError)
-    }
+    #[error("Included build '{0}' does not exist.")]
+    MissingBuild(String),
+    #[error("Included build '{0}' is not a directory.")]
+    BuildNotDirectory(String),
+    #[error("Included build {0} has build name 'buildSrc' which cannot be used as it is a reserved name.")]
+    ReservedBuild(String),
+    #[error("Included build {dir} has build path {path} which is the same as included build {existing}")]
+    SamePath { dir: String, path: Path, existing: String },
+    #[error("Included build in {dir} has name '{name}' which is the same as a project of the main build.")]
+    ProjectName { dir: String, name: String },
 }
 
 pub fn validate(name: &str, description: &'static str) -> Result<(), NameError> {

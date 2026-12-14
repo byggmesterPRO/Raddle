@@ -4,8 +4,9 @@ use std::{
     fmt::{self, Write},
 };
 
-use raddle_model::{Build, ProjectId, SEPARATOR, compare_ignoring_case, compare_names, compare_paths};
+use raddle_model::{Build, ProjectId, SEPARATOR, allprojects, compare_ignoring_case, compare_names, compare_paths};
 use raddle_text::{capitalized, heading, subheading};
+use smallvec::SmallVec;
 
 use super::config::{COMMAND, OTHER_GROUP, UNGROUPED};
 
@@ -101,7 +102,7 @@ pub fn report(out: &mut impl Write, build: &Build, project: ProjectId, all: bool
     if groups.is_empty() {
         out.write_str("No tasks\n")?;
     }
-    let mut rules = projects.rules(project).iter().peekable();
+    let mut rules = build.tasks().rules(project).peekable();
     if rules.peek().is_some() {
         write!(out, "\n{}", subheading("Rules"))?;
     }
@@ -120,9 +121,10 @@ fn groups(build: &Build, project: ProjectId, all: bool) -> Groups<'_> {
     let (projects, tasks) = (build.projects(), build.tasks());
     let base = projects.path(project);
     let mut groups = Groups::new();
+    let members = allprojects(project, |id| projects.children(id)).collect::<SmallVec<[ProjectId; 16]>>();
     tasks
         .ids()
-        .filter(|&task| projects.is_within(tasks.project(task), project) && !tasks.spec(task).is_rule())
+        .filter(|&task| members.contains(&tasks.project(task)) && !tasks.spec(task).is_rule())
         .map(|task| (task, tasks.spec(task).group().unwrap_or(UNGROUPED)))
         .filter(|&(_, group)| all || group != UNGROUPED)
         .for_each(|(task, group)| {

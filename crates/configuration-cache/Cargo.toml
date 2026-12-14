@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-raddle-exec.workspace = true
+raddle-console.workspace = true
 raddle-model.workspace = true
 raddle-plan.workspace = true
 raddle-text.workspace = true
@@ -16,6 +16,7 @@ itertools.workspace = true
 miette.workspace = true
 postcard.workspace = true
 serde.workspace = true
+strum.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

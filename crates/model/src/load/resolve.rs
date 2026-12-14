@@ -6,6 +6,7 @@ use std::{
 
 use enum_map::EnumMap;
 use itertools::Itertools;
+use raddle_rows::Rows;
 use strum::IntoEnumIterator;
 use typed_index_collections::{TiSlice, TiVec};
 
@@ -19,15 +20,16 @@ use publishing::PublishingTask;
 use wiring::wired;
 
 use super::{
-    Action, Builtin, Compatibility, ConfigurationId, Configurations, Convention, FilePattern, FileSource, LoadError,
-    LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, PublicationId, Publish, ReferenceError, Relation,
-    RepositoryId, Scope, TaskId, TaskSpec, Tasks,
+    Action, Builtin, Compatibility, ConfigurationId, Configurations, Convention, FilePattern, FileSource, JavaFile,
+    LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, PublicationId, Publish, ReferenceError,
+    Relation, RepositoryId, Scope, TaskId, TaskSpec, Tasks, Toolchains,
     apply::{self, TaskFiles},
     config, dependency,
     error::Source,
     file::{self, Invalid, Publishing, Reference, Relations, TaskFile, UnknownProperty, Unresolved},
     plugin::BaseFile,
-    publishing::Publications,
+    project::composite_providers,
+    publishing::{PublicationKind, Publications, PublishingAction},
     task::Implementation,
 };
 
@@ -48,7 +50,8 @@ pub struct Declared {
     path: Column<Path>,
     drafts: Column<Draft>,
     files: Vec<TaskFile>,
-    archives: TiVec<ProjectId, Option<(BaseFile, Option<Compatibility>)>>,
+    archives: TiVec<ProjectId, Option<(BaseFile, Option<JavaFile>)>>,
+    applications: TiVec<ProjectId, bool>,
     publications: Publications,
 }
 
@@ -56,7 +59,7 @@ pub fn declare(
     projects: &Projects,
     tasks: TiVec<ProjectId, TaskFiles>,
     publishing: Publishing<'_>,
-    bases: TiVec<ProjectId, Option<(BaseFile, Compatibility)>>,
+    bases: TiVec<ProjectId, Option<(BaseFile, JavaFile)>>,
 ) -> Result<Declared, LoadError> {
     let plugins = publishing.0;
     let publications = file::publications(projects, publishing)?;
@@ -82,12 +85,17 @@ pub fn declare(
         .into_iter_enumerated()
         .map(|(id, base)| base.map(|(base, java)| (base, plugins[id].contains(&Plugin::Java).then_some(java))))
         .collect();
+    let applications = plugins
+        .iter()
+        .map(|plugins| plugins.contains(&Plugin::Application))
+        .collect();
     Ok(Declared {
         project,
         path,
         drafts,
         files,
         archives,
+        applications,
         publications,
     })
 }
@@ -102,16 +110,17 @@ impl Declared {
 
     pub fn finish(
         self,
-        (projects, properties): (&Projects, &Properties),
+        (projects, properties, included): (&Projects, &Properties, &[ProjectId]),
         configurations: &Configurations,
-        sources: &mut TiVec<ProjectId, Option<Source>>,
-    ) -> Result<(Tasks, Publications), LoadError> {
+        (sources, rules): (&mut TiVec<ProjectId, Option<Source>>, Rows<ProjectId, &'static str>),
+    ) -> Result<(Tasks, Publications, Toolchains), LoadError> {
         let Self {
             project,
             path,
             drafts,
             files,
             archives,
+            applications,
             publications,
         } = self;
         let mut files = files.into_iter();
@@ -123,11 +132,14 @@ impl Declared {
                 let context = Context {
                     projects,
                     properties,
+                    publications: &publications,
                     project: &project,
                     path: &path,
                     configurations,
                     owner,
+                    task,
                     archives: archives[owner].as_ref(),
+                    application: applications[owner],
                 };
                 let (spec, mut relations) = match draft {
                     Draft::Builtin(builtin) => {
@@ -145,7 +157,8 @@ impl Declared {
                         })?
                     }
                 };
-                relations[Relation::DependsOn].extend(wired(&spec, configurations));
+                let composite = (projects, &publications, included);
+                relations[Relation::DependsOn].extend(wired(&spec, configurations, composite));
                 Ok::<_, LoadError>((spec, relations))
             })
             .process_results(|specs| specs.unzip())?;
@@ -167,7 +180,20 @@ impl Declared {
                 .map(|related| mem::take(&mut related[relation]))
                 .collect()
         });
-        Ok((Tasks::new(path, project, spec, relations), publications))
+        let tasks = Tasks::new(path, project, spec, (relations, rules));
+        let specs = archives
+            .into_iter()
+            .map(|archive| {
+                archive
+                    .and_then(|(_, java)| java)
+                    .map_or_default(JavaFile::into_toolchain)
+            })
+            .collect();
+        let requests = tasks
+            .ids()
+            .filter_map(|task| Some((tasks.project(task), tasks.spec(task).toolchain()?.2)));
+        let toolchains = Toolchains::resolve(specs, requests, properties);
+        Ok((tasks, publications, toolchains))
     }
 }
 
@@ -189,10 +215,7 @@ fn task(
     let name = parsed.name().ok_or(ReferenceError::Root)?;
     let owner = match parsed.parent() {
         None => from,
-        Some(parent) => {
-            let parent = projects.path(from).absolute(parent);
-            projects.find(&parent).ok_or(ReferenceError::Project(parent))?
-        }
+        Some(parent) => projects.find(from, parent)?,
     };
     let (start, end): (usize, usize) = (
         project.partition_point(|&id| id < owner).into(),
