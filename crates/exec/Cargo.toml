@@ -8,6 +8,7 @@ license.workspace = true
 
 [dependencies]
 raddle-console.workspace = true
+raddle-copy.workspace = true
 raddle-model.workspace = true
 raddle-deps.workspace = true
 raddle-plan.workspace = true
@@ -34,13 +35,13 @@ command-group.workspace = true
 tar.workspace = true
 flate2.workspace = true
 tempfile.workspace = true
-zip.workspace = true
 
 [dev-dependencies]
 dunce.workspace = true
 proptest.workspace = true
 raddle-testing.workspace = true
 insta.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

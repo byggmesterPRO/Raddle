@@ -1,3 +1,5 @@
+mod archives;
+
 use std::{borrow::Cow, error::Error, fmt::Write, fs, io::Read, iter, num::NonZeroUsize, path::Path};
 
 use raddle_exec::{Options, execute};
@@ -5,6 +7,8 @@ use raddle_model::{JavaTool, StartParameter, load};
 use raddle_plan::plan;
 use raddle_testing::{assert_fixture_snapshot, indoc, quietly, unpack};
 use zip::ZipArchive;
+
+use archives::{tarred, zipped};
 
 const OPTIONS: Options = Options {
     workers: NonZeroUsize::MIN,
@@ -386,4 +390,55 @@ const UNNAMED: &str = indoc! {r#"
 fn run_without_main_class_fails_like_gradle() {
     let dir = unpack(UNNAMED).expect("fixture unpacks");
     assert_fixture_snapshot!(UNNAMED, summary(dir.path(), &["run"], &[]));
+}
+
+const DISTRIBUTED: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    include = ["lib"]
+    --- lib/build.toml
+    plugins = ["java"]
+    version = "1.0"
+    --- lib/src/main/java/lib/Greeting.java
+    package lib;
+
+    public final class Greeting {}
+    --- build.toml
+    plugins = ["application"]
+    version = "2.0"
+    [application]
+    main-class = "app.Main"
+    [dependencies]
+    implementation = [{ project = ":lib" }]
+    --- src/dist/LICENSE
+    license
+    --- src/main/java/app/Main.java
+    package app;
+
+    public final class Main {
+        public static void main(String[] args) {}
+    }
+"#};
+
+#[test]
+fn application_distribution_bundles_jars_and_scripts_like_gradle() {
+    let dir = unpack(DISTRIBUTED).expect("fixture unpacks");
+    let built = summary(dir.path(), &["distZip", "distTar", "installDist"], &[]);
+    let installed = dir.path().join("build/install/demo");
+    let mut files = fs::read_dir(installed.join("lib"))
+        .expect("lib is installed")
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    files.sort();
+    fs::remove_dir_all(installed.join("lib")).expect("lib is removable");
+    let guarded = summary(dir.path(), &["installDist"], &[]);
+    let out = [
+        built,
+        zipped(&dir.path().join("build/distributions/demo-2.0.zip")),
+        tarred(&dir.path().join("build/distributions/demo-2.0.tar")),
+        format!("installed lib: {}", files.join(" ")),
+        normalized(dir.path(), &guarded),
+    ];
+    assert_fixture_snapshot!(DISTRIBUTED, out.join("\n"));
 }

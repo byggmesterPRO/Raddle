@@ -1,14 +1,18 @@
 mod application;
+mod copy;
+mod distribution;
 mod notation;
 mod publishing;
 mod split;
 
 pub use application::ApplicationFile;
+pub use distribution::distribute;
 pub use notation::Unresolved;
 pub use publishing::{Publishing, PublishingFile, publications};
 pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
+use copy::{Copying, SpecFile};
 use notation::FileNotation;
 use split::OptionsFile;
 
@@ -16,13 +20,14 @@ use std::{collections::BTreeMap, time::Duration};
 
 use enum_map::EnumMap;
 use indexmap::IndexMap;
+use raddle_copy::Permissions;
 use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    Action, Command, Compatibility, Compile, ConfigurationId, Convention, FilePattern, FileSource, Javadoc, Launch,
-    LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation, Repository, Scope,
-    StartScripts, TaskId, TaskSpec, config,
+    Action, Command, Compatibility, Compile, ConfigurationId, Convention, Copied, FilePattern, FileSource, IvyRoot,
+    Javadoc, Launch, LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation,
+    Repository, Scope, StartScripts, TaskId, TaskSpec, config,
     dependencies::{
         AttributesSchemaFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile, JavaFile,
         LockingFile, ModuleFile, RepositoryFile, TransformFile,
@@ -30,7 +35,10 @@ use super::{
     error::MissingValue,
     name::{Configuration as ConfigurationNoun, Include, Name, Project, Task, TaskProperty, TaskType, implicit_group},
     plugin::{BaseFile, PluginRequest},
-    publishing::{Component, Identity, Publication, Publications, PublishingRepository, RepositoryRoot},
+    publishing::{
+        Component, Identity, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
+        is_identifier,
+    },
     task::{Implementation, OnlyIf},
 };
 
@@ -96,11 +104,13 @@ pub trait Resolve {
 
     fn configuration(&self, reference: &Reference) -> Result<ConfigurationId, Unresolved>;
 
-    fn archive(&self, extension: &str, classifier: Option<&str>) -> Option<String>;
+    fn archive(&self, base_name: Option<&str>, file: (&str, Option<&str>)) -> Option<String>;
 
     fn compatibility(&self) -> Compatibility;
 
     fn api_title(&self) -> String;
+
+    fn installation(&self) -> Option<TaskId>;
 }
 
 #[derive(Debug, Deserialize)]
@@ -114,7 +124,11 @@ pub struct TaskFile {
     delete: Option<Vec<String>>,
     from: Option<Vec<FileNotation<String>>>,
     into: Option<String>,
+    with: Option<Vec<SpecFile>>,
+    file_permissions: Option<Permissions>,
+    dir_permissions: Option<Permissions>,
     archive: Option<String>,
+    archive_base_name: Option<String>,
     archive_classifier: Option<String>,
     source: Option<Vec<FileNotation<FilePattern>>>,
     classpath: Option<Vec<FileNotation<String>>>,
@@ -154,6 +168,30 @@ pub struct TaskFile {
 }
 
 impl TaskFile {
+    fn copying(&mut self) -> Copying {
+        Copying::new(
+            (self.from.take(), self.into.take(), self.with.take()),
+            (self.file_permissions.take(), self.dir_permissions.take()),
+            (
+                self.archive.take(),
+                self.archive_base_name.take(),
+                self.archive_classifier.take(),
+            ),
+        )
+    }
+
+    fn distributed(&mut self, base_name: &str, contents: SpecFile) {
+        self.archive_base_name.get_or_insert_with(|| base_name.to_owned());
+        self.with
+            .get_or_insert_default()
+            .insert(0, SpecFile::archived(contents));
+    }
+
+    fn installed(&mut self, into: impl FnOnce() -> String, contents: SpecFile) {
+        self.into.get_or_insert_with(into);
+        self.with.get_or_insert_default().insert(0, contents);
+    }
+
     pub(crate) const fn declares_type(&self) -> bool {
         self.task_type.is_some()
     }
@@ -167,7 +205,11 @@ impl TaskFile {
             delete,
             from,
             into,
+            with,
+            file_permissions,
+            dir_permissions,
             archive,
+            archive_base_name,
             archive_classifier,
             source,
             classpath,
@@ -200,7 +242,11 @@ impl TaskFile {
         self.delete = extended(self.delete, delete);
         self.from = extended(self.from, from);
         self.into = into.or(self.into);
+        self.with = extended(self.with, with);
+        self.file_permissions = file_permissions.or(self.file_permissions);
+        self.dir_permissions = dir_permissions.or(self.dir_permissions);
         self.archive = archive.or(self.archive);
+        self.archive_base_name = archive_base_name.or(self.archive_base_name);
         self.archive_classifier = archive_classifier.or(self.archive_classifier);
         self.source = extended(self.source, source);
         self.classpath = classpath.or(self.classpath);

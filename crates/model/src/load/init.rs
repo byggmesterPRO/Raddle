@@ -117,7 +117,7 @@ impl Loaded {
         } = BuildFile::default();
         let (mut tasks, configurations) =
             apply::apply((&self.plugins[..], iter::empty()), tasks, configurations).map_err(duplicate)?;
-        apply::application(None, &self.plugins, (&mut tasks, name)).unwrap_or_default();
+        apply::conventions(&self.plugins, (&mut tasks, name), None)?;
         let dependencies = DependencyFile {
             configurations,
             ..DependencyFile::default()

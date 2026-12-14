@@ -2,7 +2,7 @@
 source: crates/exec/tests/publish.rs
 description: "--- settings.toml\nname = \"demo\"\n--- gradle.properties\nversion=1/0\n--- build.toml\nplugins = [\"java\", \"maven-publish\"]\n[publishing]\nrepositories = [{ maven = \"build/repo\" }]\n[publishing.publications.grouped]\nfrom = \"java\"\ngroup-id = \"org.example\"\n[publishing.publications.ungrouped]\nfrom = \"java\"\n[publishing.publications.spaced]\ngroup-id = \"org.example\"\nartifact-id = \"has space\"\n"
 ---
-4 actionable tasks: 3 executed, 1 up-to-date
+4 actionable tasks: 4 executed
 Execution failed for task ':publishUngroupedPublicationToMavenRepository'.
 > Failed to publish publication 'ungrouped' to repository 'maven'
 > Invalid publication 'ungrouped': groupId cannot be empty.

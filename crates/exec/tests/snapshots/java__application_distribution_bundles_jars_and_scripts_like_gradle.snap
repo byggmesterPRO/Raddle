@@ -1,0 +1,27 @@
+---
+source: crates/exec/tests/java.rs
+description: "--- settings.toml\nname = \"demo\"\ninclude = [\"lib\"]\n--- lib/build.toml\nplugins = [\"java\"]\nversion = \"1.0\"\n--- lib/src/main/java/lib/Greeting.java\npackage lib;\n\npublic final class Greeting {}\n--- build.toml\nplugins = [\"application\"]\nversion = \"2.0\"\n[application]\nmain-class = \"app.Main\"\n[dependencies]\nimplementation = [{ project = \":lib\" }]\n--- src/dist/LICENSE\nlicense\n--- src/main/java/app/Main.java\npackage app;\n\npublic final class Main {\n    public static void main(String[] args) {}\n}\n"
+---
+8 actionable tasks: 8 executed
+demo-2.0/ 40775
+demo-2.0/LICENSE 100664
+demo-2.0/lib/ 40775
+demo-2.0/lib/demo-2.0.jar 100664
+demo-2.0/lib/lib-1.0.jar 100664
+demo-2.0/bin/ 40775
+demo-2.0/bin/demo 100664
+demo-2.0/bin/demo.bat 100664
+demo-2.0/ 40755 86400
+demo-2.0/LICENSE 100644 86400
+demo-2.0/lib/ 40755 86400
+demo-2.0/lib/demo-2.0.jar 100644 86400
+demo-2.0/lib/lib-1.0.jar 100644 86400
+demo-2.0/bin/ 40755 86400
+demo-2.0/bin/demo 100755 86400
+demo-2.0/bin/demo.bat 100755 86400
+installed lib: demo-2.0.jar lib-1.0.jar
+6 actionable tasks: 1 executed, 5 up-to-date
+Execution failed for task ':installDist'.
+> The specified installation directory '<dir>/build/install/demo' is neither empty nor does it contain an installation for 'demo'.
+If you really want to install to this directory, delete it and run the install task again.
+Alternatively, choose a different installation directory.

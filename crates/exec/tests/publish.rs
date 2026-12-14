@@ -213,3 +213,191 @@ fn invalid_coordinates_fail_like_gradle() {
     .map(|task| summary(dir.path(), &[task]));
     assert_fixture_snapshot!(INVALID, out.join("\n---\n"));
 }
+
+const IVY: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    include = ["lib"]
+    --- gradle.properties
+    group=org.example
+    version=1.0
+    --- build.toml
+    plugins = ["java", "ivy-publish"]
+    [java]
+    with-sources-jar = true
+    [dependencies]
+    implementation = [
+        "org.slf4j:slf4j-api:2.0.9",
+        { module = "org.example:excluded:1.0", exclude = [{ group = "org.unwanted" }, { module = "noise" }] },
+        { module = "org.example:direct:1.0", transitive = false },
+        "org.example:range:[1.0,2.0)",
+        "org.example:classified:1.0:tests",
+        "org.example:zipped:1.0@zip",
+        { module = "org.example:bom:1.0", attributes = { "org.gradle.category" = "platform" } },
+        { project = ":lib" },
+    ]
+    runtimeOnly = ["org.example:runtime:latest.release"]
+    [constraints]
+    implementation = ["org.example:constrained:2.0"]
+    [configurations.implementation]
+    exclude = [{ group = "org.banned" }]
+    [publishing]
+    repositories = [
+        { ivy = { name = "local", url = "build/ivy" } },
+        { ivy = { name = "m2style", url = "build/m2", layout = "maven" } },
+    ]
+    [publishing.publications.ivy]
+    type = "ivy"
+    from = "java"
+    --- src/main/resources/demo.properties
+    name=demo
+    --- lib/build.toml
+    plugins = ["java", "ivy-publish"]
+    [publishing.publications.library]
+    type = "ivy"
+    from = "java"
+    module = "core"
+    revision = "2.0"
+    --- lib/src/main/resources/lib.properties
+    name=lib
+"#};
+
+#[test]
+fn ivy_publishing_writes_descriptors_module_metadata_and_repositories_like_gradle() {
+    let dir = unpack(IVY).expect("fixture unpacks");
+    let published = summary(dir.path(), &["publish"]);
+    let out = [
+        published,
+        read(&dir.path().join("build/publications/ivy/ivy.xml")),
+        read(&dir.path().join("build/publications/ivy/module.json")),
+        listing(&dir.path().join("build/ivy")),
+        listing(&dir.path().join("build/m2")),
+        read(&dir.path().join("build/ivy/org.example/demo/1.0/demo-1.0.jar.sha256")),
+    ];
+    assert_fixture_snapshot!(IVY, out.join("\n---\n"));
+}
+
+const IVY_LAYOUT: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    --- gradle.properties
+    version=1.0
+    --- build.toml
+    plugins = ["java", "ivy-publish"]
+    [publishing]
+    repositories = [{ ivy = { url = "build/ivy", layout = "ivy" } }]
+    [publishing.publications.ivy]
+    type = "ivy"
+    from = "java"
+    organisation = "org.example"
+    [publishing.publications.bare]
+    type = "ivy"
+    organisation = "org.example"
+    module = "has/slash"
+    [publishing.publications.ungrouped]
+    type = "ivy"
+    --- src/main/resources/demo.properties
+    name=demo
+"#};
+
+#[test]
+fn ivy_layouts_skip_module_metadata_and_invalid_publications_fail_like_gradle() {
+    let dir = unpack(IVY_LAYOUT).expect("fixture unpacks");
+    let published = summary(dir.path(), &["publishIvyPublicationToIvyRepository"]);
+    let failed = [
+        "publishBarePublicationToIvyRepository",
+        "publishUngroupedPublicationToIvyRepository",
+    ]
+    .map(|task| summary(dir.path(), &[task]));
+    let out = [
+        published,
+        read(&dir.path().join("build/publications/ivy/ivy.xml")),
+        listing(&dir.path().join("build/ivy")),
+        read(&dir.path().join("build/publications/bare/ivy.xml")),
+    ]
+    .into_iter()
+    .chain(failed);
+    assert_fixture_snapshot!(IVY_LAYOUT, out.collect::<Vec<_>>().join("\n---\n"));
+}
+
+const IVY_PATTERNLESS: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    --- gradle.properties
+    group=org.example
+    version=1.0
+    --- build.toml
+    plugins = ["java", "ivy-publish"]
+    [publishing]
+    repositories = [{ ivy = { name = "patternless", url = "build/ivy", layout = "pattern" } }]
+    [publishing.publications.ivy]
+    type = "ivy"
+    from = "java"
+    --- src/main/resources/demo.properties
+    name=demo
+"#};
+
+const IVY_DUPLICATED: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    --- gradle.properties
+    group=org.example
+    version=1.0
+    --- build.toml
+    plugins = ["java", "ivy-publish"]
+    [tasks.extraJar]
+    type = "Jar"
+    from = ["src/main/resources"]
+    archive = "build/extra.jar"
+    [configurations.runtimeElements]
+    artifacts = ["extraJar"]
+    [publishing]
+    repositories = [{ ivy = "build/ivy" }]
+    [publishing.publications.ivy]
+    type = "ivy"
+    from = "java"
+    --- src/main/resources/demo.properties
+    name=demo
+"#};
+
+const IVY_DIRECTORY: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    --- gradle.properties
+    group=org.example
+    version=1.0
+    --- build.toml
+    plugins = ["java", "ivy-publish"]
+    [tasks.docs]
+    type = "Copy"
+    from = ["src/main/resources"]
+    into = "build/docs.dir"
+    [configurations.runtimeElements]
+    artifacts = ["docs"]
+    [publishing]
+    repositories = [{ ivy = { url = "build/ivy", layout = "ivy" } }]
+    [publishing.publications.ivy]
+    type = "ivy"
+    from = "java"
+    --- src/main/resources/demo.properties
+    name=demo
+"#};
+
+#[test]
+fn ivy_publisher_rejects_patternless_duplicated_and_directory_artifacts_like_gradle() {
+    let fixtures = [
+        (IVY_PATTERNLESS, "publishIvyPublicationToPatternlessRepository"),
+        (IVY_DUPLICATED, "publishIvyPublicationToIvyRepository"),
+        (IVY_DIRECTORY, "publishIvyPublicationToIvyRepository"),
+    ];
+    let out = fixtures.map(|(fixture, task)| {
+        let dir = unpack(fixture).expect("fixture unpacks");
+        let root = dunce::canonicalize(dir.path()).expect("fixture dir resolves");
+        summary(dir.path(), &[task])
+            .replace(&*root.to_string_lossy(), "<dir>")
+            .replace(&*dir.path().to_string_lossy(), "<dir>")
+            .replace('\\', "/")
+    });
+    let fixtures = fixtures.map(|(fixture, _)| fixture);
+    assert_fixture_snapshot!(fixtures.join("\n"), out.join("\n---\n"));
+}
