@@ -61,15 +61,11 @@ impl Init {
         explicit
             .into_iter()
             .map(explicit_script)
-            .chain(
-                home.into_iter()
-                    .flat_map(user_home)
-                    .filter_map(|script| {
-                        read::<InitFile>(&script)
-                            .map(|read| read.map(|read| (script, read)))
-                            .transpose()
-                    }),
-            )
+            .chain(home.into_iter().flat_map(user_home).filter_map(|script| {
+                read::<InitFile>(&script)
+                    .map(|read| read.map(|read| (script, read)))
+                    .transpose()
+            }))
             .try_fold(Self::default(), |init, script| {
                 script.map(|script| init.executed(script))
             })

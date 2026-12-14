@@ -95,7 +95,7 @@ pub struct Pairs<'a> {
 impl<'a> Pairs<'a> {
     pub fn iter(self) -> impl Iterator<Item = (&'a str, &'a str)> + Clone {
         (0..self.count).scan(self.bytes, |bytes, _| {
-            let (pair, rest) = postcard::take_from_bytes::<(&str, &str)>(*bytes).ok()?;
+            let (pair, rest) = postcard::take_from_bytes::<(&str, &str)>(bytes).ok()?;
             *bytes = rest;
             Some(pair)
         })

@@ -1131,6 +1131,9 @@ name = "fixedbitset"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5905ec755cc8386d7928353e4d356d2be3e89e81e5ca01fe630a1ca4d08dc175"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "flate2"
@@ -2240,6 +2243,7 @@ dependencies = [
  "insta",
  "itertools",
  "miette",
+ "raddle-configuration-cache",
  "raddle-console",
  "raddle-exec",
  "raddle-help",
@@ -2248,6 +2252,26 @@ dependencies = [
  "raddle-testing",
  "raddle-text",
  "strum",
+]
+
+[[package]]
+name = "raddle-configuration-cache"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "dunce",
+ "insta",
+ "itertools",
+ "miette",
+ "postcard",
+ "raddle-console",
+ "raddle-model",
+ "raddle-plan",
+ "raddle-testing",
+ "raddle-text",
+ "serde",
+ "strum",
+ "thiserror",
 ]
 
 [[package]]
@@ -2417,6 +2441,7 @@ dependencies = [
  "raddle-text",
  "regex",
  "rustc-hash",
+ "serde",
  "smallvec",
  "strsim",
  "strum",
@@ -2442,6 +2467,7 @@ dependencies = [
 name = "raddle-rows"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "typed-index-collections",
 ]
 

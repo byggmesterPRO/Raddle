@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/cli", "crates/configuration-cache", "crates/copy", "crates/deps", "crates/exec", "crates/help", "crates/model", "crates/plan", "crates/publish", "crates/testing", "crates/jvm/*", "crates/support/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,16 +13,16 @@ raddle-model = { path = "crates/model" }
 raddle-plan = { path = "crates/plan" }
 raddle-exec = { path = "crates/exec" }
 raddle-testing = { path = "crates/testing" }
-raddle-option = { path = "crates/option" }
-raddle-rows = { path = "crates/rows" }
-raddle-text = { path = "crates/text" }
+raddle-option = { path = "crates/support/option" }
+raddle-rows = { path = "crates/support/rows" }
+raddle-text = { path = "crates/support/text" }
 raddle-help = { path = "crates/help" }
 raddle-deps = { path = "crates/deps" }
 raddle-publish = { path = "crates/publish" }
-raddle-toolchain = { path = "crates/toolchain" }
+raddle-toolchain = { path = "crates/jvm/toolchain" }
 raddle-copy = { path = "crates/copy" }
-raddle-console = { path = "crates/console" }
-raddle-testing-jvm = { path = "crates/testing-jvm" }
+raddle-console = { path = "crates/support/console" }
+raddle-testing-jvm = { path = "crates/jvm/testing" }
 raddle-configuration-cache = { path = "crates/configuration-cache" }
 blake3 = "1.8"
 bumpalo = { version = "3.20", features = ["collections", "std"] }

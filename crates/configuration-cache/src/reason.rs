@@ -17,7 +17,11 @@ use super::{
 #[derive(Debug)]
 pub enum Reason<'a> {
     File(Cow<'a, str>, FileState),
-    InitScripts { script: Cow<'a, str>, more: usize, listed: Listed },
+    InitScripts {
+        script: Cow<'a, str>,
+        more: usize,
+        listed: Listed,
+    },
     InitScript(Cow<'a, str>),
     InitScriptContent(usize, Cow<'a, str>),
     UserHome,
@@ -81,12 +85,20 @@ impl Reason<'_> {
                 relative(Path::new(&**script), root)
             ),
             Self::UserHome => f.write_str(USER_HOME_CHANGED),
-            Self::Properties(Snapshot::Gradle, changes) => write!(f, "the set of Gradle properties has changed: {changes}"),
+            Self::Properties(Snapshot::Gradle, changes) => {
+                write!(f, "the set of Gradle properties has changed: {changes}")
+            }
             Self::Properties(Snapshot::System(prefix), changes) => {
-                write!(f, "the set of system properties prefixed by '{prefix}' has changed: {changes}")
+                write!(
+                    f,
+                    "the set of system properties prefixed by '{prefix}' has changed: {changes}"
+                )
             }
             Self::Properties(Snapshot::Environment(prefix), changes) => {
-                write!(f, "the set of environment variables prefixed by '{prefix}' has changed: {changes}")
+                write!(
+                    f,
+                    "the set of environment variables prefixed by '{prefix}' has changed: {changes}"
+                )
             }
         })
     }

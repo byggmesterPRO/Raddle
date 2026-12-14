@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::{
     ffi::OsString,
     fs,
@@ -136,7 +137,10 @@ fn entries_are_reused_until_a_configuration_input_changes() {
         ("first run", run(&root, &["build"], &plain)),
         ("second run", run(&root, &["build"], &plain)),
         ("build.toml edited", {
-            write(&root.join("build.toml"), "[tasks.build]\ndepends-on = [\":lib:build\"]\n[tasks.check]\n");
+            write(
+                &root.join("build.toml"),
+                "[tasks.build]\ndepends-on = [\":lib:build\"]\n[tasks.check]\n",
+            );
             run(&root, &["build"], &plain)
         }),
         ("gradle.properties removed", {
@@ -144,11 +148,17 @@ fn entries_are_reused_until_a_configuration_input_changes() {
             run(&root, &["build"], &plain)
         }),
         ("init script added", {
-            write(&home.join("init.d/b.toml"), "[allprojects.properties]\nshade = \"dark\"\n");
+            write(
+                &home.join("init.d/b.toml"),
+                "[allprojects.properties]\nshade = \"dark\"\n",
+            );
             run(&root, &["build"], &plain)
         }),
         ("init script edited", {
-            write(&home.join("init.d/a.toml"), "[allprojects.properties]\nflavor = \"spicy\"\n");
+            write(
+                &home.join("init.d/a.toml"),
+                "[allprojects.properties]\nflavor = \"spicy\"\n",
+            );
             run(&root, &["build"], &plain)
         }),
         ("first init script removed", {
@@ -163,9 +173,9 @@ fn entries_are_reused_until_a_configuration_input_changes() {
         ("user home moved", run(&root, &["build"], &moved)),
         ("other tasks requested", run(&root, &["help"], &moved)),
     ];
-    let transcript = steps
-        .iter()
-        .map(|(title, out)| format!("> {title}\n{out}"))
-        .collect::<String>();
+    let transcript = steps.iter().fold(String::new(), |mut all, (title, out)| {
+        write!(all, "> {title}\n{out}").expect("writing to a string");
+        all
+    });
     assert_fixture_snapshot!(BUILD, transcript);
 }

@@ -23,8 +23,10 @@ impl Projects {
             .map(|home| home.join(config::PROPERTIES_FILE))
             .chain(roots.map(|root| self.dir[root].join(config::SETTINGS_FILE)))
             .chain(iter::once_with(|| self.dir[Self::ROOT].join(config::CATALOG_FILE)))
-            .chain(self.dir.iter().flat_map(|dir| {
-                [config::PROPERTIES_FILE, config::BUILD_FILE].map(|name| dir.join(name))
-            }))
+            .chain(
+                self.dir
+                    .iter()
+                    .flat_map(|dir| [config::PROPERTIES_FILE, config::BUILD_FILE].map(|name| dir.join(name))),
+            )
     }
 }

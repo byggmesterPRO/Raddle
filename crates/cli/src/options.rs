@@ -41,7 +41,11 @@ pub struct ConfigurationCache {
         help = "Enables the configuration cache. Raddle will try to reuse the build configuration from previous builds."
     )]
     configuration_cache: bool,
-    #[arg(long, overrides_with = "configuration_cache", help = "Disables the configuration cache.")]
+    #[arg(
+        long,
+        overrides_with = "configuration_cache",
+        help = "Disables the configuration cache."
+    )]
     no_configuration_cache: bool,
 }
 
