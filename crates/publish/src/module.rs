@@ -1,7 +1,9 @@
 use std::{borrow::Cow, fs, io};
 
 use raddle_deps::{Checksum, configuration_attributes, declared_attribute};
-use raddle_model::{Build, CapabilityRequest, Coordinates, Declared, PublicationId, PublicationKind, VersionConstraint};
+use raddle_model::{
+    Build, CapabilityRequest, Coordinates, Declared, PublicationId, PublicationKind, VersionConstraint,
+};
 
 use super::{
     component::{self, Artifact, Excludes, FileName, Variant},

@@ -1,7 +1,7 @@
 use std::{fmt, path::PathBuf};
 
 use serde::Deserialize;
-use strum::Display;
+use strum::{Display, IntoStaticStr};
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
@@ -10,7 +10,7 @@ use super::{
     name::TaskType,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Display, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Display, IntoStaticStr, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PublicationKind {
     Maven,
@@ -274,9 +274,9 @@ impl PublishingAction {
             Self::GenerateMavenPom(_, output)
             | Self::GenerateIvyDescriptor(_, output)
             | Self::GenerateModuleMetadata(_, output) => Some(output),
-            Self::PublishToMavenLocal(_)
-            | Self::PublishToMavenRepository(..)
-            | Self::PublishToIvyRepository(..) => None,
+            Self::PublishToMavenLocal(_) | Self::PublishToMavenRepository(..) | Self::PublishToIvyRepository(..) => {
+                None
+            }
         }
     }
 

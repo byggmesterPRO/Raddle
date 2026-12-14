@@ -159,7 +159,10 @@ impl PublishingTask {
         task: impl Fn(Self) -> Option<TaskId>,
     ) -> (Publish, Vec<TaskId>) {
         let generator = |kind: Self| task(kind).expect("publication tasks are declared together");
-        let published = publications.get(publication).component().map(|_| generator(Self::Metadata(publication)));
+        let published = publications
+            .get(publication)
+            .component()
+            .map(|_| generator(Self::Metadata(publication)));
         let publish = Publish {
             publication,
             descriptor: generator(Self::Descriptor(publication)),
@@ -182,7 +185,7 @@ impl PublishingTask {
                 .ok()
                 .map(|index| declared[index].1)
         };
-        let publish = |publication| Self::publish(publication, (publications, configurations), &task);
+        let publish = |publication| Self::publish(publication, (publications, configurations), task);
         let (action, enabled, depends_on) = match self {
             Self::Lifecycle(project) => (
                 None,

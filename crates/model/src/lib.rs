@@ -34,8 +34,8 @@ pub use project::{
     Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties, project_property,
 };
 pub use publishing::{
-    Component, Coordinates, Publication, PublicationKind, Publications, Publish, PublishingAction, PublishingRepository,
-    RepositoryRoot, is_identifier,
+    Component, Coordinates, Publication, PublicationKind, Publications, Publish, PublishingAction,
+    PublishingRepository, RepositoryRoot, is_identifier,
 };
 pub use raddle_option::{Argument, Builtin, OptionError, TaskOption, Token};
 pub use resolution::{

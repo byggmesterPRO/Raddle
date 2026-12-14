@@ -33,7 +33,9 @@ fn conf(variant: &str) -> &str {
 fn exclude(f: &mut Formatter<'_>, depth: usize, exclude: &Exclude, conf: Option<&str>) -> fmt::Result {
     start(f, depth, "exclude")?;
     exclude.group().map_or(Ok(()), |group| attribute(f, "org", group))?;
-    exclude.module().map_or(Ok(()), |module| attribute(f, "module", module))?;
+    exclude
+        .module()
+        .map_or(Ok(()), |module| attribute(f, "module", module))?;
     conf.map_or(Ok(()), |conf| attribute(f, "conf", conf))?;
     end(f)
 }
@@ -58,7 +60,8 @@ impl Dependency<'_> {
         attribute(f, "name", self.name)?;
         attribute(f, "rev", self.rev)?;
         attribute(f, "conf", format_args!("{from}{CONF_MAPPING}{to}"))?;
-        self.constraint.map_or(Ok(()), |constraint| attribute(f, "revConstraint", constraint))?;
+        self.constraint
+            .map_or(Ok(()), |constraint| attribute(f, "revConstraint", constraint))?;
         if !self.transitive {
             attribute(f, "transitive", NON_TRANSITIVE)?;
         }
@@ -210,14 +213,20 @@ impl<'a> IvyDescriptor<'a> {
         artifacts(self.build, self.publication, &self.tasks).try_for_each(|(task, published)| {
             let confs = self
                 .variants()
-                .filter(|variant| configurations.artifacts(variant.configuration).any(|known| known == task))
+                .filter(|variant| {
+                    configurations
+                        .artifacts(variant.configuration)
+                        .any(|known| known == task)
+                })
                 .map(|variant| conf(variant.name));
             published.write(f, confs.format(LIST_SEPARATOR))
         })
     }
 
     fn write_dependencies(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        self.dependencies.iter().try_for_each(|dependency| dependency.write(f, 2))?;
+        self.dependencies
+            .iter()
+            .try_for_each(|dependency| dependency.write(f, 2))?;
         self.variants().try_for_each(|variant| {
             self.excludes(variant)
                 .try_for_each(|excluded| exclude(f, 2, excluded, Some(conf(variant.name))))

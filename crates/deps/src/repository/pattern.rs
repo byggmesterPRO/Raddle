@@ -145,6 +145,7 @@ pub fn location(repository: &IvyRepository, relative: &str) -> Location {
     }
 }
 
+#[must_use]
 pub fn destination(
     repository: &IvyRepository,
     (organisation, module, revision): (&str, &str, &str),
@@ -164,7 +165,10 @@ pub fn destination(
     } else {
         &repository.artifact_patterns
     };
-    match location(repository, &substitute(patterns.first()?, tokens, repository.m2compatible)) {
+    match location(
+        repository,
+        &substitute(patterns.first()?, tokens, repository.m2compatible),
+    ) {
         Location::Path(path) => Some(path),
         Location::Url(_) => None,
     }

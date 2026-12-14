@@ -46,7 +46,11 @@ struct PublicationFile {
 type Overrides = (Option<String>, Option<String>, Option<String>);
 
 impl PublicationFile {
-    fn into_parts(self) -> Result<(PublicationKind, Option<Component>, Overrides), LoadErrorKind> {
+    fn kind(&self) -> PublicationKind {
+        self.kind.unwrap_or(PublicationKind::Maven)
+    }
+
+    fn into_parts(self) -> Result<(PublicationKind, Option<Component>, Overrides), LoadError> {
         let Self {
             kind,
             from,
@@ -76,7 +80,7 @@ impl PublicationFile {
             .iter()
             .position(Option::is_some)
             .map_or(Ok((kind, from, own)), |index| {
-                Err(LoadErrorKind::UnknownProperty(SET, stray[index], owner))
+                Err(LoadErrorKind::UnknownObjectProperty(SET, stray[index], owner).into())
             })
     }
 }
@@ -116,15 +120,15 @@ pub fn publications(
         let applies = |convention| plugins[project].iter().any(|plugin| plugin.applies(convention));
         let typed = |kind| applies(Convention::publications(kind));
         declared.into_iter().try_for_each(|(name, file)| {
-            let kind = file.kind.unwrap_or(PublicationKind::Maven);
+            let kind = file.kind();
             if !typed(kind) {
                 let known = PUBLICATION_TYPES[usize::from(typed(PublicationKind::Ivy))]
                     [usize::from(typed(PublicationKind::Maven))];
-                return Err(LoadError::from(LoadErrorKind::PublicationType(kind, known)));
+                return Err(LoadError::from(LoadErrorKind::PublicationType(kind.into(), known)));
             }
             let (kind, from, overrides) = file.into_parts()?;
             if from.is_some() && !applies(Convention::JavaComponent) {
-                return Err(LoadErrorKind::UnknownProperty(GET, JAVA_COMPONENT, COMPONENT_CONTAINER).into());
+                return Err(LoadErrorKind::UnknownObjectProperty(GET, JAVA_COMPONENT, COMPONENT_CONTAINER).into());
             }
             if !is_identifier(&name) {
                 return Err(LoadError::from(LoadErrorKind::PublicationName(name)));

@@ -9,7 +9,7 @@ use miette::{Diagnostic, NamedSource, SourceSpan};
 use thiserror::Error;
 
 use super::{
-    Path, PublicationKind,
+    Path,
     config::IDENTIFIER_PATTERN,
     name::{NameError, TaskProperty, TaskType},
 };
@@ -151,10 +151,10 @@ pub enum LoadErrorKind {
         "Cannot create a {0}Publication because this type is not known to Publication container. Known types are: {1}"
     )]
     #[diagnostic(code(raddle::publishing))]
-    PublicationType(PublicationKind, &'static str),
+    PublicationType(&'static str, &'static str),
     #[error("Could not {0} unknown property '{1}' for {2}.")]
     #[diagnostic(code(raddle::publishing))]
-    UnknownProperty(&'static str, &'static str, &'static str),
+    UnknownObjectProperty(&'static str, &'static str, &'static str),
     #[error("Publication name '{0}' is not valid for publication. Must match regex {IDENTIFIER_PATTERN}.")]
     #[diagnostic(code(raddle::publishing))]
     PublicationName(String),

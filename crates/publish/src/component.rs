@@ -77,7 +77,7 @@ pub fn task_artifacts(build: &Build, task: TaskId) -> impl Iterator<Item = Artif
     })
 }
 
-pub fn generated(build: &Build, task: TaskId, extension: &'static str) -> impl Iterator<Item = Artifact<'_>> {
+pub fn generated<'b>(build: &'b Build, task: TaskId, extension: &'static str) -> impl Iterator<Item = Artifact<'b>> {
     task_artifacts(build, task).map(move |artifact| Artifact { extension, ..artifact })
 }
 

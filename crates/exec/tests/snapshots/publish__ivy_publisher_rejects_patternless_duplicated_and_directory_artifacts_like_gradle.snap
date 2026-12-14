@@ -1,0 +1,18 @@
+---
+source: crates/exec/tests/publish.rs
+description: "--- settings.toml\nname = \"demo\"\n--- gradle.properties\ngroup=org.example\nversion=1.0\n--- build.toml\nplugins = [\"java\", \"ivy-publish\"]\n[publishing]\nrepositories = [{ ivy = { name = \"patternless\", url = \"build/ivy\", layout = \"pattern\" } }]\n[publishing.publications.ivy]\ntype = \"ivy\"\nfrom = \"java\"\n--- src/main/resources/demo.properties\nname=demo\n\n--- settings.toml\nname = \"demo\"\n--- gradle.properties\ngroup=org.example\nversion=1.0\n--- build.toml\nplugins = [\"java\", \"ivy-publish\"]\n[tasks.extraJar]\ntype = \"Jar\"\nfrom = [\"src/main/resources\"]\narchive = \"build/extra.jar\"\n[configurations.runtimeElements]\nartifacts = [\"extraJar\"]\n[publishing]\nrepositories = [{ ivy = \"build/ivy\" }]\n[publishing.publications.ivy]\ntype = \"ivy\"\nfrom = \"java\"\n--- src/main/resources/demo.properties\nname=demo\n\n--- settings.toml\nname = \"demo\"\n--- gradle.properties\ngroup=org.example\nversion=1.0\n--- build.toml\nplugins = [\"java\", \"ivy-publish\"]\n[tasks.docs]\ntype = \"Copy\"\nfrom = [\"src/main/resources\"]\ninto = \"build/docs.dir\"\n[configurations.runtimeElements]\nartifacts = [\"docs\"]\n[publishing]\nrepositories = [{ ivy = { url = \"build/ivy\", layout = \"ivy\" } }]\n[publishing.publications.ivy]\ntype = \"ivy\"\nfrom = \"java\"\n--- src/main/resources/demo.properties\nname=demo\n"
+---
+4 actionable tasks: 4 executed
+Execution failed for task ':publishIvyPublicationToPatternlessRepository'.
+> Failed to publish publication 'ivy' to repository 'patternless'
+> impossible to publish demo-1.0.jar (org.example:demo:1.0) using Ivy repository 'patternless': no artifact pattern defined
+---
+6 actionable tasks: 6 executed
+Execution failed for task ':publishIvyPublicationToIvyRepository'.
+> Failed to publish publication 'ivy' to repository 'ivy'
+> Invalid publication 'ivy': multiple artifacts with the identical name, extension, type and classifier ('demo', jar', 'jar', 'null').
+---
+5 actionable tasks: 5 executed
+Execution failed for task ':publishIvyPublicationToIvyRepository'.
+> Failed to publish publication 'ivy' to repository 'ivy'
+> Invalid publication 'ivy': artifact file is a directory: '<dir>/build/docs.dir'

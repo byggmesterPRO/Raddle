@@ -114,8 +114,7 @@ mod tests {
                 matches!(
                     plugin,
                     Plugin::JvmEcosystem | Plugin::Publishing | Plugin::MavenPublish | Plugin::IvyPublish
-                )
-                    || !parsed.tasks.is_empty()
+                ) || !parsed.tasks.is_empty()
             })
         }));
         assert!(
