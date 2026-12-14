@@ -1,25 +1,26 @@
 use std::{fmt::Write, fs, num::NonZeroUsize, path::Path};
 
-use raddle_exec::{LogLevel, Options, execute};
+use raddle_exec::{Options, execute};
 use raddle_model::{StartParameter, load};
 use raddle_plan::plan;
-use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
+use raddle_testing::{assert_fixture_snapshot, indoc, quietly, unpack};
 
 const OPTIONS: Options = Options {
     workers: NonZeroUsize::MIN,
     keep_going: false,
     rerun: false,
-    log_level: LogLevel::Quiet,
     build_cache: None,
 };
+const REQUESTED: [&str; 1] = [":compileJava"];
+const EXCLUDED: [&str; 0] = [];
 
 const ARGUMENTS: &str = "build/tmp/compileJava/java-compiler-args.txt";
 const SEPARATOR: char = if cfg!(windows) { ';' } else { ':' };
 
 fn summary(dir: &Path) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
-    let plan = plan(&build, current, &[":compileJava"], &[]).expect("plan builds");
-    let summary = execute(&build, &plan, OPTIONS).expect("history is writable");
+    let plan = plan(&build, current, &REQUESTED, &EXCLUDED).expect("plan builds");
+    let summary = quietly(|output| execute(&build, &plan, OPTIONS, output)).expect("history is writable");
     let statistics = summary.to_string();
     summary
         .into_failures()

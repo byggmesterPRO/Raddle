@@ -9,22 +9,22 @@ use std::{
 };
 
 use raddle_deps::Session;
-use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG};
+use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG, TaskId};
 
 use super::{
     ActionError,
     config::{CLASSPATH_SEPARATOR, COMPILER_ARGUMENTS_FILE, PROCESSING_VERSION, UNSHARED_TABLE},
-    created, entries, fingerprint, launched, toolchain,
+    created, entries, escaped, fingerprint, launched, toolchain,
 };
 
 pub struct Setup {
-    pub javac: PathBuf,
-    pub destination: PathBuf,
-    pub headers: Option<PathBuf>,
-    pub generated: Option<PathBuf>,
-    pub classpath: Vec<PathBuf>,
-    pub processors: Vec<PathBuf>,
-    language: Language,
+    pub(crate) javac: PathBuf,
+    pub(crate) language: Language,
+    pub(crate) destination: PathBuf,
+    pub(crate) headers: Option<PathBuf>,
+    pub(crate) generated: Option<PathBuf>,
+    pub(crate) classpath: Vec<PathBuf>,
+    pub(crate) processors: Vec<PathBuf>,
 }
 
 struct Main;
@@ -146,17 +146,8 @@ impl<W: Write> Arguments<W, Sources> {
     }
 }
 
-fn escaped(out: &mut impl Write, word: &str) -> io::Result<()> {
-    word.as_bytes()
-        .split_inclusive(|byte| matches!(byte, b'\\' | b'"'))
-        .try_for_each(|chunk| match chunk.split_last() {
-            Some((&last @ (b'\\' | b'"'), head)) => out.write_all(head).and_then(|()| out.write_all(&[b'\\', last])),
-            _ => out.write_all(chunk),
-        })
-}
-
-pub fn setup(context: (&Build, &Session), dir: &Path, compile: &Compile) -> Result<Setup, ActionError> {
-    let toolchain = toolchain(context.0)?;
+pub fn setup(context: (&Build, &Session), dir: &Path, task: TaskId, compile: &Compile) -> Result<Setup, ActionError> {
+    let toolchain = toolchain(context.0, task)?;
     let javac = toolchain.tool(JavaTool::Javac);
     let Some(language) = compile.language(toolchain) else {
         return Err(ActionError::ToolchainVersion { home: javac });
@@ -171,14 +162,15 @@ pub fn setup(context: (&Build, &Session), dir: &Path, compile: &Compile) -> Resu
             .map(|directory| created(dir.join(directory)))
             .transpose()
     });
+    let (generated, headers) = (generated?, headers?);
     Ok(Setup {
         javac,
+        language,
         destination,
-        headers: headers?,
-        generated: generated?,
+        headers,
+        generated,
         classpath: entries(fingerprint::roots(context, dir, &compile.classpath)?)?,
         processors: entries(fingerprint::roots(context, dir, &compile.processors)?)?,
-        language,
     })
 }
 

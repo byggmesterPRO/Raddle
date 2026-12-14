@@ -8,6 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use raddle_copy::LIB_DIRECTORY;
 use raddle_deps::Session;
 use raddle_model::{Build, StartScripts};
 
@@ -16,9 +17,9 @@ use super::config::EXECUTABLE_MODE;
 use super::{
     ActionError, Record,
     config::{
-        self, BATCH_SUFFIX, BINDING_CLOSE, BINDING_OPEN, LIB_DIRECTORY, OPTS_SUFFIX, PARENT_DIRECTORY, SCRIPT_GIT_REF,
-        UNIX_HOME, UNIX_NEWLINE, UNIX_PATH_SEPARATOR, UNIX_SEPARATOR, WINDOWS_HOME, WINDOWS_NEWLINE,
-        WINDOWS_PATH_SEPARATOR, WINDOWS_SEPARATOR,
+        self, BATCH_SUFFIX, BINDING_CLOSE, BINDING_OPEN, OPTS_SUFFIX, PARENT_DIRECTORY, SCRIPT_GIT_REF, UNIX_HOME,
+        UNIX_NEWLINE, UNIX_PATH_SEPARATOR, UNIX_SEPARATOR, WINDOWS_HOME, WINDOWS_NEWLINE, WINDOWS_PATH_SEPARATOR,
+        WINDOWS_SEPARATOR,
     },
     created, entries, fingerprint,
 };

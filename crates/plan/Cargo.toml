@@ -12,15 +12,16 @@ raddle-model.workspace = true
 raddle-text.workspace = true
 derive_more.workspace = true
 enum-map.workspace = true
-fixedbitset.workspace = true
+fixedbitset = { workspace = true, features = ["serde"] }
 indexmap.workspace = true
 miette.workspace = true
 petgraph.workspace = true
 regex.workspace = true
 rustc-hash.workspace = true
+serde.workspace = true
 smallvec.workspace = true
 itertools.workspace = true
-typed-index-collections.workspace = true
+typed-index-collections = { workspace = true, features = ["serde"] }
 strsim.workspace = true
 strum.workspace = true
 thiserror.workspace = true

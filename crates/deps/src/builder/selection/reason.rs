@@ -55,10 +55,10 @@ impl ResolveState<'_> {
                 (false, true) => (SelectionCause::Constraint, because),
                 (false, false) => (SelectionCause::Requested, because),
             });
-            if let Rule::Selected(becauses) = state.rule {
-                becauses
+            if let Rule::Selected(reasons) = state.rule {
+                reasons
                     .iter()
-                    .for_each(|because| add((SelectionCause::SelectedByRule, because.map(str::to_owned))));
+                    .for_each(|&(cause, because)| add((cause, because.map(str::to_owned))));
             }
             if state.forced {
                 add((SelectionCause::Forced, None));

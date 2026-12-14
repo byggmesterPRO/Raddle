@@ -1,0 +1,5 @@
+---
+source: crates/model/tests/toolchain.rs
+description: "--- build.toml\nplugins = [\"java\"]\n[tasks.jar]\njava-compiler = { language-version = 17 }\n"
+---
+error: Could not set unknown property 'javaCompiler' for task ':jar' of type raddle.Jar.

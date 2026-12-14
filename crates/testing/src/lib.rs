@@ -2,15 +2,23 @@ mod config;
 mod macros;
 
 use std::{
+    env::consts::EXE_EXTENSION,
     fs, io,
     path::{Component, Path},
 };
 
 pub use indoc::indoc;
 pub use insta;
+use raddle_console::{ConsoleOutput, LogLevel, Output};
 use tempfile::{Builder, TempDir};
 
-use config::FILE_MARKER;
+use config::{BINARIES, FILE_MARKER, OS_MARKERS, OS_PLACEHOLDER};
+
+pub fn quietly<T>(run: impl FnOnce(&mut Output<'_>) -> T) -> T {
+    let (mut out, mut err) = (io::sink(), io::sink());
+    let console = (LogLevel::Quiet, ConsoleOutput::Plain);
+    run(&mut Output::new(console, (&mut out, &mut err), (false, false), false))
+}
 
 pub fn unpack(fixture: &str) -> io::Result<TempDir> {
     let dir = Builder::new().prefix("fixture").tempdir()?;
@@ -31,6 +39,37 @@ pub fn unpack(fixture: &str) -> io::Result<TempDir> {
         write(&dir.path().join(name), text)
     })?;
     Ok(dir)
+}
+
+pub fn executables(root: &Path) -> io::Result<()> {
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        fs::read_dir(&dir)?.try_for_each(|entry| {
+            let path = entry?.path();
+            match (path.is_dir(), dir.ends_with(BINARIES)) {
+                (true, _) => {
+                    pending.push(path);
+                    Ok(())
+                }
+                (false, true) => fs::rename(&path, path.with_extension(EXE_EXTENSION)),
+                (false, false) => Ok(()),
+            }
+        })?;
+    }
+    Ok(())
+}
+
+#[must_use]
+pub fn without_os(message: &str) -> String {
+    let (start, end) = OS_MARKERS;
+    let os = message
+        .split_once(start)
+        .and_then(|(_, rest)| rest.split_once(end))
+        .map(|(os, _)| os);
+    os.map_or_else(
+        || message.to_owned(),
+        |os| message.replace(&format!("{start}{os}{end}"), &format!("{start}{OS_PLACEHOLDER}{end}")),
+    )
 }
 
 fn write(path: &Path, text: &str) -> io::Result<()> {

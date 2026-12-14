@@ -1,23 +1,24 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::Command as Process,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use bumpalo::{Bump, collections::String as ArenaString};
 use glob::Pattern;
+use raddle_console::LogLevel;
 use raddle_deps::{File as Root, Session};
 use raddle_java_incremental::{Analyzer, Cause, ClassSet, Previous, Recompilation, Source, store};
-use raddle_model::{Build, Compile, FilePattern};
+use raddle_model::{Action, Build, Compile, FilePattern, TaskId, TaskSpec};
 use raddle_plan::NodeId;
 use raddle_text::verbose;
 
 use super::{
-    ActionError, Shared, TaskRun,
-    config::{PREVIOUS_COMPILATION_DATA, TEMPORARY_DIRECTORY, UNIX_SEPARATOR},
-    fingerprint,
+    ActionError, Record, Shared,
+    config::{PREVIOUS_COMPILATION_DATA, RECURSIVE, TEMPORARY_DIRECTORY, UNIX_SEPARATOR},
+    Snapshot, fingerprint,
     javac::{self, Setup},
+    spawn,
 };
 
 struct Sources<'a> {
@@ -28,56 +29,51 @@ struct Sources<'a> {
 
 enum Decision<'a> {
     Full,
-    Incremental(Recompilation<'a>, Previous<'a>),
+    Incremental(Recompilation<'a>),
 }
 
 pub fn run(
-    unit: &TaskRun<'_>,
-    compile: &Compile,
-    rerun: bool,
-    shared: Shared<'_, '_>,
-    spawn: impl FnOnce(Process, &Path) -> Result<bool, ActionError>,
+    (context, (dir, task, spec)): ((&Build, &Session), (&Path, TaskId, &TaskSpec)),
+    (record, snapshot, rerun): (Option<&Record>, &Snapshot, bool),
+    (compile, action): (&Compile, &Action),
+    (node, shared): (NodeId, Shared<'_, '_>),
 ) -> Result<bool, ActionError> {
     let started = Instant::now();
-    let context = (unit.build, unit.session);
-    let setup = javac::setup(context, unit.dir, compile)?;
-    let temporary = unit
-        .dir
-        .join(TEMPORARY_DIRECTORY)
-        .join(unit.task.name().unwrap_or_default());
+    let setup = javac::setup(context, dir, task, compile)?;
+    let name = context.0.tasks().path(task).name().unwrap_or_default();
+    let temporary = dir.join(TEMPORARY_DIRECTORY).join(name);
     let data = temporary.join(PREVIOUS_COMPILATION_DATA);
     let arena = Bump::new();
     let bytes = fs::read(&data).ok();
-    let sources = sources(&arena, context, unit.dir, compile, shared)?;
-    let configuration = *fingerprint::configuration(context, unit.dir, unit.action, &compile.processors, shared.files)?
-        .as_bytes();
-    let outputs = || fingerprint::outputs(unit.dir, unit.spec, shared.files).map(|outputs| *outputs.hash.as_bytes());
-    let previous = match unit.previous.filter(|_| !rerun) {
-        Some(record) if record.outputs == outputs()? => bytes
-            .as_deref()
-            .and_then(|bytes| Previous::decode(bytes, &configuration, &record.outputs)),
-        _ => None,
-    };
+    let sources = sources(&arena, context, dir, compile, shared)?;
+    let keys = (action, compile.processors.as_slice());
+    let toolchain = (setup.javac.as_path(), setup.language);
+    let configuration = *fingerprint::configuration(context, dir, keys, toolchain, shared.files)?.as_bytes();
+    let current = fingerprint::outputs(dir, spec, shared.files)?;
+    let produced = fingerprint::produced(&current);
+    let previous = record
+        .filter(|record| !rerun && snapshot.incremental(record, &current))
+        .ok_or(Cause::Unavailable)
+        .and_then(|_| bytes.as_deref().ok_or(Cause::Missing))
+        .and_then(|bytes| Previous::decode(bytes, &configuration, &produced));
     let mut analyzer = Analyzer::new(&arena);
     let mut classpath = None;
     let decision = decide(
         previous,
-        &sources,
-        &setup,
+        (&sources, &setup),
         (&mut analyzer, &mut classpath),
-        (shared, unit.node, started),
+        (shared, node, started),
     );
-    let did_work = match decision {
+    let javac = (&setup, temporary.as_path(), compile.arguments.as_slice());
+    let process = (dir, spec.timeout(), node);
+    match decision {
         Decision::Full => {
-            fingerprint::clean(unit.dir, unit.previous)?;
+            fingerprint::clean(dir, record)?;
             fingerprint::remove(&temporary, &data)?;
             let all = sources.paths.iter().map(PathBuf::as_path);
-            spawn(
-                javac::command(&setup, &temporary, &compile.arguments, all, false)?,
-                &setup.javac,
-            )?
+            compiled(javac, (all, false), process, shared)?;
         }
-        Decision::Incremental(recompilation, previous) => {
+        Decision::Incremental(recompilation) => {
             let dirs = [Some(setup.destination.as_path()), setup.generated.as_deref(), setup.headers.as_deref()];
             recompilation.delete(dirs.into_iter().flatten(), fingerprint::remove)?;
             let mut selected = sources
@@ -89,76 +85,93 @@ pub fn run(
                 .peekable();
             if selected.peek().is_none() {
                 let analysis = verbose(started.elapsed());
-                shared.info(
-                    unit.node,
-                    format_args!("None of the classes needs to be compiled! Analysis took {analysis}. "),
+                shared.log(
+                    node,
+                    format_args!("None of the classes needs to be compiled! Analysis took {analysis}. \n"),
                 );
-                return previous
-                    .store(&data, (&configuration, &outputs()?), &sources.digests)
+                let (output, classpath) = recompilation.into_analysis();
+                let outputs = fingerprint::produced(&fingerprint::outputs(dir, spec, shared.files)?);
+                return store(&data, (&configuration, &outputs), &sources.digests, &output, classpath)
                     .map(|()| false)
                     .map_err(|source| ActionError::Write { path: data, source });
             }
             fingerprint::remove(&temporary, &data)?;
-            let compiled = javac::command(&setup, &temporary, &compile.arguments, selected, true)
-                .and_then(|process| spawn(process, &setup.javac));
+            let result = compiled(javac, (selected, true), process, shared);
             let (classes, elapsed) = (recompilation.classes(), verbose(started.elapsed()));
-            shared.info(
-                unit.node,
-                format_args!("Incremental compilation of {classes} classes completed in {elapsed}."),
+            shared.log(
+                node,
+                format_args!("Incremental compilation of {classes} classes completed in {elapsed}.\n"),
             );
-            compiled?
+            result?;
         }
-    };
+    }
     let analyzed = Instant::now();
     let output = analyzer.output(&setup.destination);
     let elapsed = verbose(analyzed.elapsed());
-    shared.info(
-        unit.node,
-        format_args!("Class dependency analysis for incremental compilation took {elapsed}."),
+    shared.log(
+        node,
+        format_args!("Class dependency analysis for incremental compilation took {elapsed}.\n"),
     );
-    let classpath = classpath.unwrap_or_else(|| snapshot(&mut analyzer, &setup.classpath, shared, unit.node));
-    store(&data, (&configuration, &outputs()?), &sources.digests, &output, classpath)
-        .map(|()| did_work)
+    let classpath = classpath.unwrap_or_else(|| snapshot_of(&mut analyzer, &setup.classpath, shared, node));
+    let outputs = fingerprint::produced(&fingerprint::outputs(dir, spec, shared.files)?);
+    store(&data, (&configuration, &outputs), &sources.digests, &output, classpath)
+        .map(|()| true)
         .map_err(|source| ActionError::Write { path: data, source })
 }
 
 fn decide<'a>(
-    previous: Option<Previous<'a>>,
-    sources: &Sources<'a>,
-    setup: &Setup,
+    previous: Result<Previous<'a>, Cause<'a>>,
+    (sources, setup): (&Sources<'a>, &Setup),
     (analyzer, classpath): (&mut Analyzer<'a>, &mut Option<ClassSet<'a>>),
     (shared, node, started): (Shared<'_, '_>, NodeId, Instant),
 ) -> Decision<'a> {
     let cause = match previous {
-        None => Cause::Unavailable,
-        Some(_) if !sources.inferred => Cause::Roots,
-        Some(mut previous) => {
-            let current = classpath.insert(snapshot(analyzer, &setup.classpath, shared, node));
+        Err(cause) => cause,
+        Ok(previous) if sources.inferred && previous.locates(&sources.digests) => {
+            let current = classpath.insert(snapshot_of(analyzer, &setup.classpath, shared, node));
             let processors = !setup.processors.is_empty();
             return match previous.recompilation(current, &sources.digests, processors) {
-                Ok(recompilation) => Decision::Incremental(recompilation, previous),
+                Ok(recompilation) => Decision::Incremental(recompilation),
                 Err(cause) => {
                     let analysis = verbose(started.elapsed());
-                    shared.info(
+                    shared.log(
                         node,
-                        format_args!("Full recompilation is required because {cause}. Analysis took {analysis}."),
+                        format_args!("Full recompilation is required because {cause}. Analysis took {analysis}.\n"),
                     );
                     Decision::Full
                 }
             };
         }
+        Ok(_) => Cause::Roots,
     };
-    shared.info(node, format_args!("Full recompilation is required because {cause}."));
+    shared.log(node, format_args!("Full recompilation is required because {cause}.\n"));
     Decision::Full
 }
 
-fn snapshot<'a>(analyzer: &mut Analyzer<'a>, entries: &[PathBuf], shared: Shared<'_, '_>, node: NodeId) -> ClassSet<'a> {
+fn compiled<'p>(
+    (setup, temporary, arguments): (&'p Setup, &Path, &[String]),
+    (sources, incremental): (impl Iterator<Item = &'p Path>, bool),
+    (dir, timeout, node): (&Path, Option<Duration>, NodeId),
+    shared: Shared<'_, '_>,
+) -> Result<bool, ActionError> {
+    let process = javac::command(setup, temporary, arguments, sources, incremental)?;
+    spawn((process, &setup.javac.display()), dir, (timeout, node, LogLevel::Quiet), shared, |code| {
+        ActionError::Compilation { code }
+    })
+}
+
+fn snapshot_of<'a>(
+    analyzer: &mut Analyzer<'a>,
+    entries: &[PathBuf],
+    shared: Shared<'_, '_>,
+    node: NodeId,
+) -> ClassSet<'a> {
     let started = Instant::now();
     let snapshot = analyzer.classpath(entries);
     let elapsed = verbose(started.elapsed());
-    shared.info(
+    shared.log(
         node,
-        format_args!("Created classpath snapshot for incremental compilation in {elapsed}."),
+        format_args!("Created classpath snapshot for incremental compilation in {elapsed}.\n"),
     );
     snapshot
 }
@@ -176,7 +189,7 @@ fn sources<'a>(
         .into_iter()
         .try_for_each(|root| {
             let base = match &root {
-                Root::Pattern(base, pattern) => Some(root_of(base, pattern)),
+                Root::Pattern(base, pattern) => root_of(base, pattern),
                 Root::Path(_) => None,
             };
             fingerprint::files([root])?.into_iter().try_for_each(|path| {
@@ -200,19 +213,20 @@ fn sources<'a>(
     })
 }
 
-fn root_of(base: &Path, pattern: &FilePattern) -> PathBuf {
+fn root_of(base: &Path, pattern: &FilePattern) -> Option<PathBuf> {
     let text = Path::new(pattern.as_ref());
     if pattern.is_path() {
-        return base.join(text);
+        return Some(base.join(text));
     }
-    base.join(
-        text.components()
-            .take_while(|component| {
-                let part = component.as_os_str().to_string_lossy();
-                Pattern::escape(&part) == part
-            })
-            .collect::<PathBuf>(),
-    )
+    let mut components = text.components().rev();
+    let file = components.next()?.as_os_str();
+    let recursive = components.next()?.as_os_str() == RECURSIVE && file != RECURSIVE;
+    let root = components.rev().collect::<PathBuf>();
+    let literal = root.components().all(|component| {
+        let part = component.as_os_str().to_string_lossy();
+        Pattern::escape(&part) == part
+    });
+    (recursive && literal).then(|| base.join(root))
 }
 
 fn text<'a>(arena: &'a Bump, path: &Path) -> Option<&'a str> {

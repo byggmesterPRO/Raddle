@@ -1,9 +1,9 @@
 use typed_index_collections::TiSlice;
 
 use super::{
-    BaseFile, Compatibility, ConfigurationId, Configurations, Path, ProjectId, Projects, Properties, ReferenceError,
-    Scope, TaskId,
-    config::{DEFAULT_VERSION, VERSION},
+    BaseFile, Compatibility, ConfigurationId, Configurations, JavaFile, Path, ProjectId, Projects, Properties,
+    Publications, ReferenceError, Scope, TaskId,
+    config::{DEFAULT_VERSION, INSTALL_TASK, START_SCRIPTS_TASK, VERSION},
     file::{Reference, Resolve, Unresolved},
     located_reference, task,
 };
@@ -11,11 +11,14 @@ use super::{
 pub struct Context<'a> {
     pub projects: &'a Projects,
     pub properties: &'a Properties,
+    pub publications: &'a Publications,
     pub project: &'a TiSlice<TaskId, ProjectId>,
     pub path: &'a TiSlice<TaskId, Path>,
     pub configurations: &'a Configurations,
     pub owner: ProjectId,
-    pub archives: Option<&'a (BaseFile, Option<Compatibility>)>,
+    pub task: TaskId,
+    pub archives: Option<&'a (BaseFile, Option<JavaFile>)>,
+    pub application: bool,
 }
 
 impl Context<'_> {
@@ -34,20 +37,33 @@ impl Resolve for Context<'_> {
         )
     }
 
-    fn archive(&self, extension: &str, classifier: Option<&str>) -> Option<String> {
+    fn archive(&self, base_name: Option<&str>, file: (&str, Option<&str>)) -> Option<String> {
         let (base, java) = self.archives?;
-        let name = (self.projects.name(self.owner), self.version());
-        Some(base.archive(name, (extension, classifier), java.is_some()))
+        let name = (
+            self.publications.implicit(self.owner).artifact,
+            base_name,
+            self.version(),
+        );
+        Some(base.archive(name, file, java.is_some()))
     }
 
     fn compatibility(&self) -> Compatibility {
-        self.archives.and_then(|(_, java)| *java).unwrap_or_default()
+        self.archives
+            .and_then(|(_, java)| java.as_ref())
+            .map_or_default(JavaFile::compatibility)
     }
 
     fn api_title(&self) -> String {
-        let name = self.projects.name(self.owner);
+        let name = self.publications.implicit(self.owner).artifact;
         self.version()
             .map_or_else(|| format!("{name} API"), |version| format!("{name} {version} API"))
+    }
+
+    fn installation(&self) -> Option<TaskId> {
+        let installing = self.application && self.path[self.task].name() == Some(INSTALL_TASK);
+        installing
+            .then(|| task(self.projects, self.project, self.path, self.owner, START_SCRIPTS_TASK).ok())
+            .flatten()
     }
 
     fn configuration(&self, reference: &Reference) -> Result<ConfigurationId, Unresolved> {

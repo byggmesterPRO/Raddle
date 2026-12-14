@@ -1,0 +1,45 @@
+---
+source: crates/testing-jvm/tests/reports.rs
+description: "--- classes/app/Calculator.class\n--- classes/app/CalculatorTest.class\n--- classes/app/CalculatorTest$1.class\n--- classes/app/CalculatorTest$Nested.class\n--- classes/app/notes.txt\n--- classes/module-info.class\n--- classes/other/SlowTest.class\n"
+---
+[] selects 4:
+org.junit.platform.console.ConsoleLauncher
+execute
+--disable-banner
+--disable-ansi-colors
+--details=none
+--config=junit.platform.output.capture.stdout=true
+--config=junit.platform.output.capture.stderr=true
+--reports-dir=reports
+--include-methodname=^(?!(?:(?:[^#]*Slow[^#]*#.*|.*Slow.*))$).*$
+--select-class=app.Calculator
+--select-class=app.CalculatorTest$Nested
+--select-class=app.CalculatorTest
+--select-class=other.SlowTest
+
+["CalculatorTest.adds", "*divides"] selects 4:
+org.junit.platform.console.ConsoleLauncher
+execute
+--disable-banner
+--disable-ansi-colors
+--details=none
+--config=junit.platform.output.capture.stdout=true
+--config=junit.platform.output.capture.stderr=true
+--reports-dir=reports
+--include-methodname=^(?=(?:(?:[^#]*\.)?(?=[^.#]*#)(?:CalculatorTest\.adds(?:\$[^#]*)?#.*|CalculatorTest[.#]adds)|(?:[^#]*divides(?:\$[^#]*)?#.*|.*divides))$)(?!(?:(?:[^#]*Slow[^#]*#.*|.*Slow.*))$).*$
+--select-class=app.Calculator
+--select-class=app.CalculatorTest$Nested
+--select-class=app.CalculatorTest
+--select-class=other.SlowTest
+
+["other.*"] selects 1:
+org.junit.platform.console.ConsoleLauncher
+execute
+--disable-banner
+--disable-ansi-colors
+--details=none
+--config=junit.platform.output.capture.stdout=true
+--config=junit.platform.output.capture.stderr=true
+--reports-dir=reports
+--include-methodname=^(?=(?:(?:other\.[^#]*(?:\$[^#]*)?#.*|other[.#].*))$)(?!(?:(?:[^#]*Slow[^#]*#.*|.*Slow.*))$).*$
+--select-class=other.SlowTest

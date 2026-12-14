@@ -1,13 +1,15 @@
-use std::{collections::BTreeMap, ops::Range};
+use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    Feature, Plugin,
+    Feature, LoadError, Plugin,
     config::{APPLICATION_EXTENSION, CLEAN_RULE_PREFIX},
     dependencies::ConfigurationFile,
-    file::{ApplicationFile, TaskFile},
+    error::Source,
+    extension,
+    file::{ApplicationFile, TaskFile, distribute},
     name::{Configuration, Name, Task},
 };
 
@@ -28,8 +30,9 @@ const fn fragment(plugin: Plugin) -> &'static str {
         Plugin::Base => include_str!("plugins/base.toml"),
         Plugin::JvmEcosystem => include_str!("plugins/jvm-ecosystem.toml"),
         Plugin::Java => include_str!("plugins/java.toml"),
+        Plugin::Distribution => include_str!("plugins/distribution.toml"),
         Plugin::Application => include_str!("plugins/application.toml"),
-        Plugin::Publishing | Plugin::MavenPublish => "",
+        Plugin::Publishing | Plugin::MavenPublish | Plugin::IvyPublish => "",
     }
 }
 
@@ -64,17 +67,28 @@ pub fn apply(
 }
 
 pub fn application(
-    extension: Option<Spanned<ApplicationFile>>,
+    declared: Option<Spanned<ApplicationFile>>,
     plugins: &[Plugin],
     (tasks, project): (&mut TaskFiles, &str),
-) -> Result<(), (&'static str, Range<usize>)> {
-    match (extension, plugins.contains(&Plugin::Application)) {
-        (Some(extension), false) => Err((APPLICATION_EXTENSION, extension.span())),
-        (extension, true) => {
-            extension.map_or_default(Spanned::into_inner).configure(tasks, project);
-            Ok(())
-        }
-        (None, false) => Ok(()),
+    source: Source,
+) -> Result<Source, LoadError> {
+    match (declared, plugins.contains(&Plugin::Application)) {
+        (Some(declared), false) => Err(extension(APPLICATION_EXTENSION, declared.span(), source)),
+        (declared, _) => conventions(plugins, (tasks, project), declared.map(Spanned::into_inner)).map(|()| source),
+    }
+}
+
+pub fn conventions(
+    plugins: &[Plugin],
+    (tasks, project): (&mut TaskFiles, &str),
+    application: Option<ApplicationFile>,
+) -> Result<(), LoadError> {
+    if plugins.contains(&Plugin::Application) {
+        application.unwrap_or_default().configure(tasks, project)
+    } else if plugins.contains(&Plugin::Distribution) {
+        distribute(tasks, project, None)
+    } else {
+        Ok(())
     }
 }
 
@@ -111,8 +125,10 @@ mod tests {
     fn built_in_plugins_parse() {
         assert!(Plugin::iter().all(|plugin| {
             toml::from_str::<Fragment>(fragment(plugin)).is_ok_and(|parsed| {
-                matches!(plugin, Plugin::JvmEcosystem | Plugin::Publishing | Plugin::MavenPublish)
-                    || !parsed.tasks.is_empty()
+                matches!(
+                    plugin,
+                    Plugin::JvmEcosystem | Plugin::Publishing | Plugin::MavenPublish | Plugin::IvyPublish
+                ) || !parsed.tasks.is_empty()
             })
         }));
         assert!(

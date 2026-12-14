@@ -1,0 +1,46 @@
+---
+source: crates/model/tests/composite.rs
+description: "--- app/settings.toml\nname = \"app\"\ninclude = [\"web\"]\ninclude-build = [\"../lib\", { path = \"../tools\", name = \"build-tools\" }, \"../lib\"]\n--- app/build.toml\n[configurations.runtimeClasspath]\n[dependencies]\nruntimeClasspath = [\"org.demo:core:1.0\", \"org.other:missing:1.0\"]\n[tasks.dist]\ntype = \"Copy\"\nfrom = [{ configuration = \"runtimeClasspath\" }]\ninto = \"build/dist\"\n--- app/web/build.toml\n--- lib/settings.toml\nname = \"library\"\ninclude = [\"core\"]\n--- lib/build.toml\n[tasks.check]\ndepends-on = [\":core:check\", \"core:jar\"]\n--- lib/core/build.toml\ngroup = \"org.demo\"\n[configurations.default]\nartifacts = [\"jar\"]\n[tasks.jar]\n[tasks.check]\n--- tools/build.toml\n[tasks.lint]\ndepends-on = [\":format\"]\n[tasks.format]\n"
+---
+current: :
+: (root project 'app') name=app group= root=root project 'app'
+:build-tools (project ':build-tools') name=tools group= root=project ':build-tools'
+:lib (project ':lib') name=library group= root=project ':lib'
+:web (project ':web') name=web group=app root=root project 'app'
+:lib:core (project ':lib:core') name=core group=org.demo root=project ':lib'
+:dependencies
+:dependencyInsight
+:dist DependsOn=:lib:core:jar
+:help
+:projects
+:properties
+:tasks
+:build-tools:dependencies
+:build-tools:dependencyInsight
+:build-tools:format
+:build-tools:help
+:build-tools:lint DependsOn=:build-tools:format
+:build-tools:projects
+:build-tools:properties
+:build-tools:tasks
+:lib:check DependsOn=:lib:core:check DependsOn=:lib:core:jar
+:lib:dependencies
+:lib:dependencyInsight
+:lib:help
+:lib:projects
+:lib:properties
+:lib:tasks
+:web:dependencies
+:web:dependencyInsight
+:web:help
+:web:projects
+:web:properties
+:web:tasks
+:lib:core:check
+:lib:core:dependencies
+:lib:core:dependencyInsight
+:lib:core:help
+:lib:core:jar
+:lib:core:projects
+:lib:core:properties
+:lib:core:tasks

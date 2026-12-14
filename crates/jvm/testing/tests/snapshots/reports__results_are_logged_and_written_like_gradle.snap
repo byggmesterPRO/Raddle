@@ -1,0 +1,124 @@
+---
+source: crates/testing-jvm/tests/reports.rs
+description: "--- reports/TEST-junit-jupiter.xml\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"JUnit Jupiter\" tests=\"5\" skipped=\"1\" failures=\"1\" errors=\"1\" time=\"1.234\" hostname=\"fixture-host\" timestamp=\"2026-01-01T00:00:00\">\n<properties>\n<property name=\"java.version\" value=\"21\"/>\n</properties>\n<testcase name=\"adds()\" classname=\"app.CalculatorTest\" time=\"0.012\">\n<system-out><![CDATA[\nunique-id: [engine:junit-jupiter]/[class:app.CalculatorTest]/[method:adds()]\ndisplay-name: adds()\n]]></system-out>\n<system-out><![CDATA[\n\n]]></system-out>\n<system-out><![CDATA[\nadding <1> & ]]]]><![CDATA[> done\n]]></system-out>\n<system-err><![CDATA[\nwarned\n]]></system-err>\n</testcase>\n<testcase name=\"divides()\" classname=\"app.CalculatorTest\" time=\"1.2\">\n<error message=\"broken &quot;badly&quot;\" type=\"java.lang.IllegalStateException\"><![CDATA[java.lang.IllegalStateException: broken \"badly\"\n\tat app//app.Helper.fail(Helper.java:5)\n\tat app//app.CalculatorTest.divides(CalculatorTest.java:12)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\nCaused by: java.lang.RuntimeException: root\n\tat app//app.Helper.root(Helper.java:9)\n\t... 2 more\nCaused by: java.lang.Error\n\tat java.base/java.lang.Thread.run(Unknown Source)\n]]></error>\n<system-out><![CDATA[\nunique-id: [engine:junit-jupiter]/[class:app.CalculatorTest]/[method:divides()]\ndisplay-name: divides()\n]]></system-out>\n</testcase>\n<testcase name=\"skipped()\" classname=\"app.CalculatorTest\" time=\"0\">\n<skipped><![CDATA[void app.CalculatorTest.skipped() is @Disabled]]></skipped>\n<system-out><![CDATA[\nunique-id: [engine:junit-jupiter]/[class:app.CalculatorTest]/[method:skipped()]\ndisplay-name: skipped()\n]]></system-out>\n</testcase>\n<testcase name=\"nested()\" classname=\"app.CalculatorTest$Inner\" time=\"0.001\">\n<failure message=\"expected: &lt;1&gt; but was: &lt;2&gt;\" type=\"org.opentest4j.AssertionFailedError\"><![CDATA[org.opentest4j.AssertionFailedError: expected: <1> but was: <2>\n\tat app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:151)\n\tat app//app.CalculatorTest$Inner$1.run(CalculatorTest.java:30)\n\tat app//app.CalculatorTest$Inner.nested(CalculatorTest.java:28)\n]]></failure>\n<system-out><![CDATA[\nunique-id: [engine:junit-jupiter]/[class:app.CalculatorTest]/[nested-class:Inner]/[method:nested()]\ndisplay-name: nested()\n]]></system-out>\n</testcase>\n<testcase name=\"works()\" classname=\"other.SlowTest\" time=\"2.5\">\n<system-out><![CDATA[\nunique-id: [engine:junit-jupiter]/[class:other.SlowTest]/[method:works()]\ndisplay-name: works()\n]]></system-out>\n</testcase>\n</testsuite>\n"
+---
+
+CalculatorTest > divides() FAILED
+    java.lang.IllegalStateException at CalculatorTest.java:12
+        Caused by: java.lang.RuntimeException at CalculatorTest.java:12
+            Caused by: java.lang.Error at null:-1
+
+CalculatorTest > Inner > nested() FAILED
+    org.opentest4j.AssertionFailedError at CalculatorTest.java:30
+
+
+5 tests completed, 2 failed, 1 skipped
+
+["TEST-app.CalculatorTest$Inner.xml", "TEST-app.CalculatorTest.xml", "TEST-other.SlowTest.xml"]
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.CalculatorTest" tests="3" skipped="1" failures="1" errors="0" timestamp="1970-01-01T00:00:00Z" hostname="fixture-host" time="1.212">
+  <properties/>
+  <testcase name="adds()" classname="app.CalculatorTest" time="0.012"/>
+  <testcase name="divides()" classname="app.CalculatorTest" time="1.2">
+    <failure message="java.lang.IllegalStateException: broken &quot;badly&quot;" type="java.lang.IllegalStateException">java.lang.IllegalStateException: broken &quot;badly&quot;
+	at app//app.Helper.fail(Helper.java:5)
+	at app//app.CalculatorTest.divides(CalculatorTest.java:12)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+Caused by: java.lang.RuntimeException: root
+	at app//app.Helper.root(Helper.java:9)
+	... 2 more
+Caused by: java.lang.Error
+	at java.base/java.lang.Thread.run(Unknown Source)
+</failure>
+  </testcase>
+  <testcase name="skipped()" classname="app.CalculatorTest" time="0.0">
+    <skipped/>
+  </testcase>
+  <system-out><![CDATA[adding <1> & ]]]]><![CDATA[> done]]></system-out>
+  <system-err><![CDATA[warned]]></system-err>
+</testsuite>
+
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.CalculatorTest$Inner" tests="1" skipped="0" failures="1" errors="0" timestamp="1970-01-01T00:00:00Z" hostname="fixture-host" time="0.001">
+  <properties/>
+  <testcase name="nested()" classname="app.CalculatorTest$Inner" time="0.001">
+    <failure message="org.opentest4j.AssertionFailedError: expected: &lt;1&gt; but was: &lt;2&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: expected: &lt;1&gt; but was: &lt;2&gt;
+	at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:151)
+	at app//app.CalculatorTest$Inner$1.run(CalculatorTest.java:30)
+	at app//app.CalculatorTest$Inner.nested(CalculatorTest.java:28)
+</failure>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<title>Test results - Test Summary</title>
+</head>
+<body>
+<div id="content">
+<h1>Test Summary</h1>
+<div id="summary">
+<table>
+<tr>
+<td><div class="infoBox" id="tests"><div class="counter">5</div><p>tests</p></div></td>
+<td><div class="infoBox" id="failures"><div class="counter">2</div><p>failures</p></div></td>
+<td><div class="infoBox" id="skipped"><div class="counter">1</div><p>skipped</p></div></td>
+<td><div class="infoBox" id="duration"><div class="counter">3.713s</div><p>duration</p></div></td>
+<td><div class="infoBox failures" id="successRate"><div class="percent">50%</div><p>successful</p></div></td>
+</tr>
+</table>
+</div>
+<h2>Classes</h2>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Tests</th>
+<th>Failures</th>
+<th>Skipped</th>
+<th>Duration</th>
+<th>Success rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="failures">app.CalculatorTest</td>
+<td>3</td>
+<td>1</td>
+<td>1</td>
+<td>1.212s</td>
+<td class="failures">50%</td>
+</tr>
+<tr>
+<td class="failures">app.CalculatorTest$Inner</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>0.001s</td>
+<td class="failures">0%</td>
+</tr>
+<tr>
+<td class="success">other.SlowTest</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>2.5s</td>
+<td class="success">100%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</body>
+</html>
+
+failed: There were failing tests. See the report at: file:///<dir>/html/index.html
+warned: There were failing tests. See the report at: file:///<dir>/html/index.html
+There are test sources present and no filters are applied, but the test task did not discover any tests to execute. This is likely due to a misconfiguration. Please check your test configuration. If this is not a misconfiguration, this error can be disabled by setting the 'failOnNoDiscoveredTests' property to false.
+No tests found for given includes: [Missing](--tests filter)
+Test process encountered an unexpected problem.
+> Failed to load JUnit Platform.  Please ensure that all JUnit Platform dependencies are available on the test's runtime classpath, including the JUnit Platform launcher.
+> Raddle runs tests with the JUnit Platform console launcher: add 'org.junit.platform:junit-platform-console' to the test runtime classpath, for example with testRuntimeOnly, and run with --info to see the launcher's output.

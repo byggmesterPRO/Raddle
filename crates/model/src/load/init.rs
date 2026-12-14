@@ -1,20 +1,20 @@
 use std::{
     collections::BTreeMap,
     fs, iter, mem,
-    path::{Component, Path as FsPath, PathBuf},
+    path::{Path as FsPath, PathBuf},
 };
 
 use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    BuildFile, Catalog, Compatibility, Declaration, DependencyFile, LoadError, LoadErrorKind, Plugin, Source,
+    BuildFile, Catalog, Declaration, DependencyFile, JavaFile, LoadError, LoadErrorKind, Plugin, Source,
     StartParameter, apply,
     config::{INIT_DIR, INIT_FILE, SCRIPT_EXTENSION},
     dependencies::RepositoryFile,
     duplicate,
     plugin::{self, BaseFile, PluginRequest, applying},
-    read,
+    read, resolved,
 };
 
 #[derive(Debug, Deserialize)]
@@ -35,11 +35,14 @@ struct Allprojects {
     properties: BTreeMap<String, String>,
 }
 
+type Executed = (PathBuf, (Source, InitFile));
+
 #[derive(Debug, Default)]
 pub struct Init {
     plugins: Vec<(Source, Vec<Spanned<PluginRequest>>)>,
     repositories: Vec<RepositoryFile>,
     properties: BTreeMap<String, String>,
+    scripts: Vec<PathBuf>,
 }
 
 #[derive(Debug)]
@@ -47,6 +50,7 @@ pub struct Loaded {
     plugins: Vec<Plugin>,
     repositories: Vec<RepositoryFile>,
     properties: BTreeMap<String, String>,
+    scripts: Vec<PathBuf>,
 }
 
 impl Init {
@@ -57,17 +61,17 @@ impl Init {
         explicit
             .into_iter()
             .map(explicit_script)
-            .chain(
-                home.into_iter()
-                    .flat_map(user_home)
-                    .filter_map(|script| read::<InitFile>(&script).transpose()),
-            )
+            .chain(home.into_iter().flat_map(user_home).filter_map(|script| {
+                read::<InitFile>(&script)
+                    .map(|read| read.map(|read| (script, read)))
+                    .transpose()
+            }))
             .try_fold(Self::default(), |init, script| {
                 script.map(|script| init.executed(script))
             })
     }
 
-    fn executed(mut self, (source, file): (Source, InitFile)) -> Self {
+    fn executed(mut self, (script, (source, file)): Executed) -> Self {
         let Allprojects {
             plugins,
             repositories,
@@ -78,6 +82,7 @@ impl Init {
         }
         self.repositories.extend(repositories);
         self.properties.extend(properties);
+        self.scripts.push(script);
         self
     }
 
@@ -86,6 +91,7 @@ impl Init {
             plugins,
             repositories,
             properties,
+            scripts,
         } = self;
         let catalog = Catalog::default();
         let plugins = plugins
@@ -102,6 +108,7 @@ impl Init {
             plugins,
             repositories,
             properties,
+            scripts,
         })
     }
 }
@@ -117,7 +124,7 @@ impl Loaded {
         } = BuildFile::default();
         let (mut tasks, configurations) =
             apply::apply((&self.plugins[..], iter::empty()), tasks, configurations).map_err(duplicate)?;
-        apply::application(None, &self.plugins, (&mut tasks, name)).unwrap_or_default();
+        apply::conventions(&self.plugins, (&mut tasks, name), None)?;
         let dependencies = DependencyFile {
             configurations,
             ..DependencyFile::default()
@@ -125,7 +132,7 @@ impl Loaded {
         let base = self
             .plugins
             .contains(&Plugin::Base)
-            .then(|| (BaseFile::default(), Compatibility::default()));
+            .then(|| (BaseFile::default(), JavaFile::default()));
         Ok((
             (Vec::new(), Vec::new()),
             (self.plugins().to_vec(), base),
@@ -139,25 +146,9 @@ impl Loaded {
         &self.repositories
     }
 
-    pub fn take_properties(&mut self) -> BTreeMap<String, String> {
-        mem::take(&mut self.properties)
+    pub fn take_applied(&mut self) -> (BTreeMap<String, String>, Vec<PathBuf>) {
+        (mem::take(&mut self.properties), mem::take(&mut self.scripts))
     }
-}
-
-fn resolved(current: &FsPath, script: &FsPath) -> PathBuf {
-    current
-        .join(script)
-        .components()
-        .fold(PathBuf::new(), |mut normal, component| {
-            match component {
-                Component::CurDir => {}
-                Component::ParentDir => {
-                    normal.pop();
-                }
-                Component::Prefix(_) | Component::RootDir | Component::Normal(_) => normal.push(component),
-            }
-            normal
-        })
 }
 
 fn validated(script: &FsPath) -> Result<(), LoadError> {
@@ -170,8 +161,11 @@ fn validated(script: &FsPath) -> Result<(), LoadError> {
     }
 }
 
-fn explicit_script(script: PathBuf) -> Result<(Source, InitFile), LoadError> {
-    read::<InitFile>(&script)?.ok_or_else(|| LoadErrorKind::MissingInitScript(script).into())
+fn explicit_script(script: PathBuf) -> Result<Executed, LoadError> {
+    match read::<InitFile>(&script)? {
+        Some(read) => Ok((script, read)),
+        None => Err(LoadErrorKind::MissingInitScript(script).into()),
+    }
 }
 
 fn user_home(home: &FsPath) -> impl Iterator<Item = PathBuf> {

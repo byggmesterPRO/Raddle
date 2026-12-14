@@ -3,9 +3,10 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::{
-    Action, FilePattern, FileSource, Implementation, Launch, MissingValue, Name, StartScripts, Task, TaskFile,
-    TaskProperty, TaskType,
+    Action, FilePattern, FileSource, Implementation, Launch, LoadError, MissingValue, Name, StartScripts, Task,
+    TaskFile, TaskProperty, TaskType,
     config::{EXECUTABLE_DIR, RUN_TASK, START_SCRIPTS_TASK},
+    distribute,
 };
 
 #[derive(Debug, Default, Deserialize)]
@@ -19,13 +20,19 @@ pub struct ApplicationFile {
 }
 
 impl ApplicationFile {
-    pub(crate) fn configure(self, tasks: &mut BTreeMap<Name<Task>, TaskFile>, project: &str) {
+    pub(crate) fn configure(self, tasks: &mut BTreeMap<Name<Task>, TaskFile>, project: &str) -> Result<(), LoadError> {
         let Self {
             main_class,
             application_name,
             application_default_jvm_args,
             executable_dir,
         } = self;
+        let application_name = application_name.unwrap_or_else(|| project.to_owned());
+        distribute(
+            tasks,
+            &application_name,
+            Some(executable_dir.as_deref().unwrap_or(EXECUTABLE_DIR)),
+        )?;
         if let Some(run) = tasks.get_mut(RUN_TASK) {
             run.convene(Launching {
                 main_class: main_class.as_deref().map(String::from),
@@ -36,12 +43,13 @@ impl ApplicationFile {
         if let Some(scripts) = tasks.get_mut(START_SCRIPTS_TASK) {
             scripts.convene(Launching {
                 main_class,
-                application_name: Some(application_name.unwrap_or_else(|| project.to_owned())),
+                application_name: Some(application_name),
                 executable_dir,
                 default_jvm_opts: Some(application_default_jvm_args),
                 ..Launching::default()
             });
         }
+        Ok(())
     }
 }
 

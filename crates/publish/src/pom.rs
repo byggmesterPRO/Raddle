@@ -107,7 +107,7 @@ impl<'a> Pom<'a> {
         Ok(Self {
             packaging: component::packaging(&component::component_artifacts(build, publication)),
             coordinates,
-            marker: publication.component().is_some(),
+            marker: build.publications().publishes_metadata(id),
             management: constraints,
             dependencies,
         })

@@ -1,0 +1,14 @@
+---
+source: crates/jvm/incremental/tests/recompilation.rs
+description: "--- a/Base.java\npackage a;\n\npublic class Base {\n    public int size() {\n        return 1;\n    }\n}\n\nfinal class Helper {\n    static int one() {\n        return 1;\n    }\n}\n--- a/User.java\npackage a;\n\npublic class User {\n    public Base base() {\n        return new Base();\n    }\n}\n--- a/Caller.java\npackage a;\n\nfinal class Caller {\n    int call() {\n        return new User().base().size() + Helper.one();\n    }\n}\n--- a/Alone.java\npackage a;\n\nfinal class Alone {\n    private final Runnable task = () -> {};\n}\n--- a/Constants.java\npackage a;\n\npublic final class Constants {\n    public static final int LIMIT = 3;\n}\n--- a/Inline.java\npackage a;\n\nfinal class Inline {\n    int limit() {\n        return Constants.LIMIT;\n    }\n}\n--- a/Marker.java\npackage a;\n\nimport java.lang.annotation.Retention;\nimport java.lang.annotation.RetentionPolicy;\n\n@Retention(RetentionPolicy.SOURCE)\n@interface Marker {}\n--- a/Outer.java\npackage a;\n\npublic class Outer {\n    public static final class Inner {\n        public static final int SIZE = 4;\n    }\n}\n--- a/Sized.java\npackage a;\n\nfinal class Sized {\n    int size() {\n        return Outer.Inner.SIZE;\n    }\n}\n"
+---
+unchanged: compiles [] of 0 classes
+a/Base.java modified: compiles ["a/Base.java", "a/Caller.java", "a/User.java"] of 4 classes
+a/Alone.java modified: compiles ["a/Alone.java"] of 1 classes
+a/Constants.java modified: Full recompilation is required because an inlineable constant in 'a.Constants' has changed.
+a/Marker.java modified: Full recompilation is required because source retention annotation 'value' has changed.
+a/Outer.java modified: Full recompilation is required because an inlineable constant in 'a.Outer$Inner' has changed.
+a/Alone.java removed: compiles [] of 1 classes
+a/Extra.java added: compiles ["a/Extra.java"] of 1 classes
+located: true
+located under a wrong root: false

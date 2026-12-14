@@ -1,13 +1,24 @@
-use std::{fmt::Display, io::Write, path::Path};
+use std::{
+    fmt,
+    io::{self, ErrorKind, Read, Write},
+    path::Path,
+    process::{Command as Process, Stdio},
+    thread::{self, ScopedJoinHandle},
+    time::Duration,
+};
 
+use command_group::CommandGroup;
 use crossbeam_channel::{Receiver, Sender};
 use parking_lot::Mutex;
+use raddle_console::{LogLevel, Target};
 use raddle_deps::Session;
-use raddle_model::{Action, Build, Path as TaskPath, TaskId, TaskSpec};
+use raddle_model::{Action, TaskId};
 use raddle_plan::NodeId;
+use wait_timeout::ChildExt;
 
 use super::{
-    LogLevel, Outcome, TaskFailure,
+    ActionError, Outcome, TaskFailure,
+    config::BUFFER,
     history::{Entry, Files, Record},
 };
 
@@ -18,17 +29,7 @@ pub struct Job<'a> {
     pub(super) action: &'a Action,
     pub(super) previous: Option<&'a Record>,
     pub(super) rerun: bool,
-}
-
-pub struct TaskRun<'a> {
-    pub(super) node: NodeId,
-    pub(super) task: &'a TaskPath,
-    pub(super) dir: &'a Path,
-    pub(super) spec: &'a TaskSpec,
-    pub(super) action: &'a Action,
-    pub(super) build: &'a Build,
-    pub(super) session: &'a Session,
-    pub(super) previous: Option<&'a Record>,
+    pub(super) tests: &'a [&'a str],
 }
 
 #[derive(Clone, Copy)]
@@ -39,24 +40,44 @@ pub struct Shared<'p, 'a> {
     pub(super) session: &'p Session,
     pub(super) cache: Option<&'p Path>,
     pub(super) state: &'p Path,
+    pub(super) rerun_tasks: bool,
     pub(super) level: LogLevel,
+}
+
+impl Shared<'_, '_> {
+    pub fn log(&self, node: NodeId, message: impl fmt::Display) {
+        self.print(node, (Target::Out, LogLevel::Info), message);
+    }
+
+    pub fn print(&self, node: NodeId, (stream, level): (Target, LogLevel), message: impl fmt::Display) {
+        if self.level <= level {
+            let mut bytes = self.recycled.try_recv().unwrap_or_default();
+            bytes.clear();
+            write!(bytes, "{message}").unwrap_or_else(drop);
+            let chunk = Chunk { node, stream, bytes };
+            self.messages.send(routed(level, chunk)).unwrap_or_else(drop);
+        }
+    }
+}
+
+fn routed<'a>(level: LogLevel, chunk: Chunk) -> Message<'a> {
+    if level <= LogLevel::Info {
+        Message::Log(chunk)
+    } else {
+        Message::Output(chunk)
+    }
 }
 
 pub enum Message<'a> {
     Output(Chunk),
+    Log(Chunk),
     Timeout(NodeId),
     Done(Done<'a>),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Stream {
-    Out,
-    Err,
-}
-
 pub struct Chunk {
     pub(super) node: NodeId,
-    pub(super) stream: Stream,
+    pub(super) stream: Target,
     pub(super) bytes: Vec<u8>,
 }
 
@@ -65,25 +86,98 @@ pub struct Done<'a> {
     pub(super) result: Result<Execution, TaskFailure<'a>>,
 }
 
-impl Shared<'_, '_> {
-    pub(super) fn info(self, node: NodeId, message: impl Display) {
-        if !self.level.shows(LogLevel::Info) {
-            return;
+pub struct Execution {
+    pub(super) outcome: Outcome,
+    pub(super) entry: Entry,
+}
+
+pub fn spawn(
+    (mut process, program): (Process, &dyn fmt::Display),
+    dir: &Path,
+    (timeout, node, level): (Option<Duration>, NodeId, LogLevel),
+    shared: Shared<'_, '_>,
+    failed: impl FnOnce(i32) -> ActionError,
+) -> Result<bool, ActionError> {
+    let program = || program.to_string();
+    let mut child = process
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .group_spawn()
+        .map_err(|source| ActionError::Start {
+            program: program(),
+            source,
+        })?;
+    let (stdout, stderr) = (child.inner().stdout.take(), child.inner().stderr.take());
+    let status = thread::scope(|scope| {
+        let stderr = stderr.map(|reader| scope.spawn(move || pump(reader, (Target::Err, level), node, shared)));
+        let status = match timeout {
+            None => stdout
+                .map_or(Ok(()), |reader| pump(reader, (Target::Out, level), node, shared))
+                .and_then(|()| child.wait())
+                .map(Some),
+            Some(limit) => {
+                let stdout = stdout.map(|reader| scope.spawn(move || pump(reader, (Target::Out, level), node, shared)));
+                let status = match child.inner().wait_timeout(limit) {
+                    Ok(None) => {
+                        shared.messages.send(Message::Timeout(node)).unwrap_or_else(drop);
+                        child.kill().and_then(|()| child.wait()).map(|_| None)
+                    }
+                    status => status,
+                };
+                status.and_then(|status| join(stdout).map(|()| status))
+            }
+        };
+        status.and_then(|status| join(stderr).map(|()| status))
+    })
+    .map_err(|source| ActionError::Output {
+        program: program(),
+        source,
+    })?;
+    match status {
+        Some(status) if status.success() => Ok(true),
+        Some(status) => Err(failed(status.code().unwrap_or(-1))),
+        None => Err(ActionError::Timeout),
+    }
+}
+
+fn join(pump: Option<ScopedJoinHandle<'_, io::Result<()>>>) -> io::Result<()> {
+    pump.map_or(Ok(()), |pump| {
+        pump.join().unwrap_or_else(|_| Err(ErrorKind::BrokenPipe.into()))
+    })
+}
+
+fn pump(
+    mut reader: impl Read,
+    (stream, level): (Target, LogLevel),
+    node: NodeId,
+    pipes: Shared<'_, '_>,
+) -> io::Result<()> {
+    loop {
+        let mut bytes = pipes.recycled.try_recv().unwrap_or_else(|_| Vec::with_capacity(BUFFER));
+        bytes.resize(BUFFER, 0);
+        let read = read(&mut reader, &mut bytes)?;
+        if read == 0 {
+            return Ok(());
         }
-        let mut bytes = self.recycled.try_recv().unwrap_or_default();
-        bytes.clear();
-        if writeln!(bytes, "{message}").is_ok() {
-            let chunk = Chunk {
-                node,
-                stream: Stream::Out,
-                bytes,
-            };
-            self.messages.send(Message::Output(chunk)).unwrap_or_else(drop);
+        bytes.truncate(read);
+        if pipes.level <= level
+            && pipes
+                .messages
+                .send(routed(level, Chunk { node, stream, bytes }))
+                .is_err()
+        {
+            return Ok(());
         }
     }
 }
 
-pub struct Execution {
-    pub(super) outcome: Outcome,
-    pub(super) entry: Entry,
+fn read(reader: &mut impl Read, bytes: &mut [u8]) -> io::Result<usize> {
+    loop {
+        match reader.read(bytes) {
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
+            read => return read,
+        }
+    }
 }

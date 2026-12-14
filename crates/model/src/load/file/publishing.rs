@@ -4,16 +4,21 @@ use serde::Deserialize;
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
-    Component, Convention, Identity, LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties, Publication,
-    Publications, PublishingRepository, Repository, RepositoryFile, RepositoryRoot, Scope,
-    config::{DEFAULT_VERSION, GROUP, JAVA_COMPONENT, VERSION},
-    implicit_group,
+    Component, Convention, Identity, IvyRoot, LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties,
+    Publication, PublicationKind, Publications, PublishingRepository, Repository, RepositoryFile, RepositoryRoot,
+    Scope,
+    config::{
+        COMPONENT_CONTAINER, DEFAULT_VERSION, GET, GROUP, IVY_PUBLICATION, JAVA_COMPONENT, MAVEN_PUBLICATION,
+        PUBLICATION_TYPES, SET, VERSION,
+    },
+    is_identifier,
 };
 
 pub type Publishing<'a> = (
     &'a TiSlice<ProjectId, Vec<Plugin>>,
     TiVec<ProjectId, Option<PublishingFile>>,
     &'a Properties,
+    &'a TiSlice<ProjectId, (String, String)>,
 );
 
 #[derive(Debug, Default, Deserialize)]
@@ -28,34 +33,75 @@ pub struct PublishingFile {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct PublicationFile {
+    #[serde(rename = "type")]
+    kind: Option<PublicationKind>,
     from: Option<Component>,
     group_id: Option<String>,
     artifact_id: Option<String>,
     version: Option<String>,
+    organisation: Option<String>,
+    module: Option<String>,
+    revision: Option<String>,
+}
+
+type Overrides = (Option<String>, Option<String>, Option<String>);
+
+impl PublicationFile {
+    fn kind(&self) -> PublicationKind {
+        self.kind.unwrap_or(PublicationKind::Maven)
+    }
+
+    fn into_parts(self) -> Result<(PublicationKind, Option<Component>, Overrides), LoadError> {
+        let Self {
+            kind,
+            from,
+            group_id,
+            artifact_id,
+            version,
+            organisation,
+            module,
+            revision,
+        } = self;
+        let kind = kind.unwrap_or(PublicationKind::Maven);
+        let ((owner, _), (_, stray), own, others) = match kind {
+            PublicationKind::Maven => (
+                MAVEN_PUBLICATION,
+                IVY_PUBLICATION,
+                (group_id, artifact_id, version),
+                [organisation, module, revision],
+            ),
+            PublicationKind::Ivy => (
+                IVY_PUBLICATION,
+                MAVEN_PUBLICATION,
+                (organisation, module, revision),
+                [group_id, artifact_id, version],
+            ),
+        };
+        others
+            .iter()
+            .position(Option::is_some)
+            .map_or(Ok((kind, from, own)), |index| {
+                Err(LoadErrorKind::UnknownObjectProperty(SET, stray[index], owner).into())
+            })
+    }
 }
 
 fn identity(
-    (projects, properties): (&Projects, &Properties),
+    (properties, (implicit, name)): (&Properties, &(String, String)),
     project: ProjectId,
-    (group, artifact, version): (Option<String>, Option<String>, Option<String>),
+    (group, artifact, version): Overrides,
 ) -> Identity {
-    let property = |name| properties.get(Scope::Project(project), name);
-    let group = group.unwrap_or_else(|| {
-        property(GROUP).map_or_else(
-            || implicit_group(projects.path(project), projects.name(Projects::ROOT)).to_string(),
-            str::to_owned,
-        )
-    });
+    let property = |key| properties.get(Scope::Project(project), key);
     Identity::new(
-        group,
-        artifact.unwrap_or_else(|| projects.name(project).to_owned()),
+        group.unwrap_or_else(|| property(GROUP).unwrap_or(implicit.as_str()).to_owned()),
+        artifact.unwrap_or_else(|| name.as_str().to_owned()),
         version.unwrap_or_else(|| property(VERSION).unwrap_or(DEFAULT_VERSION).to_owned()),
     )
 }
 
 pub fn publications(
     projects: &Projects,
-    (plugins, files, properties): Publishing<'_>,
+    (plugins, files, properties, modules): Publishing<'_>,
 ) -> Result<Publications, LoadError> {
     let (mut publications, mut repositories) = (TiVec::new(), TiVec::new());
     files.into_iter_enumerated().try_for_each(|(project, file)| {
@@ -67,48 +113,53 @@ pub fn publications(
             return Ok(());
         };
         let applies = |convention| plugins[project].iter().any(|plugin| plugin.applies(convention));
-        if !declared.is_empty() && !applies(Convention::MavenPublications) {
-            return Err(LoadError::from(LoadErrorKind::PublicationType));
-        }
-        if declared.values().any(|publication| publication.from.is_some()) && !applies(Convention::JavaComponent) {
-            return Err(LoadErrorKind::UnknownComponent(JAVA_COMPONENT).into());
-        }
+        let typed = |kind| applies(Convention::publications(kind));
+        declared.into_iter().try_for_each(|(name, file)| {
+            let kind = file.kind();
+            if !typed(kind) {
+                let known = PUBLICATION_TYPES[usize::from(typed(PublicationKind::Ivy))]
+                    [usize::from(typed(PublicationKind::Maven))];
+                return Err(LoadError::from(LoadErrorKind::PublicationType(kind.into(), known)));
+            }
+            let (kind, from, overrides) = file.into_parts()?;
+            if from.is_some() && !applies(Convention::JavaComponent) {
+                return Err(LoadErrorKind::UnknownObjectProperty(GET, JAVA_COMPONENT, COMPONENT_CONTAINER).into());
+            }
+            if !is_identifier(&name) {
+                return Err(LoadError::from(LoadErrorKind::PublicationName(name)));
+            }
+            let identity = identity((properties, &modules[project]), project, overrides);
+            publications.push(Publication::new((project, name, kind), from, identity));
+            Ok(())
+        })?;
         let mut names = Vec::new();
         let located: Vec<Repository> = targets
             .iter()
             .map(|target| target.located(projects.dir(project), &mut names).0)
             .collect();
         names.into_iter().zip(located).try_for_each(|(name, repository)| {
-            if !Publications::is_identifier(&name) {
+            if !is_identifier(&name) {
                 return Err(LoadError::from(LoadErrorKind::RepositoryName(name)));
             }
             let root = match repository {
                 Repository::Maven(dir) => RepositoryRoot::Directory(dir),
                 Repository::MavenLocal => RepositoryRoot::MavenLocal,
-                Repository::Remote(..) => return Err(LoadErrorKind::RemoteRepository(name).into()),
-                Repository::Ivy(_) | Repository::FlatDir(_) => return Ok(()),
+                Repository::Ivy(ivy) if matches!(ivy.root, IvyRoot::Path(_)) => RepositoryRoot::Ivy(ivy),
+                Repository::Remote(..) if typed(PublicationKind::Maven) => {
+                    return Err(LoadErrorKind::RemoteRepository(name).into());
+                }
+                Repository::Ivy(_) if typed(PublicationKind::Ivy) => {
+                    return Err(LoadErrorKind::RemoteRepository(name).into());
+                }
+                Repository::Remote(..) | Repository::Ivy(_) | Repository::FlatDir(_) => return Ok(()),
             };
             repositories.push(PublishingRepository::new(project, name, root));
             Ok(())
-        })?;
-        declared.into_iter().try_for_each(|(name, file)| {
-            if !Publications::is_identifier(&name) {
-                return Err(LoadError::from(LoadErrorKind::PublicationName(name)));
-            }
-            let PublicationFile {
-                from,
-                group_id,
-                artifact_id,
-                version,
-            } = file;
-            let identity = identity((projects, properties), project, (group_id, artifact_id, version));
-            publications.push(Publication::new((project, name), from, identity));
-            Ok(())
         })
     })?;
-    let implicit = projects
-        .ids()
-        .map(|project| identity((projects, properties), project, (None, None, None)))
+    let implicit = modules
+        .iter_enumerated()
+        .map(|(project, module)| identity((properties, module), project, (None, None, None)))
         .collect();
     Ok(Publications::new(publications, repositories, implicit))
 }

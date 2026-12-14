@@ -1,22 +1,25 @@
-use std::{ffi::OsStr, fs};
+use std::{ffi::OsStr, fs, path::PathBuf};
 
 use bumpalo::collections::Vec as ArenaVec;
 use raddle_model::{IvyRepository, IvyRoot};
 
 use super::{
-    config::{ARTIFACT_SEGMENT, GROUP_SEPARATOR, HREF_ATTRIBUTE, PARENT_ENTRY, PATH_SEPARATOR, TOKEN_END, TOKEN_START},
+    config::{
+        ARTIFACT_SEGMENT, GROUP_SEPARATOR, HREF_ATTRIBUTE, IVY_DESCRIPTOR, IVY_EXTENSION, PARENT_ENTRY, PATH_SEPARATOR,
+        TOKEN_END, TOKEN_START,
+    },
     error::{Failure, Location},
 };
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Tokens<'t> {
-    pub organisation: &'t str,
-    pub module: &'t str,
-    pub revision: Option<&'t str>,
-    pub artifact: &'t str,
-    pub kind: &'t str,
-    pub ext: &'t str,
-    pub classifier: Option<&'t str>,
+    pub(crate) organisation: &'t str,
+    pub(crate) module: &'t str,
+    pub(crate) revision: Option<&'t str>,
+    pub(crate) artifact: &'t str,
+    pub(crate) kind: &'t str,
+    pub(crate) ext: &'t str,
+    pub(crate) classifier: Option<&'t str>,
 }
 
 impl<'t> Tokens<'t> {
@@ -48,9 +51,9 @@ impl<'t> Tokens<'t> {
             organisation,
             module,
             revision,
-            artifact: "ivy",
-            kind: "ivy",
-            ext: "xml",
+            artifact: IVY_DESCRIPTOR,
+            kind: IVY_DESCRIPTOR,
+            ext: IVY_EXTENSION,
             classifier: None,
         }
     }
@@ -139,6 +142,35 @@ pub fn location(repository: &IvyRepository, relative: &str) -> Location {
             "{}{PATH_SEPARATOR}{relative}",
             url.trim_end_matches(PATH_SEPARATOR)
         )),
+    }
+}
+
+#[must_use]
+pub fn destination(
+    repository: &IvyRepository,
+    (organisation, module, revision): (&str, &str, &str),
+    (artifact, kind, ext, classifier): (&str, &str, &str, Option<&str>),
+) -> Option<PathBuf> {
+    let tokens = &Tokens {
+        organisation,
+        module,
+        revision: Some(revision),
+        artifact,
+        kind,
+        ext,
+        classifier,
+    };
+    let patterns = if kind == IVY_DESCRIPTOR {
+        descriptor_patterns(repository)
+    } else {
+        &repository.artifact_patterns
+    };
+    match location(
+        repository,
+        &substitute(patterns.first()?, tokens, repository.m2compatible),
+    ) {
+        Location::Path(path) => Some(path),
+        Location::Url(_) => None,
     }
 }
 

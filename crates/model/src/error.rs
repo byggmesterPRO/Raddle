@@ -148,24 +148,27 @@ pub enum LoadErrorKind {
         span: Option<SourceSpan>,
     },
     #[error(
-        "Cannot create a MavenPublication because this type is not known to Publication container. Known types are: (None)"
+        "Cannot create a {0}Publication because this type is not known to Publication container. Known types are: {1}"
     )]
     #[diagnostic(code(raddle::publishing))]
-    PublicationType,
-    #[error(
-        "Could not get unknown property '{0}' for SoftwareComponent container of type org.gradle.api.internal.component.DefaultSoftwareComponentContainer."
-    )]
+    PublicationType(&'static str, &'static str),
+    #[error("Could not {0} unknown property '{1}' for {2}.")]
     #[diagnostic(code(raddle::publishing))]
-    UnknownComponent(&'static str),
+    UnknownObjectProperty(&'static str, &'static str, &'static str),
     #[error("Publication name '{0}' is not valid for publication. Must match regex {IDENTIFIER_PATTERN}.")]
     #[diagnostic(code(raddle::publishing))]
     PublicationName(String),
     #[error("Repository name '{0}' is not valid for publication. Must match regex {IDENTIFIER_PATTERN}.")]
     #[diagnostic(code(raddle::publishing))]
     RepositoryName(String),
-    #[error("Repository '{0}' cannot be published to: only file maven repositories and maven local are supported.")]
+    #[error(
+        "Repository '{0}' cannot be published to: only file maven and ivy repositories and maven local are supported."
+    )]
     #[diagnostic(code(raddle::publishing))]
     RemoteRepository(String),
+    #[error("Distribution '{0}' must not have an empty distributionBaseName.")]
+    #[diagnostic(code(raddle::distribution))]
+    EmptyDistributionBaseName(&'static str),
     #[error("{reason}")]
     #[diagnostic(code(raddle::reference))]
     Reference {
@@ -183,8 +186,8 @@ pub enum ReferenceError {
     Empty,
     #[error("The root path is not a valid task path")]
     Root,
-    #[error("Project with path '{0}' not found in build ':'.")]
-    Project(Path),
+    #[error("Project with path '{0}' not found in build '{1}'.")]
+    Project(Path, String),
     #[error("Task with name '{name}' not found in {project}.")]
     Task { name: String, project: String },
     #[error("Configuration with name '{0}' not found.")]

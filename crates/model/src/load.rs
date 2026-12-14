@@ -22,18 +22,18 @@ mod strategy;
 
 use apply::TaskFiles;
 use catalog::CatalogFile;
-use dependencies::DependencyFile;
-use file::{BuildFile, PublishingFile, SettingsFile};
+use dependencies::{DependencyFile, JavaFile};
+use file::{BuildFile, PublishingFile, SettingsFile, resolved};
 use init::{Init, Loaded};
 use plugin::{BaseFile, Convention, Feature, Plugin, extension};
 use toml::Spanned;
 
 use super::{
     Action, AttributeValue, Build, Builtin, CapabilityRequest, CatalogError, Command, Compatibility, Compile,
-    Configuration, ConfigurationId, Configurations, Credentials, Exclude, FilePattern, FileSource, IvyRepository,
-    IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency, NotationError, Path,
-    ProjectId, Projects, Properties, Property, PublicationId, Publish, ReferenceError, Relation, Repository,
-    RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks,
+    Configuration, ConfigurationId, Configurations, Copied, Credentials, Exclude, FilePattern, FileSource,
+    IvyRepository, IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency,
+    NotationError, Path, ProjectId, Projects, Properties, Property, PublicationId, Publish, ReferenceError, Relation,
+    Repository, RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks, Test, Toolchains,
     config::{
         self, BASE_EXTENSION, BUILD_FILE, CATALOG_FILE, DESCRIPTION, GROUP, JAVA_EXTENSION, PUBLISHING_EXTENSION,
         SETTINGS_FILE, VERSION,
@@ -42,7 +42,7 @@ use super::{
         self, Catalog, CatalogPlugin, CatalogVersion, Dependency, Library, Options, RichVersion, VersionConstraint,
     },
     error::{self, Source},
-    name::{self, Name, Project},
+    name::{self, Name},
     project, publishing, resolution, task,
 };
 
@@ -74,12 +74,12 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
     } = documents(&layout, &catalog, &init)?;
     let rules = plugins
         .iter()
-        .map(|plugins| plugins.iter().flat_map(|plugin| plugin.rules()).copied().collect())
+        .map(|plugins| plugins.iter().flat_map(|plugin| plugin.rules()).copied())
         .collect();
     let status = plugins.iter().map(|plugins| plugin::status(plugins)).collect();
-    let projects = layout.into_projects(default_tasks, rules, status);
-    let properties = Properties::load(&projects, parameter, (assigned, init.take_properties()))?;
-    let declared = resolve::declare(&projects, tasks, (&plugins, publishing, &properties), bases)?;
+    let (projects, included, modules) = layout.into_projects(default_tasks, status);
+    let properties = Properties::load(&projects, parameter, (assigned, init.take_applied()))?;
+    let declared = resolve::declare(&projects, tasks, (&plugins, publishing, &properties, &modules), bases)?;
     let jvm = plugins
         .iter()
         .map(|plugins| plugins.iter().any(|plugin| plugin.applies(Convention::JvmEcosystem)))
@@ -93,16 +93,21 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
         &mut sources,
         &jvm,
     )?;
-    let (tasks, publications) = declared.finish((&projects, &properties), &configurations, &mut sources)?;
+    let (tasks, publications, toolchains) = declared.finish(
+        (&projects, &properties, &included),
+        &configurations,
+        (&mut sources, rules),
+    )?;
     Ok((
         Build {
             projects,
-            toolchain: task::toolchain(&tasks),
             tasks,
             configurations,
             strategies,
             properties,
+            toolchains,
             publications,
+            included,
         },
         current,
     ))
@@ -120,9 +125,7 @@ fn layout(start: &FsPath) -> Result<project::Layout, LoadError> {
         }
         .into());
     }
-    let SettingsFile { name, include } = settings.map_or_default(|(_, settings)| settings);
-    let name = name.map_or_else(|| root_name(root), |name| Ok(Name::<Project>::into_string(name)))?;
-    project::Layout::new(root, name, include.into_iter().map(Into::into)).checked()
+    file::layout(root, settings.map_or_default(|(_, settings)| settings))
 }
 
 #[derive(Default)]
@@ -131,7 +134,7 @@ struct Declarations {
     assigned: TiVec<ProjectId, Vec<Property>>,
     plugins: TiVec<ProjectId, Vec<Plugin>>,
     sources: TiVec<ProjectId, Option<Source>>,
-    bases: TiVec<ProjectId, Option<(BaseFile, Compatibility)>>,
+    bases: TiVec<ProjectId, Option<(BaseFile, JavaFile)>>,
     tasks: TiVec<ProjectId, TaskFiles>,
     dependencies: TiVec<ProjectId, DependencyFile>,
     publishing: TiVec<ProjectId, Option<PublishingFile>>,
@@ -163,7 +166,7 @@ fn documents(layout: &project::Layout, catalog: &Catalog, init: &Loaded) -> Resu
 
 type Declaration = (
     (Vec<String>, Vec<Property>),
-    (Vec<Plugin>, Option<(BaseFile, Compatibility)>),
+    (Vec<Plugin>, Option<(BaseFile, JavaFile)>),
     Option<Source>,
     TaskFiles,
     (DependencyFile, Option<PublishingFile>),
@@ -216,9 +219,7 @@ fn declaration(
             let java = java.map_or_default(Spanned::into_inner);
             let features = (&plugins[..], java.features());
             let (mut tasks, mut configurations) = apply::apply(features, tasks, configurations).map_err(duplicate)?;
-            if let Err((missing, span)) = apply::application(application, &plugins, (&mut tasks, name)) {
-                return Err(extension(missing, span, source));
-            }
+            let source = apply::application(application, &plugins, (&mut tasks, name), source)?;
             if let Some(consistency) = java.consistent_resolution {
                 consistency.apply(&mut configurations);
             }
@@ -240,7 +241,7 @@ fn declaration(
                 .collect();
             let base = match (base, plugins.contains(&Plugin::Base)) {
                 (Some(base), false) => return Err(extension(BASE_EXTENSION, base.span(), source)),
-                (base, true) => Some((base.map_or_default(Spanned::into_inner), java.compatibility())),
+                (base, true) => Some((base.map_or_default(Spanned::into_inner), java)),
                 (None, false) => None,
             };
             Ok((
@@ -260,13 +261,6 @@ fn catalog(root: &FsPath) -> Result<Catalog, LoadError> {
         || Ok(Catalog::default()),
         |(_, file)| Catalog::try_from(file).map_err(LoadError::from),
     )
-}
-
-fn root_name(root: &FsPath) -> Result<String, LoadError> {
-    let name = root
-        .file_name()
-        .map_or_default(|name| name.to_string_lossy().into_owned());
-    name::validate(&name, "project name").map(|()| name).map_err(Into::into)
 }
 
 fn canonical(path: &FsPath) -> Result<PathBuf, LoadError> {

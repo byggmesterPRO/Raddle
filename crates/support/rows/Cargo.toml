@@ -1,0 +1,14 @@
+[package]
+name = "raddle-rows"
+description = "compact row tables keyed by typed ids"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+typed-index-collections = { workspace = true, features = ["serde"] }
+
+[lints]
+workspace = true
