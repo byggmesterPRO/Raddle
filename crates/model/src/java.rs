@@ -1,7 +1,7 @@
 use std::{fmt, path::Path as FsPath};
 
-pub use raddle_toolchain::{JavaTool, Toolchain};
 use raddle_toolchain::{Environment, Registry, Spec, Unavailable, major_version};
+pub use raddle_toolchain::{JavaTool, Toolchain};
 use serde::{
     Deserialize, Deserializer,
     de::{self, Visitor},
@@ -98,7 +98,10 @@ pub struct Compile {
 impl Compile {
     #[must_use]
     pub fn language(&self, toolchain: &Toolchain) -> Option<Language> {
-        let source = self.compatibility.source.or(toolchain.major().map(JavaVersion::of))?;
+        let source = self
+            .compatibility
+            .source
+            .or_else(|| toolchain.major().map(JavaVersion::of))?;
         let target = self.compatibility.target.unwrap_or(source);
         let flagged = self.arguments.iter().position(|argument| argument == RELEASE_FLAG);
         Some(match (self.release, flagged) {

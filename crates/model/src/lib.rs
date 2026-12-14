@@ -20,15 +20,15 @@ pub use action::{Action, Command, Copied};
 pub use config::{BUILD_FILE, IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR, SETTINGS_FILE};
 pub use dependency::{
     Addition, ArtifactSelection, AttributeRule, AttributeSchema, AttributeValue, CapabilityRequest, CapabilityRules,
-    ComponentDetails, ComponentRule, Configuration, ConfigurationId, Configurations, Content, ContentMatch, ContentSpec, Credentials,
+    ComponentDetails, ComponentRule, Configuration, Configurations, Content, ContentMatch, ContentSpec, Credentials,
     Declared, DependencyRule, DependencyRules, Exclude, Exclusive, FileRules, IvyRepository, IvyRoot, MavenContent,
     MetadataSource, Modification, Module, ModuleDependency, ModulePattern, Pick, PlatformCategory, PlatformOwner,
     Repository, RichVersion, RuleDependency, RuleTarget, Substitute, Transform, TransformAction, VariantRule,
     VersionConstraint,
 };
 pub use error::{CatalogError, LoadError, LoadErrorKind, MissingValue, NotationError, ReferenceError};
-pub(crate) use java::{Compatibility, JavaVersion, Toolchains};
 pub use java::{Calculation, Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Toolchain};
+pub(crate) use java::{Compatibility, JavaVersion, Toolchains};
 pub use load::load;
 pub use project::{
     Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties, project_property,
@@ -49,6 +49,9 @@ pub struct ProjectId(pub(crate) usize);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
 pub struct TaskId(usize);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+pub struct ConfigurationId(usize);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
 pub struct PublicationId(usize);
@@ -94,8 +97,8 @@ impl Build {
     }
 
     pub fn toolchain(&self, task: TaskId) -> Result<&Toolchain, Calculation> {
-        let request = self.tasks.spec(task).toolchain();
-        self.toolchains.find((self.tasks.project(task), self.tasks.path(task)), request)
+        let (tasks, request) = (&self.tasks, self.tasks.spec(task).toolchain());
+        self.toolchains.find((tasks.project(task), tasks.path(task)), request)
     }
 
     pub fn target_jvm(&self, configuration: ConfigurationId) -> Result<Option<u32>, Calculation> {

@@ -41,7 +41,11 @@ impl KnownVendor {
 
     const fn data(self) -> (&'static str, &'static [&'static str], &'static str) {
         match self {
-            Self::Adoptium => ("adoptium", &["temurin", "adoptium", "eclipse foundation"], "Eclipse Temurin"),
+            Self::Adoptium => (
+                "adoptium",
+                &["temurin", "adoptium", "eclipse foundation"],
+                "Eclipse Temurin",
+            ),
             Self::Adoptopenjdk => ("adoptopenjdk", &["aoj", "adoptopenjdk"], "AdoptOpenJDK"),
             Self::Amazon => ("amazon", &["amazon", "corretto"], "Amazon Corretto"),
             Self::Apple => ("apple", &["apple"], "Apple"),

@@ -18,13 +18,17 @@ use super::{
 };
 
 pub(crate) fn current(environment: &impl Environment) -> Option<PathBuf> {
-    let home = environment.variable(JAVA_HOME).filter(|home| !home.is_empty()).map(PathBuf::from).or_else(|| {
-        env::split_paths(&environment.variable(PATH_VARIABLE)?)
-            .map(|dir| executable(&dir, JavaTool::Javac.into()))
-            .find(|javac| javac.is_file())
-            .and_then(|javac| dunce::canonicalize(javac).ok())
-            .and_then(|javac| Some(javac.parent()?.parent()?.to_path_buf()))
-    })?;
+    let home = environment
+        .variable(JAVA_HOME)
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            env::split_paths(&environment.variable(PATH_VARIABLE)?)
+                .map(|dir| executable(&dir, JavaTool::Javac.into()))
+                .find(|javac| javac.is_file())
+                .and_then(|javac| dunce::canonicalize(javac).ok())
+                .and_then(|javac| Some(javac.parent()?.parent()?.to_path_buf()))
+        })?;
     Some(dunce::canonicalize(&home).unwrap_or(home))
 }
 
@@ -66,14 +70,15 @@ fn locations(environment: &impl Environment) -> impl Iterator<Item = PathBuf> {
         .filter(|location| location.join(PROVISIONED_MARKER).exists())
         .map(system::provisioned);
     let detected = detect.then(|| detected(environment)).into_iter().flatten();
-    from_env.chain(java_home).chain(paths).chain(provisioned).chain(detected)
+    from_env
+        .chain(java_home)
+        .chain(paths)
+        .chain(provisioned)
+        .chain(detected)
 }
 
 fn listed<'e>(environment: &'e impl Environment, property: &'static str) -> impl Iterator<Item = &'e str> {
-    environment
-        .property(property)
-        .unwrap_or_default()
-        .split(LIST_SEPARATOR)
+    environment.property(property).unwrap_or_default().split(LIST_SEPARATOR)
 }
 
 fn detected(environment: &impl Environment) -> impl Iterator<Item = PathBuf> {

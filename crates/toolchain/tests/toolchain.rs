@@ -177,7 +177,10 @@ fn toolchains_match_and_order_like_gradle() {
             ("org.gradle.java.installations.paths", paths),
             ("org.gradle.java.installations.auto-detect", "false".to_owned()),
         ],
-        variables: vec![("JAVA_HOME", root.join("jdks/temurin-11/jre").to_string_lossy().into_owned())],
+        variables: vec![(
+            "JAVA_HOME",
+            root.join("jdks/temurin-11/jre").to_string_lossy().into_owned(),
+        )],
     };
     let out = render(&root, &machine, SPECS, &[JavaTool::Javac, JavaTool::Java]);
     assert_fixture_snapshot!(INSTALLATIONS, out);

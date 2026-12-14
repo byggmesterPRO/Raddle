@@ -1,0 +1,9 @@
+---
+source: crates/model/tests/toolchain.rs
+description: "--- settings.toml\nname = \"app\"\n--- build.toml\nplugins = [\"application\"]\n[java]\ntoolchain = { language-version = 29 }\n[application]\nmain-class = \"app.Main\"\n[tasks.javadoc]\njavadoc-tool = { language-version = 30, vendor = \"amazon\" }\n[tasks.run]\njava-launcher = { language-version = 31 }\n--- jdks/jdk-29/release\nJAVA_VERSION=\"29.0.1\"\n--- jdks/jdk-29/bin/java\n--- jdks/jdk-29/bin/javac\n--- jdks/jdk-30/release\nJAVA_VERSION=\"30\"\nIMPLEMENTOR=\"Amazon.com Inc.\"\n--- jdks/jdk-30/bin/java\n--- jdks/jdk-30/bin/javadoc\n"
+---
+:compileJava: <root>/jdks/jdk-29/bin/java
+:compileTestJava: <root>/jdks/jdk-29/bin/java
+:javadoc: <root>/jdks/jdk-30/bin/java
+:run: Failed to calculate the value of task ':run' property 'javaLauncher'. > Cannot find a Java installation on your machine (<os>) matching: {languageVersion=31, vendor=any vendor, implementation=vendor-specific, nativeImageCapable=false}. Toolchain download repositories have not been configured.
+compileClasspath jvm: Some(Ok(Some(29)))

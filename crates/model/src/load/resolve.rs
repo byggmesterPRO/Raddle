@@ -179,7 +179,11 @@ impl Declared {
         let tasks = Tasks::new(path, project, spec, relations);
         let specs = archives
             .into_iter()
-            .map(|archive| archive.and_then(|(_, java)| java).map_or_default(JavaFile::into_toolchain))
+            .map(|archive| {
+                archive
+                    .and_then(|(_, java)| java)
+                    .map_or_default(JavaFile::into_toolchain)
+            })
             .collect();
         let requests = tasks
             .ids()

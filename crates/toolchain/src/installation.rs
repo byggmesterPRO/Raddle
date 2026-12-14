@@ -51,10 +51,12 @@ pub(crate) struct Capabilities(EnumMap<Capability, bool>);
 
 impl Capabilities {
     pub(crate) fn of(capabilities: impl IntoIterator<Item = Capability>) -> Self {
-        capabilities.into_iter().fold(Self(EnumMap::default()), |mut set, capability| {
-            set.0[capability] = true;
-            set
-        })
+        capabilities
+            .into_iter()
+            .fold(Self(EnumMap::default()), |mut set, capability| {
+                set.0[capability] = true;
+                set
+            })
     }
 }
 
@@ -85,8 +87,8 @@ type Rank<'a> = (bool, bool, bool, bool, Reverse<KnownVendor>, Version<'a>, &'a 
 impl Toolchain {
     pub(crate) fn probe(home: PathBuf) -> Self {
         let release = fs::read_to_string(home.join(RELEASE_FILE)).ok();
-        let j9 =
-            value(release.as_deref(), JVM_VARIANT_KEY).is_some_and(|variant| contains_ignoring_case(variant, J9_VARIANT));
+        let j9 = value(release.as_deref(), JVM_VARIANT_KEY)
+            .is_some_and(|variant| contains_ignoring_case(variant, J9_VARIANT));
         let found = |tool: &str| binary(&home, tool).exists();
         let capabilities = Capabilities(EnumMap::from_fn(|capability| match capability {
             Capability::JavaCompiler => found(JavaTool::Javac.into()),

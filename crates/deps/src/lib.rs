@@ -66,7 +66,13 @@ pub fn files_in<'b>(
     configuration: ConfigurationId,
     session: &Session,
 ) -> Result<Vec<File<'b>>, ResolveError> {
-    let display = || build.configurations().get(configuration).display(build.projects()).to_string();
+    let display = || {
+        build
+            .configurations()
+            .get(configuration)
+            .display(build.projects())
+            .to_string()
+    };
     if !build.configurations().get(configuration).is_resolvable() {
         return Err(ResolveError::Unresolvable {
             configuration: display(),

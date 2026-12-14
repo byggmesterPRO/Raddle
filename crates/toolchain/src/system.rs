@@ -29,7 +29,9 @@ pub(crate) struct Os {
 impl fmt::Display for Os {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name)?;
-        self.version.as_ref().map_or(Ok(()), |version| write!(f, " {version}"))?;
+        self.version
+            .as_ref()
+            .map_or(Ok(()), |version| write!(f, " {version}"))?;
         write!(f, " {}", self.arch)
     }
 }
@@ -73,7 +75,11 @@ pub(crate) fn children(dir: &Path) -> impl Iterator<Item = PathBuf> + use<> {
 }
 
 pub(crate) const fn intellij_directory() -> &'static str {
-    if MAC { MAC_INTELLIJ_DIRECTORY } else { INTELLIJ_DIRECTORY }
+    if MAC {
+        MAC_INTELLIJ_DIRECTORY
+    } else {
+        INTELLIJ_DIRECTORY
+    }
 }
 
 pub(crate) fn bundle(home: &Path) -> Option<PathBuf> {
@@ -94,7 +100,10 @@ pub(crate) fn native_image_script(binaries: &Path) -> bool {
 }
 
 fn windows() -> (&'static str, Option<String>) {
-    let output = Command::new(WINDOWS_SHELL).args(WINDOWS_VERSION_ARGUMENTS).output().ok();
+    let output = Command::new(WINDOWS_SHELL)
+        .args(WINDOWS_VERSION_ARGUMENTS)
+        .output()
+        .ok();
     let (marker, end) = WINDOWS_VERSION_MARKER;
     let version = output.as_ref().and_then(|output| {
         let (_, numbers) = str::from_utf8(&output.stdout).ok()?.split_once(marker)?;
@@ -103,7 +112,11 @@ fn windows() -> (&'static str, Option<String>) {
     });
     let (windows_10, windows_11) = WINDOWS_NAMES;
     version.map_or((windows_10, None), |(major, minor, build)| {
-        let name = if build >= WINDOWS_11_BUILD { windows_11 } else { windows_10 };
+        let name = if build >= WINDOWS_11_BUILD {
+            windows_11
+        } else {
+            windows_10
+        };
         (name, Some(format!("{major}{VERSION_SEPARATOR}{minor}")))
     })
 }
@@ -136,9 +149,7 @@ fn listed(line: &str) -> Option<&str> {
         .windows(2)
         .enumerate()
         .rev()
-        .find(|&(index, pair)| {
-            index > 0 && index + 2 < line.len() && pair[0].is_ascii_whitespace() && pair[1] == b'/'
-        })
+        .find(|&(index, pair)| index > 0 && index + 2 < line.len() && pair[0].is_ascii_whitespace() && pair[1] == b'/')
         .map(|(index, _)| &line[index + 1..])
 }
 
@@ -159,9 +170,7 @@ fn registry((key, suffix, value): (&str, &str, &str)) -> Vec<PathBuf> {
                         *under = subkey
                             .strip_prefix(REGISTRY_KEY_SEPARATOR)
                             .and_then(|subkey| suffixed(subkey, suffix))
-                            .is_some_and(|version| {
-                                !version.is_empty() && !version.contains(REGISTRY_KEY_SEPARATOR)
-                            });
+                            .is_some_and(|version| !version.is_empty() && !version.contains(REGISTRY_KEY_SEPARATOR));
                         return Some(None);
                     }
                     Some(

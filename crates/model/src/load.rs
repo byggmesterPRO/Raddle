@@ -97,11 +97,11 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
     Ok((
         Build {
             projects,
-            toolchains,
             tasks,
             configurations,
             strategies,
             properties,
+            toolchains,
             publications,
         },
         current,

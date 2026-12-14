@@ -16,7 +16,10 @@ fn render(fixture: &str, jdks: &[&str]) -> String {
         .join(",");
     let system = vec![
         ("org.gradle.java.installations.paths".to_owned(), paths),
-        ("org.gradle.java.installations.auto-detect".to_owned(), "false".to_owned()),
+        (
+            "org.gradle.java.installations.auto-detect".to_owned(),
+            "false".to_owned(),
+        ),
     ];
     let home = root.join("home");
     let start = StartParameter::new(Some(&home), iter::empty(), system, Vec::new());
@@ -37,8 +40,14 @@ fn render(fixture: &str, jdks: &[&str]) -> String {
                 .configurations()
                 .of(Projects::ROOT)
                 .find(|&id| build.configurations().get(id).name() == "compileClasspath")
-                .map(|id| build.target_jvm(id).map_err(|calculation| without_os(&error_chain(&calculation))));
-            toolchains.chain(iter::once(format!("compileClasspath jvm: {jvm:?}\n"))).collect()
+                .map(|id| {
+                    build
+                        .target_jvm(id)
+                        .map_err(|calculation| without_os(&error_chain(&calculation)))
+                });
+            toolchains
+                .chain(iter::once(format!("compileClasspath jvm: {jvm:?}\n")))
+                .collect()
         }
         Err(error) => format!("error: {error}"),
     };

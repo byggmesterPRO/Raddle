@@ -72,15 +72,17 @@ impl<'a> Version<'a> {
 
 impl Ord for Version<'_> {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.numbers.cmp(&other.numbers).then_with(|| match (self.qualifier, other.qualifier) {
-            (None, None) => Ordering::Equal,
-            (None, Some(_)) => Ordering::Greater,
-            (Some(_), None) => Ordering::Less,
-            (Some(left), Some(right)) => left
-                .chars()
-                .flat_map(char::to_lowercase)
-                .cmp(right.chars().flat_map(char::to_lowercase)),
-        })
+        self.numbers
+            .cmp(&other.numbers)
+            .then_with(|| match (self.qualifier, other.qualifier) {
+                (None, None) => Ordering::Equal,
+                (None, Some(_)) => Ordering::Greater,
+                (Some(_), None) => Ordering::Less,
+                (Some(left), Some(right)) => left
+                    .chars()
+                    .flat_map(char::to_lowercase)
+                    .cmp(right.chars().flat_map(char::to_lowercase)),
+            })
     }
 }
 

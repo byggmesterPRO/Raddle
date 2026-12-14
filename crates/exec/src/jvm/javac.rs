@@ -12,9 +12,9 @@ use raddle_deps::Session;
 use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG, TaskId};
 
 use super::{
-    ActionError,
+    ActionError, Record,
     config::{CLASSPATH_SEPARATOR, COMPILER_ARGUMENTS_FILE, PROCESSING_VERSION, TEMPORARY_DIRECTORY, UNSHARED_TABLE},
-    Record, created, entries, fingerprint, launched, toolchain,
+    created, entries, fingerprint, launched, toolchain,
 };
 
 struct Main;

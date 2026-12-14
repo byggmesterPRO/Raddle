@@ -1,0 +1,24 @@
+---
+source: crates/toolchain/tests/toolchain.rs
+description: "--- jdks/temurin-17/release\nJAVA_VERSION=\"17.0.2\"\nIMPLEMENTOR=\"Eclipse Adoptium\"\n--- jdks/temurin-17/bin/java\n--- jdks/temurin-17/bin/javac\n--- jdks/temurin-17/bin/javadoc\n--- jdks/temurin-17/bin/jar\n--- jdks/zulu-17/release\nJAVA_VERSION=\"17.0.9\"\nIMPLEMENTOR=\"Azul Systems, Inc.\"\n--- jdks/zulu-17/bin/java\n--- jdks/zulu-17/bin/javac\n--- jdks/zulu-17/bin/javadoc\n--- jdks/zulu-17/bin/jar\n--- jdks/semeru-17/release\nJAVA_VERSION=\"17.0.1\"\nIMPLEMENTOR=\"IBM Corporation\"\nJVM_VARIANT=\"Openj9\"\n--- jdks/semeru-17/bin/java\n--- jdks/graal-17/release\nJAVA_VERSION=\"17.0.8\"\nIMPLEMENTOR=\"GraalVM Community\"\n--- jdks/graal-17/bin/java\n--- jdks/graal-17/bin/javac\n--- jdks/graal-17/bin/native-image\n--- jdks/temurin-11/jre/release\nJAVA_VERSION=\"11.0.20\"\nIMPLEMENTOR=\"Eclipse Adoptium\"\n--- jdks/temurin-11/jre/bin/java\n--- jdks/missing-release/bin/java\n--- jdks/no-java/release\nJAVA_VERSION=\"17.0.3\"\n"
+---
+azul javac: <root>/jdks/zulu-17/bin/javac
+azul java: <root>/jdks/zulu-17/bin/java
+default javac: Toolchain installation '<root>/jdks/temurin-11/jre' does not provide the required capabilities: [JAVA_COMPILER]
+default java: <root>/jdks/temurin-11/jre/bin/java
+eleven javac: Cannot find a Java installation on your machine (<os>) matching: {languageVersion=11, vendor=any vendor, implementation=vendor-specific, nativeImageCapable=false}. Toolchain download repositories have not been configured.
+eleven java: <root>/jdks/temurin-11/jre/bin/java
+invalid javac: Using toolchain specifications without setting a language version is not supported. Consider configuring the language version. Consult the upgrading guide for further information: https://docs.gradle.org/current/userguide/upgrading_version_7.html#invalid_toolchain_specification_deprecation
+invalid java: Using toolchain specifications without setting a language version is not supported. Consider configuring the language version. Consult the upgrading guide for further information: https://docs.gradle.org/current/userguide/upgrading_version_7.html#invalid_toolchain_specification_deprecation
+j9 javac: Cannot find a Java installation on your machine (<os>) matching: {languageVersion=17, vendor=any vendor, implementation=J9, nativeImageCapable=false}. Toolchain download repositories have not been configured.
+j9 java: <root>/jdks/semeru-17/bin/java
+legacy javac: Cannot find a Java installation on your machine (<os>) matching: {languageVersion=1.4, vendor=any vendor, implementation=vendor-specific, nativeImageCapable=false}. Toolchain download repositories have not been configured.
+legacy java: Cannot find a Java installation on your machine (<os>) matching: {languageVersion=1.4, vendor=any vendor, implementation=vendor-specific, nativeImageCapable=false}. Toolchain download repositories have not been configured.
+native javac: <root>/jdks/graal-17/bin/javac
+native java: <root>/jdks/graal-17/bin/java
+oracle javac: Cannot find a Java installation on your machine (<os>) matching: {languageVersion=17, vendor=Oracle, implementation=vendor-specific, nativeImageCapable=false}. Toolchain download repositories have not been configured.
+oracle java: Cannot find a Java installation on your machine (<os>) matching: {languageVersion=17, vendor=Oracle, implementation=vendor-specific, nativeImageCapable=false}. Toolchain download repositories have not been configured.
+seventeen javac: <root>/jdks/temurin-17/bin/javac
+seventeen java: <root>/jdks/temurin-17/bin/java
+temurin javac: <root>/jdks/temurin-17/bin/javac
+temurin java: <root>/jdks/temurin-17/bin/java

@@ -6,8 +6,8 @@ use serde::Deserialize;
 
 use super::{
     Action, Command, Compile, FileNotation, FilePattern, FileSource, Implementation, JavaTool, Javadoc, Launching,
-    MissingValue, Reference, Relation, Relations, Resolve, Spec, TaskFile, TaskProperty, TaskSpec, TaskType, Unresolved,
-    config::JAVADOC_DIRECTORY, copy::Copying, extended,
+    MissingValue, Reference, Relation, Relations, Resolve, Spec, TaskFile, TaskProperty, TaskSpec, TaskType,
+    Unresolved, config::JAVADOC_DIRECTORY, copy::Copying, extended,
 };
 
 type Notations = Option<Vec<FileNotation<String>>>;

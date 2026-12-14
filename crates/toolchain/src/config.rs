@@ -20,7 +20,13 @@ pub(crate) const MAC_INTELLIJ_DIRECTORY: &str = "Library/Java/JavaVirtualMachine
 pub(crate) const PROVISIONED_DIRECTORY: &str = "jdks";
 pub(crate) const PROVISIONED_MARKER: &str = ".ready";
 pub(crate) const MAC_HOME: &str = "Contents/Home";
-pub(crate) const LINUX_ROOTS: [&str; 5] = ["/usr/lib/jvm", "/usr/lib64/jvm", "/usr/java", "/usr/local/java", "/opt/java"];
+pub(crate) const LINUX_ROOTS: [&str; 5] = [
+    "/usr/lib/jvm",
+    "/usr/lib64/jvm",
+    "/usr/java",
+    "/usr/local/java",
+    "/opt/java",
+];
 pub(crate) const JAVA_HOME_COMMAND: &str = "/usr/libexec/java_home";
 pub(crate) const JAVA_HOME_ARGUMENTS: [&str; 1] = ["-V"];
 pub(crate) const JAVA_VERSION_VARIABLE: &str = "JAVA_VERSION";
@@ -38,7 +44,11 @@ pub(crate) const REGISTRY_KEYS: [(&str, &str, &str); 8] = [
     ("SOFTWARE\\JavaSoft\\Java Development Kit", "", "JavaHome"),
     ("SOFTWARE\\JavaSoft\\Java Runtime Environment", "", "JavaHome"),
     ("SOFTWARE\\Wow6432Node\\JavaSoft\\Java Development Kit", "", "JavaHome"),
-    ("SOFTWARE\\Wow6432Node\\JavaSoft\\Java Runtime Environment", "", "JavaHome"),
+    (
+        "SOFTWARE\\Wow6432Node\\JavaSoft\\Java Runtime Environment",
+        "",
+        "JavaHome",
+    ),
 ];
 pub(crate) const BINARIES: &str = "bin";
 pub(crate) const JAR_TOOL: &str = "jar";
