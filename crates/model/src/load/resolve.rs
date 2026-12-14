@@ -157,8 +157,8 @@ impl Declared {
                         })?
                     }
                 };
-                relations[Relation::DependsOn]
-                    .extend(wired(&spec, configurations, (projects, &publications, included)));
+                let composite = (projects, &publications, included);
+                relations[Relation::DependsOn].extend(wired(&spec, configurations, composite));
                 Ok::<_, LoadError>((spec, relations))
             })
             .process_results(|specs| specs.unzip())?;

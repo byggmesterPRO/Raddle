@@ -93,8 +93,11 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
         &mut sources,
         &jvm,
     )?;
-    let (tasks, publications, toolchains) =
-        declared.finish((&projects, &properties, &included), &configurations, (&mut sources, rules))?;
+    let (tasks, publications, toolchains) = declared.finish(
+        (&projects, &properties, &included),
+        &configurations,
+        (&mut sources, rules),
+    )?;
     Ok((
         Build {
             projects,
@@ -122,7 +125,7 @@ fn layout(start: &FsPath) -> Result<project::Layout, LoadError> {
         }
         .into());
     }
-    file::layout(root, settings.map_or_default(|(_, settings)| settings))?.checked()
+    file::layout(root, settings.map_or_default(|(_, settings)| settings))
 }
 
 #[derive(Default)]

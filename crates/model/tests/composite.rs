@@ -15,7 +15,11 @@ fn render(fixture: &str) -> String {
                 let group = project_property(&build, id, "group");
                 let root = project_property(&build, id, "rootProject");
                 let name = project_property(&build, id, "name");
-                format!("{} ({}) name={name} group={group} root={root}\n", projects.path(id), projects.display(id))
+                format!(
+                    "{} ({}) name={name} group={group} root={root}\n",
+                    projects.path(id),
+                    projects.display(id)
+                )
             });
             let container = build.tasks();
             let tasks = container.ids().map(|task| {
@@ -30,7 +34,8 @@ fn render(fixture: &str) -> String {
             format!("current: {}\n", projects.path(current)) + &listed.chain(tasks).collect::<String>()
         }
     };
-    out.replace(&*root.to_string_lossy(), "<dir>").replace(MAIN_SEPARATOR, "/")
+    out.replace(&*root.to_string_lossy(), "<dir>")
+        .replace(MAIN_SEPARATOR, "/")
 }
 
 const COMPOSITE: &str = indoc! {r#"

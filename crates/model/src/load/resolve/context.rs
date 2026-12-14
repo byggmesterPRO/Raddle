@@ -39,7 +39,11 @@ impl Resolve for Context<'_> {
 
     fn archive(&self, base_name: Option<&str>, file: (&str, Option<&str>)) -> Option<String> {
         let (base, java) = self.archives?;
-        let name = (self.publications.implicit(self.owner).artifact, base_name, self.version());
+        let name = (
+            self.publications.implicit(self.owner).artifact,
+            base_name,
+            self.version(),
+        );
         Some(base.archive(name, file, java.is_some()))
     }
 

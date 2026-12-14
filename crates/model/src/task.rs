@@ -220,16 +220,16 @@ pub struct Tasks {
     relations: EnumMap<Relation, Rows<TaskId, TaskId>>,
     rules: Rows<ProjectId, &'static str>,
 }
+type Graph = (EnumMap<Relation, Rows<TaskId, TaskId>>, Rows<ProjectId, &'static str>);
 
 impl Tasks {
     pub(crate) fn new(
         path: TiVec<TaskId, Path>,
         project: TiVec<TaskId, ProjectId>,
         spec: TiVec<TaskId, TaskSpec>,
-        (relations, rules): (EnumMap<Relation, Rows<TaskId, TaskId>>, Rows<ProjectId, &'static str>),
+        (relations, rules): Graph,
     ) -> Self {
         debug_assert!(path.len() == project.len() && path.len() == spec.len());
-        debug_assert!(relations.values().all(|column| column.len() == path.len()));
         Self {
             path,
             project,

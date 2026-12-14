@@ -91,11 +91,7 @@ impl<'a> Selector<'a> {
     fn tasks(&self, scope: Scope, name: &str, request: Request) -> Result<Vec<TaskId>, PlanError> {
         let tasks = self.build.tasks();
         let members = scope.members(self.build.projects());
-        let in_scope = || {
-            tasks
-                .ids()
-                .filter(|&task| members.contains(tasks.project(task).into()))
-        };
+        let in_scope = || tasks.ids().filter(|&task| members.contains(tasks.project(task).into()));
         let named = |name: &str| {
             let owner = scope.project();
             let implied = in_scope()

@@ -135,15 +135,16 @@ impl Layout {
             .into_iter()
             .filter_map(|(build, name)| Some((find(&path, &build)?, name)))
             .collect();
-        Ok(Self {
+        Self {
             root_name,
             included,
             path,
             dir,
-        })
+        }
+        .checked()
     }
 
-    pub(crate) fn checked(mut self) -> Result<Self, LoadError> {
+    fn checked(mut self) -> Result<Self, LoadError> {
         if let Some(missing) = self.dir.iter().skip(1).position(|dir| !dir.is_dir()) {
             let missing = ProjectId::from(missing + 1);
             let (path, dir) = (self.path.swap_remove(missing), self.dir.swap_remove(missing));

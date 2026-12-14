@@ -96,7 +96,8 @@ fn root_name(dir: &FsPath, name: Option<Name<Project>>) -> Result<String, LoadEr
 }
 
 fn file_name(dir: &FsPath) -> String {
-    dir.file_name().map_or_default(|name| name.to_string_lossy().into_owned())
+    dir.file_name()
+        .map_or_default(|name| name.to_string_lossy().into_owned())
 }
 
 pub fn resolved(current: &FsPath, script: &FsPath) -> PathBuf {

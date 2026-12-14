@@ -14,13 +14,15 @@ pub fn wired<'a>(
     configurations: &'a Configurations,
     composite: Composite<'a>,
 ) -> impl Iterator<Item = TaskId> + 'a {
-    spec.inputs().chain(spec.sources()).flat_map(move |source| match source {
-        FileSource::Pattern(_) => Either::Left(None.into_iter()),
-        FileSource::Outputs(task) => Either::Left(Some(*task).into_iter()),
-        FileSource::Configuration(configuration) => {
-            Either::Right(build_dependencies(configurations, *configuration, composite).into_iter())
-        }
-    })
+    spec.inputs()
+        .chain(spec.sources())
+        .flat_map(move |source| match source {
+            FileSource::Pattern(_) => Either::Left(None.into_iter()),
+            FileSource::Outputs(task) => Either::Left(Some(*task).into_iter()),
+            FileSource::Configuration(configuration) => {
+                Either::Right(build_dependencies(configurations, *configuration, composite).into_iter())
+            }
+        })
 }
 
 fn build_dependencies(

@@ -5,8 +5,9 @@ use serde::Deserialize;
 use thiserror::Error;
 
 use super::{
-    LoadError, LoadErrorKind, Located, NameError, Path, Settings, identity,
+    LoadError, LoadErrorKind, Located, NameError, Path, Settings,
     config::{BUILD_SRC, INCLUDE_HINT, SEPARATOR},
+    identity,
     name::{Noun, Project, validate},
 };
 

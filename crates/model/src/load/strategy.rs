@@ -186,7 +186,10 @@ fn selector(projects: &Projects, owner: ProjectId, file: SelectorFile) -> Result
                 span: project.span().into(),
             };
             let path = Path::parse(project.get_ref()).ok_or_else(|| unresolved(ReferenceError::Empty))?;
-            projects.find(owner, path).map(ComponentSelector::Project).map_err(unresolved)
+            projects
+                .find(owner, path)
+                .map(ComponentSelector::Project)
+                .map_err(unresolved)
         }
     }
 }

@@ -40,7 +40,10 @@ pub fn report(out: &mut impl Write, build: &Build, project: ProjectId) -> fmt::R
         .find(|&included| allprojects(included, within).any(|id| id == project))
         .unwrap_or(Projects::ROOT);
     located.iter().try_for_each(|&id| {
-        let relative = projects.dir(id).strip_prefix(projects.dir(root)).unwrap_or_else(|_| projects.dir(id));
+        let relative = projects
+            .dir(id)
+            .strip_prefix(projects.dir(root))
+            .unwrap_or_else(|_| projects.dir(id));
         writeln!(out, "{} - {MAIN_SEPARATOR}{}", projects.display(id), relative.display())
     })?;
     if project == root && !builds.is_empty() {

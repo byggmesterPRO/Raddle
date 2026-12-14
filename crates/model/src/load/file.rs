@@ -33,8 +33,8 @@ use toml::Spanned;
 
 use super::{
     Action, Command, Compatibility, Compile, ConfigurationId, Convention, Copied, FilePattern, FileSource, IvyRoot,
-    Javadoc, Launch, LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, ReferenceError,
-    Relation, Repository, Scope, StartScripts, TaskId, TaskSpec, Test, config,
+    Javadoc, Launch, LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation,
+    Repository, Scope, StartScripts, TaskId, TaskSpec, Test, config,
     dependencies::{
         AttributesSchemaFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile, JavaFile,
         LockingFile, ModuleFile, RepositoryFile, TransformFile,
