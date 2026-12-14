@@ -27,7 +27,7 @@ pub fn classes(
                 entry
                     .path()
                     .strip_prefix(dir)
-                    .unwrap_or(entry.path())
+                    .unwrap_or_else(|_| entry.path())
                     .components()
                     .for_each(|component| {
                         if !name.is_empty() {

@@ -1,9 +1,9 @@
 use std::{path::Path, process::Command as Process};
 
 use blake3::Hash;
+use raddle_console::LogLevel;
 use raddle_deps::Session;
 use raddle_model::{Action, Build, Path as TaskPath, TaskId, TaskSpec};
-use raddle_console::LogLevel;
 use raddle_plan::NodeId;
 
 use super::{
@@ -211,25 +211,35 @@ fn act(run: TaskRun, shared: Shared<'_, '_>) -> Result<bool, ActionError> {
         Action::Javadoc(javadoc) => {
             let (process, executable, options) = javadoc::command((build, session), dir, id, javadoc)?;
             let program = executable.display();
-            job::spawn((process, &program), dir, (spec.timeout(), run.node, LogLevel::Quiet), shared, |code| {
-                ActionError::Javadoc {
+            job::spawn(
+                (process, &program),
+                dir,
+                (spec.timeout(), run.node, LogLevel::Quiet),
+                shared,
+                |code| ActionError::Javadoc {
                     options,
                     exit: Exited {
                         program: program.to_string(),
                         code,
                     },
-                }
-            })?
+                },
+            )?
         }
         Action::JavaExec(java, args) => {
             let (process, executable) = launch::command((build, session), dir, (id, java), args)?;
             let program = executable.display();
-            job::spawn((process, &program), dir, (spec.timeout(), run.node, LogLevel::Quiet), shared, |code| {
-                ActionError::Exit(Exited {
-                    program: program.to_string(),
-                    code,
-                })
-            })?
+            job::spawn(
+                (process, &program),
+                dir,
+                (spec.timeout(), run.node, LogLevel::Quiet),
+                shared,
+                |code| {
+                    ActionError::Exit(Exited {
+                        program: program.to_string(),
+                        code,
+                    })
+                },
+            )?
         }
         Action::CreateStartScripts(start) => scripts::write((build, session), (dir, run.previous), start)?,
         Action::Test(suite) => test::run(

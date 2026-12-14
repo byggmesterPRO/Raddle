@@ -13,7 +13,10 @@ use super::{
 
 pub fn suite(out: &mut impl Write, first: Case<'_, '_>, started: SystemTime) -> io::Result<()> {
     let tally = Tally::of(first.class_cases());
-    write!(out, r#"<?xml version="1.0" encoding="UTF-8"?>{LINE_SEPARATOR}<testsuite"#)?;
+    write!(
+        out,
+        r#"<?xml version="1.0" encoding="UTF-8"?>{LINE_SEPARATOR}<testsuite"#
+    )?;
     attribute(out, "name", first.class())?;
     write!(
         out,

@@ -48,7 +48,12 @@ pub fn summary<'r>(results: &'r Results<'_>) -> impl Display + 'r {
             return Ok(());
         }
         let plural = if tally.tests() == 1 { "" } else { "s" };
-        write!(f, "\n{} test{plural} completed, {} failed", tally.tests(), tally.failed())?;
+        write!(
+            f,
+            "\n{} test{plural} completed, {} failed",
+            tally.tests(),
+            tally.failed()
+        )?;
         if tally.skipped() > 0 {
             write!(f, ", {} skipped", tally.skipped())?;
         }
@@ -60,13 +65,19 @@ struct Nested<'c>(&'c str);
 
 impl Display for Nested<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        let simple = self.0.rsplit_once(PACKAGE_SEPARATOR).map_or(self.0, |(_, simple)| simple);
-        simple.split(NESTED_SEPARATOR).enumerate().try_for_each(|(index, name)| {
-            if index > 0 {
-                f.write_str(PATH_SEPARATOR)?;
-            }
-            f.write_str(name)
-        })
+        let simple = self
+            .0
+            .rsplit_once(PACKAGE_SEPARATOR)
+            .map_or(self.0, |(_, simple)| simple);
+        simple
+            .split(NESTED_SEPARATOR)
+            .enumerate()
+            .try_for_each(|(index, name)| {
+                if index > 0 {
+                    f.write_str(PATH_SEPARATOR)?;
+                }
+                f.write_str(name)
+            })
     }
 }
 
@@ -120,7 +131,9 @@ fn location<'t>(sections: &'t str, class: &str) -> Option<Frame<'t>> {
             .and_then(|count| count.parse().ok())
             .unwrap_or(0);
         let own = piece.lines().filter_map(Frame::parse).count();
-        let skip = window.map_or(0, |(tail, offset): (usize, usize)| (own + shared).saturating_sub(tail) + offset);
+        let skip = window.map_or(0, |(tail, offset): (usize, usize)| {
+            (own + shared).saturating_sub(tail) + offset
+        });
         let found = piece
             .lines()
             .filter_map(Frame::parse)

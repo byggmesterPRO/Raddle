@@ -20,10 +20,15 @@ fn launcher_selects_classes_and_methods_like_gradle() {
     let excludes = ["*Slow*".to_owned()];
     let runs = [&[][..], &["CalculatorTest.adds", "*divides"][..], &["other.*"][..]].map(|command_line| {
         let mut arguments = Vec::new();
-        let selected = launcher(&classes, Filter::new((&[], &excludes), command_line), Path::new("reports"), |argument| {
-            arguments.push(argument.to_string());
-            Ok(())
-        })
+        let selected = launcher(
+            &classes,
+            Filter::new((&[], &excludes), command_line),
+            Path::new("reports"),
+            |argument| {
+                arguments.push(argument.to_string());
+                Ok(())
+            },
+        )
         .expect("classes are scanned");
         format!("{command_line:?} selects {selected}:\n{}", arguments.join("\n"))
     });
@@ -110,13 +115,13 @@ fn results_are_logged_and_written_like_gradle() {
         .collect::<Vec<_>>();
     written.sort_unstable();
     let read = |path: &Path| fs::read_to_string(path).expect("report reads").replace("\r\n", "\n");
-    let verdicts = [false, true].map(|ignore| {
-        match verdict(&results, Filter::new((&[], &[]), &[]), &html, ignore) {
+    let verdicts = [false, true].map(
+        |ignore| match verdict(&results, Filter::new((&[], &[]), &[]), &html, ignore) {
             Ok(Some(warning)) => format!("warned: {warning}"),
             Ok(None) => "passed".to_owned(),
             Err(error) => format!("failed: {error}"),
-        }
-    });
+        },
+    );
     let empty = Launched::default();
     let nothing = empty.parse().expect("no results parse");
     let commands = ["Missing"];

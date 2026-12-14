@@ -82,7 +82,11 @@ pub fn verdict(
     let tally = results.tally();
     if tally.failed() > 0 {
         let failing = TestError::Failing(html.join(INDEX_FILE));
-        return if ignore_failures { Ok(Some(failing)) } else { Err(failing) };
+        return if ignore_failures {
+            Ok(Some(failing))
+        } else {
+            Err(failing)
+        };
     }
     match (tally.tests(), filter.unfiltered()) {
         (0, true) => Err(TestError::NoDiscovered),

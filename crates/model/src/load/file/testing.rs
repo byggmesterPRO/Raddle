@@ -1,8 +1,8 @@
 use serde::Deserialize;
 
 use super::{
-    Action, FilePattern, FileSource, Implementation, MissingValue, Notations, Resolve, TaskFile, TaskProperty, TaskType,
-    Test, Unresolved, files,
+    Action, FilePattern, FileSource, Implementation, MissingValue, Notations, Resolve, TaskFile, TaskProperty,
+    TaskType, Test, Unresolved, files,
 };
 
 #[derive(Debug, Default, Deserialize)]
@@ -65,7 +65,10 @@ impl Testing {
             exclude_tests_matching,
         } = filter.unwrap_or_default();
         let (Some(junit_xml), Some(html)) = (junit_xml, html) else {
-            return Ok(Implementation::Invalid(MissingValue::new(TaskType::Test, TaskProperty::Reports)));
+            return Ok(Implementation::Invalid(MissingValue::new(
+                TaskType::Test,
+                TaskProperty::Reports,
+            )));
         };
         Ok(Implementation::Action(Action::Test(Test {
             classes: files(classes, resolver)?,

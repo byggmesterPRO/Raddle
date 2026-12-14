@@ -50,12 +50,18 @@ pub fn run(
     } else {
         let java = toolchain(build, id)?.tool(JavaTool::Java);
         let program = java.display();
-        let exit = spawn((launched(&java, &file), &program), dir, (timeout, node, LogLevel::Info), shared, |code| {
-            ActionError::Exit(Exited {
-                program: program.to_string(),
-                code,
-            })
-        });
+        let exit = spawn(
+            (launched(&java, &file), &program),
+            dir,
+            (timeout, node, LogLevel::Info),
+            shared,
+            |code| {
+                ActionError::Exit(Exited {
+                    program: program.to_string(),
+                    code,
+                })
+            },
+        );
         if let Err(error) = exit
             && !matches!(error, ActionError::Exit(_))
         {

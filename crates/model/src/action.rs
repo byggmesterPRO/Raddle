@@ -248,7 +248,9 @@ impl Hash for Action {
                 words(state, [&start.output]);
             }
             Self::Test(test) => {
-                [test.classes(), test.classpath()].map(|files| sources(state, files));
+                [test.classes(), test.classpath()]
+                    .iter()
+                    .for_each(|files| sources(state, files));
                 (test.includes(), test.excludes(), test.ignores_failures()).hash(state);
             }
         }

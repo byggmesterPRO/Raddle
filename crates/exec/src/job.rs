@@ -148,7 +148,12 @@ fn join(pump: Option<ScopedJoinHandle<'_, io::Result<()>>>) -> io::Result<()> {
     })
 }
 
-fn pump(mut reader: impl Read, (stream, level): (Target, LogLevel), node: NodeId, pipes: Shared<'_, '_>) -> io::Result<()> {
+fn pump(
+    mut reader: impl Read,
+    (stream, level): (Target, LogLevel),
+    node: NodeId,
+    pipes: Shared<'_, '_>,
+) -> io::Result<()> {
     loop {
         let mut bytes = pipes.recycled.try_recv().unwrap_or_else(|_| Vec::with_capacity(BUFFER));
         bytes.resize(BUFFER, 0);
@@ -157,7 +162,12 @@ fn pump(mut reader: impl Read, (stream, level): (Target, LogLevel), node: NodeId
             return Ok(());
         }
         bytes.truncate(read);
-        if pipes.level <= level && pipes.messages.send(routed(level, Chunk { node, stream, bytes })).is_err() {
+        if pipes.level <= level
+            && pipes
+                .messages
+                .send(routed(level, Chunk { node, stream, bytes }))
+                .is_err()
+        {
             return Ok(());
         }
     }

@@ -37,7 +37,10 @@ fn normalized(dir: &Path, text: &str) -> String {
 fn report(dir: &Path, file: &str) -> String {
     let text = fs::read_to_string(dir.join(file)).expect("report is written");
     let text = normalized(dir, &text);
-    match text.split_once(r#"timestamp=""#).and_then(|(head, rest)| Some((head, rest.split_once('"')?.1))) {
+    match text
+        .split_once(r#"timestamp=""#)
+        .and_then(|(head, rest)| Some((head, rest.split_once('"')?.1)))
+    {
         Some((head, tail)) => format!(r#"{head}timestamp="<timestamp>"{tail}"#),
         None => text,
     }
@@ -185,11 +188,20 @@ fn test_task_runs_the_junit_platform_and_reports_like_gradle() {
     let failed = summary(dir.path(), &["test"]);
     let xml = report(dir.path(), "build/test-results/test/TEST-app.CalculatorTest.xml");
     let html = report(dir.path(), "build/reports/tests/test/index.html");
-    let filtered = summary(dir.path(), &["test", "--tests", "*adds", "--tests", "CalculatorTest.adds"]);
+    let filtered = summary(
+        dir.path(),
+        &["test", "--tests", "*adds", "--tests", "CalculatorTest.adds"],
+    );
     let filtered_xml = report(dir.path(), "build/test-results/test/TEST-app.CalculatorTest.xml");
-    let unchanged = summary(dir.path(), &["test", "--tests", "*adds", "--tests", "CalculatorTest.adds"]);
+    let unchanged = summary(
+        dir.path(),
+        &["test", "--tests", "*adds", "--tests", "CalculatorTest.adds"],
+    );
     let missing = summary(dir.path(), &["test", "--tests", "Missing"]);
-    let stale = dir.path().join("build/test-results/test/TEST-app.CalculatorTest.xml").exists();
+    let stale = dir
+        .path()
+        .join("build/test-results/test/TEST-app.CalculatorTest.xml")
+        .exists();
     let out = [
         failed,
         xml,
@@ -224,9 +236,10 @@ fn test_events_and_summary_reach_the_console_like_gradle() {
     let plan = plan(&build, current, &["test"], &[] as &[&str]).expect("plan builds");
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let console = (LogLevel::Lifecycle, ConsoleOutput::Plain);
-    let mut output = Output::new(console, (&mut out, &mut err), (false, false), false);
-    execute(&build, &plan, OPTIONS, &mut output).expect("history is writable");
-    drop(output);
+    {
+        let mut output = Output::new(console, (&mut out, &mut err), (false, false), false);
+        execute(&build, &plan, OPTIONS, &mut output).expect("history is writable");
+    }
     let [out, err] = [out, err].map(|bytes| normalized(dir.path(), &String::from_utf8_lossy(&bytes)));
     assert_fixture_snapshot!(&fixture, format!("--- stdout\n{out}\n--- stderr\n{err}"));
 }

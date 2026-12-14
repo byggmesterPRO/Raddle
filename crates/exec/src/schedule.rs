@@ -40,7 +40,7 @@ pub fn run<'a>(
     let (jobs, queue) = crossbeam_channel::unbounded::<Job>();
     let (messages, inbox) = crossbeam_channel::unbounded::<Message<'a>>();
     let (recycle, recycled) = crossbeam_channel::bounded::<Vec<u8>>(RECYCLED);
-    let level = LogLevel::ALL.into_iter().find(|&level| output.shows(level)).unwrap_or(LogLevel::Quiet);
+    let level = console::level(output);
     let info = level <= LogLevel::Info;
     let console = Console::new(output, plan.nodes().count(), recycle);
     let mut scheduler = Scheduler::new(build, plan, (options, info), history, console);

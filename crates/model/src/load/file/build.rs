@@ -1,6 +1,6 @@
 use super::{
     ApplicationFile, AttributesSchemaFile, BTreeMap, BaseFile, ComponentFile, ConfigurationFile, ConfigurationNoun,
-    Deserialize, DependencyNotation, ExclusiveFile, Include, IndexMap, JavaFile, LockingFile, ModuleFile, Name,
+    DependencyNotation, Deserialize, ExclusiveFile, Include, IndexMap, JavaFile, LockingFile, ModuleFile, Name,
     PluginRequest, Project, PublishingFile, RepositoryFile, Spanned, Task, TaskFile, TransformFile,
 };
 

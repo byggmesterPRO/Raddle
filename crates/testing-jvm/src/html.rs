@@ -11,9 +11,15 @@ use super::{
 pub fn index(out: &mut impl Write, results: &Results<'_>) -> io::Result<()> {
     let tally = results.tally();
     writeln!(out, "<!DOCTYPE html>\n<html>\n<head>")?;
-    writeln!(out, r#"<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>"#)?;
+    writeln!(
+        out,
+        r#"<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>"#
+    )?;
     writeln!(out, "<title>Test results - Test Summary</title>\n</head>\n<body>")?;
-    writeln!(out, "<div id=\"content\">\n<h1>Test Summary</h1>\n<div id=\"summary\">\n<table>\n<tr>")?;
+    writeln!(
+        out,
+        "<div id=\"content\">\n<h1>Test Summary</h1>\n<div id=\"summary\">\n<table>\n<tr>"
+    )?;
     [
         ("tests", tally.tests()),
         ("failures", tally.failed()),

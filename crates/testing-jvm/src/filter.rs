@@ -65,7 +65,10 @@ impl<P: AsRef<str>> Display for Listed<'_, P> {
 }
 
 fn may_include(patterns: &[impl AsRef<str>], class: &str) -> bool {
-    patterns.is_empty() || patterns.iter().any(|pattern| Pattern(pattern.as_ref()).may_include(class))
+    patterns.is_empty()
+        || patterns
+            .iter()
+            .any(|pattern| Pattern(pattern.as_ref()).may_include(class))
 }
 
 struct Methods<'a>(Filter<'a>);
@@ -114,7 +117,10 @@ impl<'p> Pattern<'p> {
         let split = wildcard.or_else(|| text.find(PARAMETERS)).unwrap_or(end);
         let start = text[..split].rfind(PACKAGE_SEPARATOR).map_or(0, |dot| dot + 1);
         let leading = start.checked_sub(1).map(|dot| text[..dot].split(PACKAGE_SEPARATOR));
-        leading.into_iter().flatten().chain((end > 0).then(|| &text[start..end]))
+        leading
+            .into_iter()
+            .flatten()
+            .chain((end > 0).then(|| &text[start..end]))
     }
 
     fn may_include(self, class: &str) -> bool {

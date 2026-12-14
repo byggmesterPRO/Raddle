@@ -44,7 +44,7 @@ impl Launched {
             .iter()
             .map(|(path, text)| {
                 Document::parse(text).map_err(|source| TestError::Parse {
-                    path: path.to_path_buf(),
+                    path: path.as_path().to_owned(),
                     source,
                 })
             })
@@ -119,15 +119,18 @@ impl<'a, 'd> Case<'a, 'd> {
     }
 
     pub(crate) fn outcome(self) -> Outcome<'a, 'd> {
-        self.0.children().find(Node::is_element).map_or(Outcome::Passed, |child| {
-            if FAILURES.iter().any(|&tag| child.has_tag_name(tag)) {
-                Outcome::Failed(Failure(child))
-            } else if child.has_tag_name(SKIPPED) {
-                Outcome::Skipped
-            } else {
-                Outcome::Passed
-            }
-        })
+        self.0
+            .children()
+            .find(Node::is_element)
+            .map_or(Outcome::Passed, |child| {
+                if FAILURES.iter().any(|&tag| child.has_tag_name(tag)) {
+                    Outcome::Failed(Failure(child))
+                } else if child.has_tag_name(SKIPPED) {
+                    Outcome::Skipped
+                } else {
+                    Outcome::Passed
+                }
+            })
     }
 
     pub(crate) fn class_cases(self) -> impl Iterator<Item = Self> {
@@ -181,7 +184,7 @@ pub(crate) enum Outcome<'a, 'd> {
 #[derive(Clone, Copy)]
 pub(crate) struct Failure<'a, 'd>(Node<'a, 'd>);
 
-impl<'a, 'd> Failure<'a, 'd> {
+impl<'a> Failure<'a, '_> {
     pub(crate) fn kind(self) -> &'a str {
         self.0.attribute("type").unwrap_or_default()
     }
@@ -213,7 +216,7 @@ pub(crate) struct Tally {
 }
 
 impl Tally {
-    pub(crate) fn of<'a, 'd>(cases: impl Iterator<Item = Case<'a, 'd>>) -> Self {
+    pub(crate) fn of<'a, 'd: 'a>(cases: impl Iterator<Item = Case<'a, 'd>>) -> Self {
         cases.fold(Self::default(), |tally, case| {
             let outcome = case.outcome();
             Self {
