@@ -1,15 +1,17 @@
-use std::{fmt, path::Path};
+use std::{fmt, path::Path as FsPath};
 
 use raddle_toolchain::{Environment, JavaTool, Registry, Spec, Toolchain, Unavailable, major_version};
 use serde::{
     Deserialize, Deserializer,
     de::{self, Visitor},
 };
+use thiserror::Error;
 use typed_index_collections::TiVec;
 
 use super::{
-    FilePattern, FileSource, ProjectId, Properties, Scope,
+    FilePattern, FileSource, Path, ProjectId, Properties, Scope,
     config::{HIGHEST_JAVA_VERSION, LEGACY_JAVA_VERSION, RELEASE_FLAG},
+    name::TaskProperty,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -90,7 +92,6 @@ pub struct Compile {
     pub arguments: Vec<String>,
     pub(crate) release: Option<u8>,
     pub(crate) compatibility: Compatibility,
-    pub(crate) toolchain: Option<Spec>,
 }
 
 impl Compile {
@@ -149,7 +150,6 @@ pub struct Javadoc {
     pub classpath: Vec<FileSource>,
     pub destination: FilePattern,
     pub title: String,
-    pub(crate) toolchain: Option<Spec>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,10 +188,38 @@ impl Toolchains {
 
     pub(crate) fn find(
         &self,
-        project: ProjectId,
-        (tool, spec): (JavaTool, Option<&Spec>),
-    ) -> Result<&Toolchain, Unavailable> {
-        self.registry.find(spec.unwrap_or(&self.specs[project]), tool)
+        (project, task): (ProjectId, &Path),
+        request: Option<(JavaTool, TaskProperty, Option<&Spec>)>,
+    ) -> Result<&Toolchain, Calculation> {
+        let (tool, property, spec) = request.unwrap_or((JavaTool::Java, TaskProperty::JavaLauncher, None));
+        self.registry
+            .find(spec.unwrap_or(&self.specs[project]), tool)
+            .map_err(|source| Calculation {
+                task: task.to_owned(),
+                property,
+                source,
+            })
+    }
+}
+
+#[derive(Debug, Error)]
+#[error("Failed to calculate the value of task '{task}' property '{property}'.")]
+pub struct Calculation {
+    task: Path,
+    property: TaskProperty,
+    #[source]
+    source: Unavailable,
+}
+
+impl Calculation {
+    #[must_use]
+    pub const fn task(&self) -> &Path {
+        &self.task
+    }
+
+    #[must_use]
+    pub fn property(&self) -> &'static str {
+        self.property.into()
     }
 }
 
@@ -202,7 +230,7 @@ impl Environment for Host<'_> {
         self.0.get(Scope::Build, name)
     }
 
-    fn gradle_user_home(&self) -> Option<&Path> {
+    fn gradle_user_home(&self) -> Option<&FsPath> {
         self.0.gradle_user_home()
     }
 }

@@ -11,7 +11,7 @@ use super::{
     Action, Builtin, FilePattern, FileSource, JavaTool, Path, ProjectId, Properties, Scope, Spec, TaskId,
     config::{ENABLED_SPEC, HELP_GROUP, ONLY_IF_SPEC},
     error::MissingValue,
-    name::TaskType,
+    name::{TaskProperty, TaskType},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumIter)]
@@ -56,6 +56,7 @@ pub struct TaskSpec {
     pub(crate) only_if: Vec<OnlyIf>,
     pub(crate) cacheable: bool,
     pub(crate) timeout: Option<Duration>,
+    pub(crate) toolchain: Option<Spec>,
 }
 
 impl TaskSpec {
@@ -114,8 +115,9 @@ impl TaskSpec {
         }
     }
 
-    pub(crate) fn toolchain(&self) -> Option<(JavaTool, Option<&Spec>)> {
-        self.action().and_then(Action::toolchain)
+    pub(crate) fn toolchain(&self) -> Option<(JavaTool, TaskProperty, Option<&Spec>)> {
+        let (tool, property) = self.action()?.task_type().toolchain()?;
+        Some((tool, property, self.toolchain.as_ref()))
     }
 
     const fn builtin(&self) -> Option<Builtin> {
@@ -180,6 +182,7 @@ impl TaskSpec {
             only_if: Vec::new(),
             cacheable: false,
             timeout: None,
+            toolchain: None,
         }
     }
 

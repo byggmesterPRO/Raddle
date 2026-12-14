@@ -18,7 +18,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use enum_map::EnumMap;
 use indexmap::IndexMap;
-use raddle_toolchain::Spec;
+use raddle_toolchain::{JavaTool, Spec};
 use serde::Deserialize;
 use toml::Spanned;
 

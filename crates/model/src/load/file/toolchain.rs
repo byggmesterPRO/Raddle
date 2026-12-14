@@ -1,4 +1,4 @@
-use super::{Spec, TaskFile, TaskProperty};
+use super::{JavaTool, Spec, TaskFile, TaskProperty};
 
 pub struct Tools {
     compiler: Option<Spec>,
@@ -27,7 +27,11 @@ impl Tools {
         .filter_map(|(property, given)| given.then_some(property))
     }
 
-    pub fn into_spec(self) -> Option<Spec> {
-        self.compiler.or(self.javadoc).or(self.launcher)
+    pub fn into_spec(self, tool: JavaTool) -> Option<Spec> {
+        match tool {
+            JavaTool::Javac => self.compiler,
+            JavaTool::Javadoc => self.javadoc,
+            JavaTool::Java => self.launcher,
+        }
     }
 }

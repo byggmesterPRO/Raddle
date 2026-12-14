@@ -15,11 +15,8 @@ pub(crate) const SDKMAN_DIRECTORY: &str = ".sdkman/candidates";
 pub(crate) const SDKMAN_JAVA: &str = "java";
 pub(crate) const JABBA_VARIABLE: &str = "JABBA_HOME";
 pub(crate) const JABBA_JAVA: &str = "jdk";
-pub(crate) const INTELLIJ_DIRECTORY: &str = if cfg!(target_os = "macos") {
-    "Library/Java/JavaVirtualMachines"
-} else {
-    ".jdks"
-};
+pub(crate) const INTELLIJ_DIRECTORY: &str = ".jdks";
+pub(crate) const MAC_INTELLIJ_DIRECTORY: &str = "Library/Java/JavaVirtualMachines";
 pub(crate) const PROVISIONED_DIRECTORY: &str = "jdks";
 pub(crate) const PROVISIONED_MARKER: &str = ".ready";
 pub(crate) const MAC_HOME: &str = "Contents/Home";
@@ -57,7 +54,21 @@ pub(crate) const JVM_VARIANT_KEY: &str = "JVM_VARIANT";
 pub(crate) const J9_VARIANT: &str = "j9";
 pub(crate) const LEGACY_LANGUAGE_VERSION: u32 = 4;
 pub(crate) const UNSPECIFIED: &str = "unspecified";
-pub(crate) const OS_NAMES: [(&str, &str); 3] = [("windows", "Windows"), ("macos", "Mac OS X"), ("linux", "Linux")];
-pub(crate) const ARCH_NAMES: [(&str, &str); 1] = [("x86_64", "amd64")];
+pub(crate) const LINUX_NAME: &str = "Linux";
+pub(crate) const LINUX_VERSION_FILE: &str = "/proc/sys/kernel/osrelease";
+pub(crate) const MAC_NAME: &str = "Mac OS X";
+pub(crate) const MAC_VERSION_FILE: &str = "/System/Library/CoreServices/SystemVersion.plist";
+pub(crate) const MAC_VERSION_KEY: &str = "<key>ProductVersion</key>";
+pub(crate) const PLIST_STRING: (&str, &str) = ("<string>", "</string>");
+pub(crate) const WINDOWS_NAMES: (&str, &str) = ("Windows 10", "Windows 11");
+pub(crate) const WINDOWS_11_BUILD: u32 = 22000;
+pub(crate) const WINDOWS_SHELL: &str = "cmd";
+pub(crate) const WINDOWS_VERSION_ARGUMENTS: [&str; 2] = ["/c", "ver"];
+pub(crate) const WINDOWS_VERSION_MARKER: (&str, char) = ("Version ", ']');
+pub(crate) const VERSION_SEPARATOR: char = '.';
+pub(crate) const X86_64_ARCH: &str = "x86_64";
+pub(crate) const X86_ARCH: &str = "x86";
+pub(crate) const AMD64_ARCH: &str = "amd64";
+pub(crate) const I386_ARCH: &str = "i386";
 pub(crate) const VERSION_SEPARATORS: [&[u8]; 3] = [b".", b".", b"._"];
 pub(crate) const QUALIFIER_SEPARATORS: [u8; 2] = [b'.', b'-'];

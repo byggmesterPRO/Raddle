@@ -170,8 +170,7 @@ fn stale(run: &TaskRun, inputs: Hash, rerun: bool, shared: Shared<'_, '_>) -> Re
         }
         Action::Publish(publish) => raddle_publish::publish(build, publish).map(|()| true)?,
         Action::JavaCompile(compile) => {
-            fingerprint::clean(dir, run.previous)?;
-            let (process, javac) = javac::command((build, session), dir, id, compile)?;
+            let (process, javac) = javac::command((build, session), (dir, run.previous), id, compile)?;
             spawn(
                 (process, &javac.display()),
                 dir,
@@ -193,7 +192,7 @@ fn stale(run: &TaskRun, inputs: Hash, rerun: bool, shared: Shared<'_, '_>) -> Re
                 }
             })?
         }
-        Action::JavaExec(java, args, _) => {
+        Action::JavaExec(java, args) => {
             let (process, executable) = launch::command((build, session), dir, (id, java), args)?;
             let program = executable.display();
             spawn((process, &program), dir, (spec.timeout(), run.node), shared, |code| {

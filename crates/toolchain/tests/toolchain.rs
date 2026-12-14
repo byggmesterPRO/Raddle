@@ -1,12 +1,11 @@
 use std::{
     collections::BTreeMap,
-    env::consts::EXE_EXTENSION,
     ffi::OsString,
-    fs, iter,
+    iter,
     path::{Path, PathBuf},
 };
 
-use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
+use raddle_testing::{assert_fixture_snapshot, executables, indoc, unpack, without_os};
 use raddle_toolchain::{Environment, JavaTool, Registry, Spec};
 
 struct Machine {
@@ -37,6 +36,10 @@ impl Environment for Machine {
 
     fn user_home(&self) -> Option<PathBuf> {
         Some(self.home.to_path_buf())
+    }
+
+    fn system_homes(&self) -> impl Iterator<Item = PathBuf> {
+        iter::empty()
     }
 }
 
@@ -123,28 +126,6 @@ const DETECTED_SPECS: &str = indoc! {r#"
     unmatched = { language-version = 47 }
 "#};
 
-fn executables(root: &Path) {
-    let bins = walk(root).filter(|dir| dir.ends_with("bin"));
-    bins.flat_map(|bin| fs::read_dir(bin).expect("bin lists").flatten())
-        .map(|entry| entry.path())
-        .for_each(|tool| fs::rename(&tool, tool.with_extension(EXE_EXTENSION)).expect("tool renames"));
-}
-
-fn walk(root: &Path) -> impl Iterator<Item = PathBuf> {
-    let mut pending = vec![root.to_path_buf()];
-    iter::from_fn(move || {
-        let dir = pending.pop()?;
-        pending.extend(
-            fs::read_dir(&dir)
-                .expect("dir lists")
-                .flatten()
-                .map(|entry| entry.path())
-                .filter(|path| path.is_dir()),
-        );
-        Some(dir)
-    })
-}
-
 fn render(root: &Path, machine: &Machine, specs: &str, tools: &[JavaTool]) -> String {
     let specs: BTreeMap<String, Spec> = toml::from_str(specs).expect("specs parse");
     let registry = Registry::discover(machine, specs.values());
@@ -154,14 +135,7 @@ fn render(root: &Path, machine: &Machine, specs: &str, tools: &[JavaTool]) -> St
         .flat_map(|(name, spec)| tools.iter().map(move |&tool| (name, spec, tool)))
         .map(|(name, spec, tool)| {
             let found = registry.find(spec, tool).map_or_else(
-                |unavailable| {
-                    let message = unavailable.to_string();
-                    let os = message
-                        .split_once("machine (")
-                        .and_then(|(_, rest)| rest.split_once(')'))
-                        .map_or("", |(os, _)| os);
-                    message.replace(&format!("({os})"), "(<os>)")
-                },
+                |unavailable| without_os(&unavailable.to_string()),
                 |toolchain| toolchain.tool(tool).with_extension("").to_string_lossy().into_owned(),
             );
             let found = found.replace(&*root, "<root>").replace('\\', "/");
@@ -181,7 +155,7 @@ fn listed(root: &Path, dirs: &[&str]) -> String {
 fn toolchains_match_and_order_like_gradle() {
     let dir = unpack(INSTALLATIONS).expect("fixture unpacks");
     let root = dunce::canonicalize(dir.path()).expect("fixture dir resolves");
-    executables(&root);
+    executables(&root).expect("tools rename");
     let paths = listed(
         &root,
         &[
@@ -212,7 +186,7 @@ fn toolchains_match_and_order_like_gradle() {
 fn toolchains_are_detected_from_gradle_locations() {
     let dir = unpack(DETECTED).expect("fixture unpacks");
     let root = dunce::canonicalize(dir.path()).expect("fixture dir resolves");
-    executables(&root);
+    executables(&root).expect("tools rename");
     let machine = Machine {
         gradle: root.join("gradle"),
         home: root.join("home"),

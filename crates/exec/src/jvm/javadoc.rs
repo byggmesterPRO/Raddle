@@ -135,7 +135,7 @@ pub fn command(
     task: TaskId,
     javadoc: &Javadoc,
 ) -> Result<(Process, PathBuf, PathBuf), ActionError> {
-    let executable = toolchain(build, task, JavaTool::Javadoc)?.tool(JavaTool::Javadoc);
+    let executable = toolchain(build, task)?.tool(JavaTool::Javadoc);
     operations::delete(dir, [&javadoc.destination])?;
     let destination = created(dir.join(javadoc.destination.as_ref()))?;
     let classpath = entries(fingerprint::roots((build, session), dir, &javadoc.classpath)?)?;

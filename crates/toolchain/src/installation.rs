@@ -11,8 +11,9 @@ use strum::IntoStaticStr;
 use super::{
     config::{
         BINARIES, IMPLEMENTOR_KEY, J9_VARIANT, JAR_TOOL, JAVA_VERSION_KEY, JVM_VARIANT_KEY, NATIVE_IMAGE_TOOL,
-        RELEASE_FILE, RELEASE_QUOTE, RELEASE_SEPARATOR, WINDOWS_SCRIPT,
+        RELEASE_FILE, RELEASE_QUOTE, RELEASE_SEPARATOR,
     },
+    system,
     vendor::{KnownVendor, contains_ignoring_case},
     version::{Version, major_version},
 };
@@ -26,15 +27,6 @@ pub enum JavaTool {
 }
 
 impl JavaTool {
-    #[must_use]
-    pub const fn property(self) -> &'static str {
-        match self {
-            Self::Java => "javaLauncher",
-            Self::Javac => "javaCompiler",
-            Self::Javadoc => "javadocTool",
-        }
-    }
-
     pub(crate) const fn capability(self) -> Option<Capability> {
         match self {
             Self::Java => None,
@@ -101,15 +93,7 @@ impl Toolchain {
             Capability::JavadocTool => found(JavaTool::Javadoc.into()),
             Capability::JarTool => found(JAR_TOOL),
             Capability::J9VirtualMachine => j9,
-            Capability::NativeImage => {
-                found(NATIVE_IMAGE_TOOL)
-                    || (cfg!(windows)
-                        && home
-                            .join(BINARIES)
-                            .join(NATIVE_IMAGE_TOOL)
-                            .with_extension(WINDOWS_SCRIPT)
-                            .exists())
-            }
+            Capability::NativeImage => found(NATIVE_IMAGE_TOOL) || system::native_image_script(&home.join(BINARIES)),
         }));
         Self {
             home,

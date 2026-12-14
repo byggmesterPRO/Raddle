@@ -3,7 +3,7 @@ use std::{error::Error, fmt, io, path::PathBuf};
 use derive_more::From;
 use miette::Diagnostic;
 use raddle_deps::ResolveError;
-use raddle_model::{MissingValue, Path, Unavailable};
+use raddle_model::{Calculation, MissingValue, Path};
 use raddle_publish::PublishError;
 use thiserror::Error;
 
@@ -30,15 +30,6 @@ pub struct Predicate<'a> {
 pub struct Exited {
     pub program: String,
     pub code: i32,
-}
-
-#[derive(Debug, Error)]
-#[error("Failed to calculate the value of task '{task}' property '{property}'.")]
-pub struct Calculation {
-    pub task: String,
-    pub property: &'static str,
-    #[source]
-    pub source: Unavailable,
 }
 
 #[derive(Debug, Error)]
@@ -118,7 +109,7 @@ pub enum ActionError {
     CompilerArguments(&'static str),
     #[error("{0}")]
     Report(String),
-    #[error("Error while evaluating property '{}' of task '{}'.", .0.property, .0.task)]
+    #[error("Error while evaluating property '{}' of task '{}'.", .0.property(), .0.task())]
     Toolchain(#[source] Calculation),
     #[error("Could not determine the Java version of '{}'.", .home.display())]
     ToolchainVersion { home: PathBuf },

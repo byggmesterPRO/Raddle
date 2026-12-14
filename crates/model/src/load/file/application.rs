@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::{
-    Action, FilePattern, FileSource, Implementation, Launch, MissingValue, Name, Spec, StartScripts, Task, TaskFile,
+    Action, FilePattern, FileSource, Implementation, Launch, MissingValue, Name, StartScripts, Task, TaskFile,
     TaskProperty, TaskType,
     config::{EXECUTABLE_DIR, RUN_TASK, START_SCRIPTS_TASK},
 };
@@ -104,7 +104,7 @@ impl Launching {
         .filter_map(|(property, given)| given.then_some(property))
     }
 
-    pub fn java_exec(self, classpath: Vec<FileSource>, launcher: Option<Spec>) -> Implementation {
+    pub fn java_exec(self, classpath: Vec<FileSource>) -> Implementation {
         let Self {
             main_class,
             jvm_args,
@@ -116,7 +116,7 @@ impl Launching {
             main_class,
             jvm_args: jvm_args.unwrap_or_default(),
         };
-        Implementation::Action(Action::JavaExec(launch, args.unwrap_or_default(), launcher))
+        Implementation::Action(Action::JavaExec(launch, args.unwrap_or_default()))
     }
 
     pub fn start_scripts(self, classpath: Vec<FileSource>) -> Implementation {

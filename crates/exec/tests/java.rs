@@ -3,7 +3,7 @@ use std::{borrow::Cow, error::Error, fmt::Write, fs, io::Read, iter, num::NonZer
 use raddle_exec::{LogLevel, Options, execute};
 use raddle_model::{JavaTool, StartParameter, load};
 use raddle_plan::plan;
-use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
+use raddle_testing::{assert_fixture_snapshot, indoc, unpack, without_os};
 use zip::ZipArchive;
 
 const OPTIONS: Options = Options {
@@ -408,10 +408,5 @@ const UNMATCHED: &str = indoc! {r#"
 #[test]
 fn missing_toolchains_fail_the_task_like_gradle() {
     let dir = unpack(UNMATCHED).expect("fixture unpacks");
-    let out = summary(dir.path(), &["compileJava"], &[]);
-    let os = out
-        .split_once("machine (")
-        .and_then(|(_, rest)| rest.split_once(')'))
-        .map_or("", |(os, _)| os);
-    assert_fixture_snapshot!(UNMATCHED, out.replace(&format!("({os})"), "(<os>)"));
+    assert_fixture_snapshot!(UNMATCHED, without_os(&summary(dir.path(), &["compileJava"], &[])));
 }

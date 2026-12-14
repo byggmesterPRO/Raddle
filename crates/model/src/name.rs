@@ -7,7 +7,7 @@ use strum::{Display, IntoStaticStr};
 use thiserror::Error;
 
 use super::{
-    Path,
+    JavaTool, Path,
     config::{FORBIDDEN, FORBIDDEN_AT_EDGE, GROUP_SEPARATOR, INCLUDE_HINT, SEPARATOR},
 };
 
@@ -146,6 +146,25 @@ impl TaskType {
                 TaskProperty::DefaultJvmOpts,
                 TaskProperty::OutputDirectory,
             ],
+        }
+    }
+
+    pub(crate) const fn toolchain(self) -> Option<(JavaTool, TaskProperty)> {
+        match self {
+            Self::JavaCompile => Some((JavaTool::Javac, TaskProperty::JavaCompiler)),
+            Self::Javadoc => Some((JavaTool::Javadoc, TaskProperty::JavadocTool)),
+            Self::JavaExec => Some((JavaTool::Java, TaskProperty::JavaLauncher)),
+            Self::DefaultTask
+            | Self::Exec
+            | Self::Delete
+            | Self::Copy
+            | Self::Zip
+            | Self::Jar
+            | Self::CreateStartScripts
+            | Self::GenerateMavenPom
+            | Self::GenerateModuleMetadata
+            | Self::PublishToMavenRepository
+            | Self::PublishToMavenLocal => None,
         }
     }
 }

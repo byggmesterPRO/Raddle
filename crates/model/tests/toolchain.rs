@@ -1,17 +1,14 @@
-use std::{env::consts::EXE_EXTENSION, fs, iter, path::Path};
+use std::{error::Error, iter};
 
 use raddle_model::{JavaTool, Projects, StartParameter, load};
-use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
+use raddle_testing::{assert_fixture_snapshot, executables, indoc, unpack, without_os};
 
 const TASKS: [&str; 4] = [":compileJava", ":compileTestJava", ":javadoc", ":run"];
 
 fn render(fixture: &str, jdks: &[&str]) -> String {
     let dir = unpack(fixture).expect("fixture unpacks");
     let root = dunce::canonicalize(dir.path()).expect("fixture dir resolves");
-    jdks.iter()
-        .flat_map(|jdk| fs::read_dir(root.join(jdk).join("bin")).expect("bin lists").flatten())
-        .map(|entry| entry.path())
-        .for_each(|tool| fs::rename(&tool, tool.with_extension(EXE_EXTENSION)).expect("tool renames"));
+    executables(&root).expect("tools rename");
     let paths = jdks
         .iter()
         .map(|jdk| root.join(jdk).to_string_lossy().into_owned())
@@ -31,7 +28,7 @@ fn render(fixture: &str, jdks: &[&str]) -> String {
                 .filter(|&task| TASKS.contains(&tasks.path(task).as_ref()))
                 .map(|task| {
                     let found = build.toolchain(task).map_or_else(
-                        |unavailable| normalized_os(&unavailable.to_string()),
+                        |calculation| without_os(&error_chain(&calculation)),
                         |toolchain| toolchain.tool(JavaTool::Java).with_extension("").display().to_string(),
                     );
                     format!("{}: {found}\n", tasks.path(task))
@@ -40,7 +37,7 @@ fn render(fixture: &str, jdks: &[&str]) -> String {
                 .configurations()
                 .of(Projects::ROOT)
                 .find(|&id| build.configurations().get(id).name() == "compileClasspath")
-                .and_then(|id| build.target_jvm(id));
+                .map(|id| build.target_jvm(id).map_err(|calculation| without_os(&error_chain(&calculation))));
             toolchains.chain(iter::once(format!("compileClasspath jvm: {jvm:?}\n"))).collect()
         }
         Err(error) => format!("error: {error}"),
@@ -48,12 +45,11 @@ fn render(fixture: &str, jdks: &[&str]) -> String {
     out.replace(&*root.to_string_lossy(), "<root>").replace('\\', "/")
 }
 
-fn normalized_os(message: &str) -> String {
-    let os = message
-        .split_once("machine (")
-        .and_then(|(_, rest)| rest.split_once(')'))
-        .map_or("", |(os, _)| os);
-    message.replace(&format!("({os})"), "(<os>)")
+fn error_chain(error: &dyn Error) -> String {
+    iter::successors(Some(error), |&error| error.source())
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(" > ")
 }
 
 #[test]

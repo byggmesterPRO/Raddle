@@ -5,9 +5,8 @@ use strum::IntoStaticStr;
 use thiserror::Error;
 
 use super::{
-    Capabilities, JavaTool, Toolchain,
     config::{LEGACY_LANGUAGE_VERSION, UNSPECIFIED},
-    installation::Capability,
+    installation::{Capabilities, Capability, JavaTool, Toolchain},
     vendor::{KnownVendor, contains_ignoring_case},
 };
 

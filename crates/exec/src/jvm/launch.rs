@@ -19,7 +19,7 @@ pub fn command(
     (task, launch): (TaskId, &Launch),
     args: &[String],
 ) -> Result<(Process, PathBuf), ActionError> {
-    let java = toolchain(build, task, JavaTool::Java)?.tool(JavaTool::Java);
+    let java = toolchain(build, task)?.tool(JavaTool::Java);
     let classpath = entries(fingerprint::roots((build, session), dir, &launch.classpath)?)?;
     let mut process = Process::new(&java);
     process.args(&launch.jvm_args);

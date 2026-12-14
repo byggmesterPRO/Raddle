@@ -110,7 +110,7 @@ impl TypedProperties {
         self,
         task_type: Option<TaskType>,
         resolver: &impl Resolve,
-    ) -> Result<Option<Implementation>, Invalid> {
+    ) -> Result<(Option<Implementation>, Option<Spec>), Invalid> {
         let task_type = task_type.unwrap_or_else(|| {
             if self.command.is_some() {
                 TaskType::Exec
@@ -136,10 +136,11 @@ impl TypedProperties {
             launching,
             tools,
         } = self;
+        let toolchain = task_type.toolchain().and_then(|(tool, _)| tools.into_spec(tool));
         let missing = |property| Implementation::Invalid(MissingValue::new(task_type, property));
         let from = files(from, resolver)?;
         let action = |action| Implementation::Action(action);
-        Ok(match task_type {
+        let implementation = match task_type {
             TaskType::DefaultTask
             | TaskType::GenerateMavenPom
             | TaskType::GenerateModuleMetadata
@@ -181,7 +182,7 @@ impl TypedProperties {
                 (_, None) => missing(TaskProperty::DestinationDirectory),
                 (classpath, Some(destination)) => action(Action::JavaCompile(compile(
                     (source, classpath, destination),
-                    (options.unwrap_or_default(), tools.into_spec()),
+                    options.unwrap_or_default(),
                     resolver,
                 )?)),
             }),
@@ -190,17 +191,17 @@ impl TypedProperties {
                 classpath: files(classpath, resolver)?,
                 destination: FilePattern::path(destination_directory.unwrap_or_else(|| JAVADOC_DIRECTORY.to_owned())),
                 title: title.unwrap_or_else(|| resolver.api_title()),
-                toolchain: tools.into_spec(),
             }))),
-            TaskType::JavaExec => Some(launching.java_exec(files(classpath, resolver)?, tools.into_spec())),
+            TaskType::JavaExec => Some(launching.java_exec(files(classpath, resolver)?)),
             TaskType::CreateStartScripts => Some(launching.start_scripts(files(classpath, resolver)?)),
-        })
+        };
+        Ok((implementation, toolchain))
     }
 }
 
 fn compile(
     (source, classpath, destination): (Patterns, Notations, String),
-    (options, toolchain): (OptionsFile, Option<Spec>),
+    options: OptionsFile,
     resolver: &impl Resolve,
 ) -> Result<Compile, Unresolved> {
     let OptionsFile {
@@ -220,7 +221,6 @@ fn compile(
         arguments: compiler_args.unwrap_or_default(),
         release,
         compatibility: resolver.compatibility(),
-        toolchain,
     })
 }
 
@@ -270,10 +270,11 @@ pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, R
         launching,
         tools,
     };
+    let (implementation, toolchain) = typed.into_implementation(task_type, resolver)?;
     let spec = TaskSpec {
         description: description.map(Cow::Owned),
         group: group.map(Cow::Owned),
-        implementation: typed.into_implementation(task_type, resolver)?,
+        implementation,
         inputs: patterns(Some(inputs), resolver)?,
         sources: patterns(Some(sources), resolver)?,
         outputs,
@@ -282,6 +283,7 @@ pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, R
         only_if,
         cacheable,
         timeout,
+        toolchain,
     };
     let references: EnumMap<Relation, Vec<Reference>> =
         EnumMap::from_array([depends_on, must_run_after, should_run_after, finalized_by]);

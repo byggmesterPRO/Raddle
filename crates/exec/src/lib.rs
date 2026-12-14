@@ -22,7 +22,7 @@ use config::STATE_DIR;
 use console::Console;
 pub use console::LogLevel;
 use error::Warning;
-pub use error::{ActionError, BuildFailure, Calculation, Exited, HistoryError, Stalled, TaskFailure};
+pub use error::{ActionError, BuildFailure, Exited, HistoryError, Stalled, TaskFailure};
 use history::{Entry, Files, History};
 pub use outcome::{Outcome, Summary};
 

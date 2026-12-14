@@ -174,7 +174,7 @@ impl Declared {
             .collect();
         let requests = tasks
             .ids()
-            .filter_map(|task| Some((tasks.project(task), tasks.spec(task).toolchain()?.1)));
+            .filter_map(|task| Some((tasks.project(task), tasks.spec(task).toolchain()?.2)));
         let toolchains = Toolchains::resolve(specs, requests, properties);
         Ok((tasks, publications, toolchains))
     }

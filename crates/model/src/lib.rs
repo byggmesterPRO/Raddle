@@ -28,14 +28,15 @@ pub use dependency::{
 };
 pub use error::{CatalogError, LoadError, LoadErrorKind, MissingValue, NotationError, ReferenceError};
 pub(crate) use java::{Compatibility, JavaVersion, Toolchains};
-pub use java::{Compile, Javadoc, Language, Launch, StartScripts};
+pub use java::{Calculation, Compile, Javadoc, Language, Launch, StartScripts};
 pub use load::load;
 pub use project::{
     Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties, project_property,
 };
 pub use publishing::{Component, Coordinates, Publication, Publications, PublishingRepository, RepositoryRoot};
 pub use raddle_option::{Argument, Builtin, OptionError, TaskOption, Token};
-pub use raddle_toolchain::{JavaTool, Spec, Toolchain, Unavailable};
+pub use raddle_toolchain::{JavaTool, Toolchain};
+use raddle_toolchain::Spec;
 pub use resolution::{
     CapabilityRule, CapabilitySelect, ComponentRequest, FailOn, LockMode, Locking, ResolutionStrategy, SelectionRule,
     Strategies,
@@ -94,18 +95,19 @@ impl Build {
         &self.properties
     }
 
-    pub fn toolchain(&self, task: TaskId) -> Result<&Toolchain, Unavailable> {
-        let request = self.tasks.spec(task).toolchain().unwrap_or((JavaTool::Java, None));
-        self.toolchains.find(self.tasks.project(task), request)
+    pub fn toolchain(&self, task: TaskId) -> Result<&Toolchain, Calculation> {
+        let request = self.tasks.spec(task).toolchain();
+        self.toolchains.find((self.tasks.project(task), self.tasks.path(task)), request)
     }
 
-    #[must_use]
-    pub fn target_jvm(&self, configuration: ConfigurationId) -> Option<u32> {
-        let task = self.configurations.get(configuration).target_jvm?;
-        let Work::Action(Action::JavaCompile(compile)) = self.tasks.spec(task).work() else {
-            return None;
+    pub fn target_jvm(&self, configuration: ConfigurationId) -> Result<Option<u32>, Calculation> {
+        let Some(task) = self.configurations.get(configuration).target_jvm else {
+            return Ok(None);
         };
-        compile.language(self.toolchain(task).ok()?).map(Language::target_jvm)
+        let Work::Action(Action::JavaCompile(compile)) = self.tasks.spec(task).work() else {
+            return Ok(None);
+        };
+        Ok(compile.language(self.toolchain(task)?).map(Language::target_jvm))
     }
 
     #[must_use]
