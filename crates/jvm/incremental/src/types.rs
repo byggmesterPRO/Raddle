@@ -7,9 +7,7 @@ pub(crate) fn descriptor(text: &str) -> impl Iterator<Item = &str> {
 
 pub(crate) fn object(name: &str) -> impl Iterator<Item = &str> {
     let array = name.starts_with('[');
-    descriptor(name)
-        .filter(move |_| array)
-        .chain(Some(name).filter(|_| !array))
+    descriptor(name).filter(move |_| array).chain((!array).then_some(name))
 }
 
 pub(crate) fn signature(text: &str) -> impl Iterator<Item = &str> {

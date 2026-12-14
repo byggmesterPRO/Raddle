@@ -152,7 +152,11 @@ pub fn setup(context: (&Build, &Session), dir: &Path, task: TaskId, compile: &Co
     let Some(language) = compile.language(toolchain) else {
         return Err(ActionError::ToolchainVersion { home: javac });
     };
-    if let Some(reason) = compile.arguments.iter().find_map(|argument| rejected(argument, language)) {
+    if let Some(reason) = compile
+        .arguments
+        .iter()
+        .find_map(|argument| rejected(argument, language))
+    {
         return Err(ActionError::CompilerArguments(reason));
     }
     let destination = created(dir.join(compile.destination.as_ref()))?;

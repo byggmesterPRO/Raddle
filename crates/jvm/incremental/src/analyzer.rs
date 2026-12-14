@@ -21,6 +21,7 @@ pub struct Analyzer<'a> {
     names: Names<'a>,
     scratch: Bump,
     label: String,
+    failure: Option<Cause<'a>>,
 }
 
 impl<'a> Analyzer<'a> {
@@ -30,6 +31,7 @@ impl<'a> Analyzer<'a> {
             names: Names::new(arena),
             scratch: Bump::new(),
             label: String::new(),
+            failure: None,
         }
     }
 
@@ -42,13 +44,20 @@ impl<'a> Analyzer<'a> {
             .iter()
             .rev()
             .filter(|entry| entry.exists())
-            .fold(ClassSet::default(), |merged, entry| merged.shadowed_by(self.analyze(entry, true)))
+            .fold(ClassSet::default(), |merged, entry| {
+                merged.shadowed_by(self.analyze(entry, true))
+            })
     }
 
     fn analyze(&mut self, set: &Path, abi: bool) -> ClassSet<'a> {
         let mut accumulator = Accumulator::default();
         let jar = set.extension().is_some_and(|extension| extension == JAR_EXTENSION);
-        let visited = if jar { self.jar(set, &mut accumulator, abi) } else { Ok(()) }.and_then(|()| {
+        let visited = if jar {
+            self.jar(set, &mut accumulator, abi)
+        } else {
+            Ok(())
+        }
+        .and_then(|()| {
             if set.is_dir() {
                 self.directory(set, &mut accumulator, abi)
             } else {
@@ -56,9 +65,9 @@ impl<'a> Analyzer<'a> {
             }
         });
         if visited.is_err() {
-            accumulator.fail(Cause::Unanalyzable(self.names.intern(&set.to_string_lossy())));
+            self.failure = Some(Cause::Unanalyzable(self.names.intern(&set.to_string_lossy())));
         }
-        accumulator.finish()
+        accumulator.finish(self.failure.take())
     }
 
     fn jar(&mut self, jar: &Path, accumulator: &mut Accumulator<'a>, abi: bool) -> io::Result<()> {
@@ -91,7 +100,13 @@ impl<'a> Analyzer<'a> {
         })
     }
 
-    fn class(&mut self, mut reader: impl Read, size: u64, accumulator: &mut Accumulator<'a>, abi: bool) -> io::Result<()> {
+    fn class(
+        &mut self,
+        mut reader: impl Read,
+        size: u64,
+        accumulator: &mut Accumulator<'a>,
+        abi: bool,
+    ) -> io::Result<()> {
         self.scratch.reset();
         let scratch = &self.scratch;
         let size = (size <= CLASS_SIZE_LIMIT)
@@ -104,7 +119,7 @@ impl<'a> Analyzer<'a> {
         let digest = *blake3::hash(bytes).as_bytes();
         match visitor::analyze(bytes, scratch) {
             Some(class) => accumulator.add(&mut self.names, &class, digest, abi),
-            None => accumulator.fail(Cause::Unanalyzable(self.names.intern(&self.label))),
+            None => self.failure = Some(Cause::Unanalyzable(self.names.intern(&self.label))),
         }
         Ok(())
     }

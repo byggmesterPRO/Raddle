@@ -15,6 +15,8 @@ pub(crate) type Dependents<'a> = Result<Classes<'a>, Cause<'a>>;
 
 pub(crate) type Located<'a> = (&'a str, &'a str);
 
+type Tables<'a> = (FxHashMap<&'a str, Cow<'a, [u64]>>, FxHashMap<&'a str, &'a str>);
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Classes<'a> {
     #[serde(borrow)]
@@ -55,7 +57,7 @@ impl<'a> Classes<'a> {
 impl<'a> ClassSet<'a> {
     pub(crate) fn new(
         (hashes, dependents): (FxHashMap<&'a str, Digest>, FxHashMap<&'a str, Dependents<'a>>),
-        (constants, origins): (FxHashMap<&'a str, Cow<'a, [u64]>>, FxHashMap<&'a str, &'a str>),
+        (constants, origins): Tables<'a>,
         cause: Option<Cause<'a>>,
     ) -> Self {
         Self {
@@ -118,7 +120,10 @@ impl<'a> ClassSet<'a> {
             Some(Err(cause)) => Err(*cause),
             Some(Ok(found)) => {
                 found.private.iter().for_each(|&class| visit(Access::Private, class));
-                found.accessible.iter().for_each(|&class| visit(Access::Accessible, class));
+                found
+                    .accessible
+                    .iter()
+                    .for_each(|&class| visit(Access::Accessible, class));
                 Ok(())
             }
             None => Ok(()),
@@ -126,10 +131,7 @@ impl<'a> ClassSet<'a> {
     }
 
     pub(crate) fn constants(&self, class: &str) -> &[u64] {
-        self.constants
-            .get(class)
-            .map(|constants| &**constants)
-            .unwrap_or_default()
+        self.constants.get(class).map_or(&[][..], |constants| &**constants)
     }
 
     pub(crate) fn sourced<'s>(&'s self, (prefix, stem): Located<'s>) -> impl Iterator<Item = &'a str> + 's {
@@ -163,7 +165,11 @@ impl<'a> ClassSet<'a> {
             return Err(cause);
         }
         let mut changed = Set::default();
-        for &added in self.hashes.keys().filter(|class| !previous.hashes.contains_key(**class)) {
+        for &added in self
+            .hashes
+            .keys()
+            .filter(|class| !previous.hashes.contains_key(**class))
+        {
             self.dependents(added, |_, _| {})?;
             if added.ends_with(PACKAGE_INFO) {
                 changed.insert(added);
@@ -199,7 +205,12 @@ impl<'a> ClassSet<'a> {
             }
         });
         let mut pending = Vec::new();
-        pending.extend(dependents.iter().filter(|(_, found)| found.is_err()).map(|(&class, _)| class));
+        pending.extend(
+            dependents
+                .iter()
+                .filter(|(_, found)| found.is_err())
+                .map(|(&class, _)| class),
+        );
         pending.extend(hashes.keys().copied().filter(|class| class.ends_with(PACKAGE_INFO)));
         pending.extend(output.dependents.keys().copied());
         let mut used = Set::default();

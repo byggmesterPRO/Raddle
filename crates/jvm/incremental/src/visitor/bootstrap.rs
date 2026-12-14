@@ -4,6 +4,11 @@ use super::{
     Visitor,
 };
 
+pub(super) enum Described<'s> {
+    Class(&'s str),
+    Other,
+}
+
 impl<'s> Visitor<'s> {
     pub(super) fn pooled(&mut self) -> Option<()> {
         let pool = self.pool;
@@ -15,13 +20,13 @@ impl<'s> Visitor<'s> {
                     let bootstrap = entry.index()?;
                     let described = entry.index()?;
                     match self.described(bootstrap)? {
-                        Some(name) => self.dotted(name),
-                        None if tag == INVOKE_DYNAMIC => {
+                        Described::Class(name) => self.dotted(name),
+                        Described::Other if tag == INVOKE_DYNAMIC => {
                             let mut signature = pool.entry(described, NAME_AND_TYPE)?;
                             signature.skip(INDEX_SIZE)?;
                             self.descriptor(Access::Private, pool.utf8(signature.index()?)?);
                         }
-                        None => {}
+                        Described::Other => {}
                     }
                 }
                 _ => {}
@@ -32,8 +37,13 @@ impl<'s> Visitor<'s> {
 
     pub(super) fn dotted(&mut self, name: &str) {
         let name = ArenaString::from_iter_in(
-            name.chars()
-                .map(|character| if character == BINARY_SEPARATOR { PACKAGE_SEPARATOR } else { character }),
+            name.chars().map(|character| {
+                if character == BINARY_SEPARATOR {
+                    PACKAGE_SEPARATOR
+                } else {
+                    character
+                }
+            }),
             self.arena,
         )
         .into_bump_str();
@@ -52,18 +62,18 @@ impl<'s> Visitor<'s> {
         Some(methods.into_bump_slice())
     }
 
-    pub(super) fn described(&self, bootstrap: usize) -> Option<Option<&'s str>> {
+    pub(super) fn described(&self, bootstrap: usize) -> Option<Described<'s>> {
         let mut methods = *self.bootstrap.get(bootstrap)?;
         let method = methods.index()?;
         if methods.index()? != 2 || !self.handle(method, CONSTANT_BOOTSTRAPS_INVOKE)? {
-            return Some(None);
+            return Some(Described::Other);
         }
         let described = methods.index()?;
         let name = methods.index()?;
         if !self.handle(described, CLASS_DESC_OF)? {
-            return Some(None);
+            return Some(Described::Other);
         }
-        Some(self.pool.named(name, STRING))
+        Some(self.pool.named(name, STRING).map_or(Described::Other, Described::Class))
     }
 
     pub(super) fn handle(&self, index: usize, (reference, owner, name, descriptor): Member) -> Option<bool> {

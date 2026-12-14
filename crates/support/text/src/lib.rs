@@ -9,9 +9,7 @@ use std::{
 use rustc_hash::FxHashSet;
 use smallvec::SmallVec;
 
-use config::{
-    CHILD, CHILD_INDENT, HEADING_RULE, HOUR, LAST_CHILD, LAST_CHILD_INDENT, MINUTE, OMITTED, SECOND, SECONDS, SEEN,
-};
+use config::{CHILD, CHILD_INDENT, HEADING_RULE, HOUR, LAST_CHILD, LAST_CHILD_INDENT, MINUTE, OMITTED, SECOND, SEEN};
 
 pub fn prefixed(value: impl Display, prefix: &str) -> impl Display {
     fmt::from_fn(move |f| write!(Prefix { out: f, prefix }, "{value}"))
@@ -171,19 +169,5 @@ pub fn terse(duration: Duration) -> impl Display {
                 let gap = if index > 0 { " " } else { "" };
                 write!(f, "{gap}{value}{unit}")
             })
-    })
-}
-
-#[must_use]
-pub fn verbose(duration: Duration) -> impl Display {
-    let millis = duration.as_millis();
-    fmt::from_fn(move |f| {
-        if millis > HOUR {
-            write!(f, "{} hrs ", millis / HOUR)?;
-        }
-        if millis > MINUTE {
-            write!(f, "{} mins ", (millis % HOUR) / MINUTE)?;
-        }
-        write!(f, "{:?} secs", (millis % MINUTE) as f64 / SECONDS)
     })
 }

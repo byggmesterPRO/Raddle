@@ -3,20 +3,13 @@ use std::path::{Path, PathBuf};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
-    Cause, Digest, analysis,
+    Cause, Digest, Source, analysis,
     cause::Change,
     class_set::{ClassSet, Located, Set, located},
     config::{
-        CLASS_EXTENSION, HEADER_EXTENSION, HEADER_SEPARATOR, INNER_CLASS_SEPARATOR, JAVA_EXTENSION,
-        PACKAGE_SEPARATOR,
+        CLASS_EXTENSION, HEADER_EXTENSION, HEADER_SEPARATOR, INNER_CLASS_SEPARATOR, JAVA_EXTENSION, PACKAGE_SEPARATOR,
     },
 };
-
-#[derive(Debug, Clone, Copy)]
-pub struct Source<'a> {
-    pub(crate) relative: &'a str,
-    pub(crate) digest: Digest,
-}
 
 #[derive(Debug)]
 pub struct Recompilation<'a> {
@@ -24,13 +17,6 @@ pub struct Recompilation<'a> {
     stems: FxHashSet<Located<'a>>,
     output: ClassSet<'a>,
     classpath: ClassSet<'a>,
-}
-
-impl<'a> Source<'a> {
-    #[must_use]
-    pub const fn new(relative: &'a str, digest: Digest) -> Self {
-        Self { relative, digest }
-    }
 }
 
 pub(crate) fn recompile<'a>(

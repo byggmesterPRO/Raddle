@@ -2335,6 +2335,7 @@ name = "raddle-exec"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "bumpalo",
  "command-group",
  "crossbeam-channel",
  "derive_more",
@@ -2352,6 +2353,7 @@ dependencies = [
  "raddle-copy",
  "raddle-deps",
  "raddle-help",
+ "raddle-java-incremental",
  "raddle-model",
  "raddle-plan",
  "raddle-publish",
@@ -2383,6 +2385,20 @@ dependencies = [
  "raddle-testing",
  "raddle-text",
  "smallvec",
+ "zip",
+]
+
+[[package]]
+name = "raddle-java-incremental"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "bumpalo",
+ "postcard",
+ "raddle-testing",
+ "rustc-hash",
+ "serde",
+ "walkdir",
  "zip",
 ]
 
