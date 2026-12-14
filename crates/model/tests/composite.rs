@@ -18,15 +18,15 @@ fn render(fixture: &str) -> String {
                 let name = projects.name(id);
                 format!("{} ({}) name={name} group={group} root={root}\n", projects.path(id), projects.display(id))
             });
-            let tasks = build.tasks().ids().map(|task| {
+            let container = build.tasks();
+            let tasks = container.ids().map(|task| {
                 let related = Relation::iter().flat_map(|relation| {
-                    build
-                        .tasks()
+                    container
                         .related(task, relation)
                         .iter()
-                        .map(move |&other| format!(" {relation:?}={}", build.tasks().path(other)))
+                        .map(move |&other| format!(" {relation:?}={}", container.path(other)))
                 });
-                format!("{}{}\n", build.tasks().path(task), related.collect::<String>())
+                format!("{}{}\n", container.path(task), related.collect::<String>())
             });
             format!("current: {}\n", projects.path(current)) + &builds.chain(listed).chain(tasks).collect::<String>()
         }

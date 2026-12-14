@@ -3,7 +3,7 @@ use std::{
     path::MAIN_SEPARATOR,
 };
 
-use raddle_model::{Build, Builtin, Path, ProjectId, SEPARATOR};
+use raddle_model::{Build, Builtin, Path, ProjectId, Projects, SEPARATOR};
 use raddle_text::{capitalized, forest, heading, tree};
 use smallvec::SmallVec;
 
@@ -36,7 +36,10 @@ pub fn report(out: &mut impl Write, build: &Build, project: ProjectId) -> fmt::R
     if !located.is_empty() {
         out.write_str("\nProject locations:\n\n")?;
     }
-    let root = projects.build_root(project);
+    let root = projects
+        .included_builds()
+        .find(|&build| projects.is_within(project, build))
+        .unwrap_or(Projects::ROOT);
     located.iter().try_for_each(|&id| {
         let relative = projects.dir(id).strip_prefix(projects.dir(root)).unwrap_or_else(|_| projects.dir(id));
         writeln!(out, "{} - {MAIN_SEPARATOR}{}", projects.display(id), relative.display())

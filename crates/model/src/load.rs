@@ -23,8 +23,8 @@ mod strategy;
 use apply::TaskFiles;
 use catalog::CatalogFile;
 use dependencies::DependencyFile;
-use file::{BuildFile, PublishingFile, SettingsFile};
-use init::{Init, Loaded, resolved};
+use file::{BuildFile, PublishingFile, SettingsFile, resolved};
+use init::{Init, Loaded};
 use plugin::{BaseFile, Convention, Feature, Plugin, extension};
 use toml::Spanned;
 
@@ -120,8 +120,7 @@ fn layout(start: &FsPath) -> Result<project::Layout, LoadError> {
         }
         .into());
     }
-    let (main, included) = file::definitions(root, settings.map_or_default(|(_, settings)| settings))?;
-    project::Layout::new(main, included)?.checked()
+    file::layout(root, settings.map_or_default(|(_, settings)| settings))?.checked()
 }
 
 #[derive(Default)]

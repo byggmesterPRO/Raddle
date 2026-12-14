@@ -1,13 +1,11 @@
-use std::path::{Path as FsPath, PathBuf};
+use std::path::{Component, Path as FsPath, PathBuf};
 
 use serde::Deserialize;
 
 use super::{
-    Include, IncludedBuildError, LoadError, Name, Path, Project,
+    Include, IncludedBuildError, Layout, LoadError, Name, Path, Project,
     config::{BUILD_SRC, SETTINGS_FILE},
-    name,
-    project::Definition,
-    read, resolved,
+    name, read,
 };
 
 #[derive(Debug, Default, Deserialize)]
@@ -34,13 +32,13 @@ struct ConfiguredBuildFile {
     name: Option<String>,
 }
 
-pub fn definitions(root: &FsPath, settings: SettingsFile) -> Result<(Definition, Vec<Definition>), LoadError> {
+pub fn layout(root: &FsPath, settings: SettingsFile) -> Result<Layout, LoadError> {
     let SettingsFile {
         name,
         include,
         include_build,
     } = settings;
-    let main = Definition::new(Path::ROOT, root.to_path_buf(), root_name(root, name)?, include);
+    let main = (Path::ROOT, root.to_path_buf(), root_name(root, name)?, include);
     let registered = include_build
         .into_iter()
         .try_fold(Vec::new(), |builds, file| register(root, builds, file))?;
@@ -50,10 +48,10 @@ pub fn definitions(root: &FsPath, settings: SettingsFile) -> Result<(Definition,
             let settings = read::<SettingsFile>(&dir.join(SETTINGS_FILE))?;
             let SettingsFile { name, include, .. } = settings.map_or_default(|(_, settings)| settings);
             let name = root_name(&dir, name)?;
-            Ok(Definition::new(path, dir, name, include))
+            Ok((path, dir, name, include))
         })
         .collect::<Result<_, LoadError>>()?;
-    Ok((main, included))
+    Layout::new(main, included)
 }
 
 fn register(root: &FsPath, mut builds: Registered, file: IncludedBuildFile) -> Result<Registered, LoadError> {
@@ -70,8 +68,8 @@ fn register(root: &FsPath, mut builds: Registered, file: IncludedBuildFile) -> R
         return Err(IncludedBuildError::ReservedName(dir).into());
     }
     let path = Path::ROOT.child(&name);
-    if let Some((_, existing)) = builds.iter().find(|(known, _)| *known == path) {
-        let existing = existing.to_path_buf();
+    if let Some(same) = builds.iter().position(|(known, _)| *known == path) {
+        let (_, existing) = builds.swap_remove(same);
         return Err(IncludedBuildError::SamePath { dir, path, existing }.into());
     }
     if !dir.exists() {
@@ -98,4 +96,20 @@ fn root_name(dir: &FsPath, name: Option<Name<Project>>) -> Result<String, LoadEr
 
 fn file_name(dir: &FsPath) -> String {
     dir.file_name().map_or_default(|name| name.to_string_lossy().into_owned())
+}
+
+pub fn resolved(current: &FsPath, script: &FsPath) -> PathBuf {
+    current
+        .join(script)
+        .components()
+        .fold(PathBuf::new(), |mut normal, component| {
+            match component {
+                Component::CurDir => {}
+                Component::ParentDir => {
+                    normal.pop();
+                }
+                Component::Prefix(_) | Component::RootDir | Component::Normal(_) => normal.push(component),
+            }
+            normal
+        })
 }

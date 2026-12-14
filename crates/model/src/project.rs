@@ -7,11 +7,10 @@ use std::{
 use raddle_rows::Rows;
 use typed_index_collections::{TiSlice, TiVec};
 
-mod definition;
+mod layout;
 mod project_property;
 mod properties;
 
-pub use definition::Definition;
 pub use project_property::{project_properties, project_property};
 pub use properties::{Network, Properties, Property, Scope, StartParameter, Writes};
 
@@ -91,8 +90,7 @@ impl Projects {
         self.parent[id]
     }
 
-    #[must_use]
-    pub fn build_root(&self, id: ProjectId) -> ProjectId {
+    pub(crate) fn build_root(&self, id: ProjectId) -> ProjectId {
         iter::successors(Some(id), |&project| self.parent[project])
             .last()
             .unwrap_or(id)
@@ -123,6 +121,8 @@ impl Projects {
 
 type Located = BTreeMap<(usize, Path), PathBuf>;
 
+type Settings = (Path, PathBuf, String, Vec<Include>);
+
 #[derive(Debug)]
 pub struct Layout {
     root_name: String,
@@ -132,12 +132,15 @@ pub struct Layout {
 }
 
 impl Layout {
-    pub(crate) fn new(main: Definition, included: Vec<Definition>) -> Result<Self, LoadError> {
+    pub(crate) fn new(
+        main: (Path, PathBuf, String, Vec<Include>),
+        included: Vec<(Path, PathBuf, String, Vec<Include>)>,
+    ) -> Result<Self, LoadError> {
         let mut located = Located::new();
-        let (_, root_name) = main.locate(&mut located)?;
+        let (_, root_name) = layout::locate(main, &mut located)?;
         let included = included
             .into_iter()
-            .map(|definition| definition.locate(&mut located))
+            .map(|settings| layout::locate(settings, &mut located))
             .collect::<Result<Vec<_>, _>>()?;
         let (path, dir): (TiVec<ProjectId, Path>, TiVec<ProjectId, PathBuf>) =
             located.into_iter().map(|((_, path), dir)| (path, dir)).unzip();

@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeMap,
     fs, iter, mem,
-    path::{Component, Path as FsPath, PathBuf},
+    path::{Path as FsPath, PathBuf},
 };
 
 use serde::Deserialize;
@@ -14,7 +14,7 @@ use super::{
     dependencies::RepositoryFile,
     duplicate,
     plugin::{self, BaseFile, PluginRequest, applying},
-    read,
+    read, resolved,
 };
 
 #[derive(Debug, Deserialize)]
@@ -142,22 +142,6 @@ impl Loaded {
     pub fn take_properties(&mut self) -> BTreeMap<String, String> {
         mem::take(&mut self.properties)
     }
-}
-
-pub fn resolved(current: &FsPath, script: &FsPath) -> PathBuf {
-    current
-        .join(script)
-        .components()
-        .fold(PathBuf::new(), |mut normal, component| {
-            match component {
-                Component::CurDir => {}
-                Component::ParentDir => {
-                    normal.pop();
-                }
-                Component::Prefix(_) | Component::RootDir | Component::Normal(_) => normal.push(component),
-            }
-            normal
-        })
 }
 
 fn validated(script: &FsPath) -> Result<(), LoadError> {

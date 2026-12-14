@@ -7,7 +7,7 @@ mod split;
 pub use application::ApplicationFile;
 pub use notation::Unresolved;
 pub use publishing::{Publishing, PublishingFile, publications};
-pub use settings::{SettingsFile, definitions};
+pub use settings::{SettingsFile, layout, resolved};
 pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
@@ -35,9 +35,9 @@ use super::{
         TaskType,
     },
     plugin::{BaseFile, PluginRequest},
-    project::{Definition, implicit_group},
+    project::{Layout, implicit_group},
     publishing::{Component, Identity, Publication, Publications, PublishingRepository, RepositoryRoot},
-    read, resolved,
+    read,
     task::{Implementation, OnlyIf},
 };
 
