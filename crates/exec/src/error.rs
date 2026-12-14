@@ -4,7 +4,7 @@ use derive_more::From;
 use miette::Diagnostic;
 use raddle_copy::CopyError;
 use raddle_deps::ResolveError;
-use raddle_model::{MissingValue, Path};
+use raddle_model::{Calculation, MissingValue, Path};
 use raddle_publish::PublishError;
 use thiserror::Error;
 
@@ -83,8 +83,8 @@ pub enum ActionError {
     CompilerArguments(&'static str),
     #[error("{0}")]
     Report(String),
-    #[error("Could not find a Java installation: set JAVA_HOME or put javac on the PATH.")]
-    NoToolchain,
+    #[error("Error while evaluating property '{}' of task '{}'.", .0.property(), .0.task())]
+    Toolchain(#[source] Calculation),
     #[error("Could not determine the Java version of '{}'.", .home.display())]
     ToolchainVersion { home: PathBuf },
     #[error("Could not create directory '{}'.", .path.display())]

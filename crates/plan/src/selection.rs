@@ -1,6 +1,6 @@
 use fixedbitset::FixedBitSet;
 use itertools::Itertools;
-use raddle_model::{Build, OptionError, Path, ProjectId, Projects, SEPARATOR, TaskId};
+use raddle_model::{Build, OptionError, Path, ProjectId, Projects, SEPARATOR, TaskId, allprojects};
 
 use super::{
     config::{CONFIGURATION, CONFIGURATIONS},
@@ -72,11 +72,12 @@ impl<'a> Selector<'a> {
     fn child(&self, project: ProjectId, name: &str, request: Request) -> Result<ProjectId, PlanError> {
         let projects = self.build.projects();
         let children = || {
-            let builds = (project == Projects::ROOT).then(|| projects.included_builds());
+            let builds = (project == Projects::ROOT).then(|| self.build.included_builds());
             builds
                 .into_iter()
                 .flatten()
-                .chain(projects.children(project).iter().copied())
+                .chain(projects.children(project))
+                .copied()
                 .map(|child| (projects.path(child).name().unwrap_or_default(), child))
         };
         if let Some((_, child)) = children().find(|(child, _)| *child == name) {
@@ -89,10 +90,11 @@ impl<'a> Selector<'a> {
 
     fn tasks(&self, scope: Scope, name: &str, request: Request) -> Result<Vec<TaskId>, PlanError> {
         let tasks = self.build.tasks();
+        let members = scope.members(self.build.projects());
         let in_scope = || {
             tasks
                 .ids()
-                .filter(|&task| scope.contains(self.build.projects(), tasks.project(task)))
+                .filter(|&task| members.contains(tasks.project(task).into()))
         };
         let named = |name: &str| {
             let owner = scope.project();
@@ -152,10 +154,11 @@ impl Scope {
         }
     }
 
-    fn contains(self, projects: &Projects, project: ProjectId) -> bool {
+    fn members(self, projects: &Projects) -> FixedBitSet {
+        let within = |id| projects.children(id);
         match self {
-            Self::Project(owner) => project == owner,
-            Self::Subprojects(ancestor) => projects.is_within(project, ancestor),
+            Self::Project(owner) => FixedBitSet::from_iter([usize::from(owner)]),
+            Self::Subprojects(ancestor) => allprojects(ancestor, within).map(usize::from).collect(),
         }
     }
 }

@@ -66,13 +66,22 @@ pub fn files_in<'b>(
     configuration: ConfigurationId,
     session: &Session,
 ) -> Result<Vec<File<'b>>, ResolveError> {
+    let display = || {
+        build
+            .configurations()
+            .get(configuration)
+            .display(build.projects())
+            .to_string()
+    };
     if !build.configurations().get(configuration).is_resolvable() {
         return Err(ResolveError::Unresolvable {
-            configuration: build
-                .configurations()
-                .get(configuration)
-                .display(build.projects())
-                .to_string(),
+            configuration: display(),
+        });
+    }
+    if let Err(source) = build.target_jvm(configuration) {
+        return Err(ResolveError::Toolchain {
+            configuration: display(),
+            source,
         });
     }
     let arena = Arena::new();

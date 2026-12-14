@@ -2380,6 +2380,7 @@ dependencies = [
  "raddle-rows",
  "raddle-testing",
  "raddle-text",
+ "raddle-toolchain",
  "regex",
  "serde",
  "strum",
@@ -2459,6 +2460,21 @@ version = "0.1.0"
 dependencies = [
  "rustc-hash",
  "smallvec",
+]
+
+[[package]]
+name = "raddle-toolchain"
+version = "0.1.0"
+dependencies = [
+ "dunce",
+ "enum-map",
+ "insta",
+ "itertools",
+ "raddle-testing",
+ "serde",
+ "strum",
+ "thiserror",
+ "toml",
 ]
 
 [[package]]

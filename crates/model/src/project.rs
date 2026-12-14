@@ -15,12 +15,14 @@ pub use project_property::{project_properties, project_property};
 pub use properties::{Network, Properties, Property, Scope, StartParameter, Writes};
 
 use super::{
-    Build, LoadError, LoadErrorKind, Path, ProjectId, Publications, ReferenceError,
+    Build, LoadError, LoadErrorKind, Path, ProjectId, ReferenceError,
     config::{self, BUILD_SRC, GROUP_SEPARATOR, SEPARATOR},
     name::{Include, NameError},
 };
 
 type Included = Vec<(ProjectId, String)>;
+
+type Modules = TiVec<ProjectId, (String, String)>;
 
 #[derive(Debug)]
 pub struct Projects {
@@ -31,7 +33,6 @@ pub struct Projects {
     parent: TiVec<ProjectId, Option<ProjectId>>,
     children: Rows<ProjectId, ProjectId>,
     default_tasks: Rows<ProjectId, String>,
-    rules: Rows<ProjectId, &'static str>,
     status: TiVec<ProjectId, &'static str>,
 }
 
@@ -47,8 +48,7 @@ impl Projects {
         &self.path[id]
     }
 
-    #[must_use]
-    pub fn name(&self, id: ProjectId) -> &str {
+    fn name(&self, id: ProjectId) -> &str {
         name(&self.path[id], id, (&self.root_name, &self.included))
     }
 
@@ -65,11 +65,7 @@ impl Projects {
     pub(crate) fn find(&self, from: ProjectId, path: Path) -> Result<ProjectId, ReferenceError> {
         let root = self.build_root(from);
         let build = &self.path[root];
-        let path = if path.is_absolute() {
-            identity(build, path)
-        } else {
-            self.path[from].absolute(path)
-        };
+        let path = identity(if path.is_absolute() { build } else { &self.path[from] }, path);
         let found = find(&self.path, &path).filter(|&project| self.build_root(project) == root);
         found.ok_or_else(|| {
             let local = Path::parse(&format!("{SEPARATOR}{}", path.relative_to(build)));
@@ -77,27 +73,18 @@ impl Projects {
         })
     }
 
-    #[must_use]
-    pub fn rules(&self, id: ProjectId) -> &[&'static str] {
-        self.rules.get(id)
-    }
-
-    pub(crate) fn status(&self, id: ProjectId) -> &'static str {
+    fn status(&self, id: ProjectId) -> &'static str {
         self.status[id]
     }
 
-    pub(crate) fn parent(&self, id: ProjectId) -> Option<ProjectId> {
+    fn parent(&self, id: ProjectId) -> Option<ProjectId> {
         self.parent[id]
     }
 
-    pub(crate) fn build_root(&self, id: ProjectId) -> ProjectId {
+    fn build_root(&self, id: ProjectId) -> ProjectId {
         iter::successors(Some(id), |&project| self.parent[project])
             .last()
             .unwrap_or(id)
-    }
-
-    pub fn included_builds(&self) -> impl Iterator<Item = ProjectId> {
-        self.included.iter().map(|&(root, _)| root)
     }
 
     #[must_use]
@@ -105,8 +92,7 @@ impl Projects {
         self.children.get(id)
     }
 
-    #[must_use]
-    pub fn is_within(&self, id: ProjectId, ancestor: ProjectId) -> bool {
+    fn is_within(&self, id: ProjectId, ancestor: ProjectId) -> bool {
         iter::successors(Some(id), |&project| self.parent[project]).any(|project| project == ancestor)
     }
 
@@ -182,9 +168,8 @@ impl Layout {
     pub(crate) fn into_projects(
         self,
         default_tasks: TiVec<ProjectId, Vec<String>>,
-        rules: TiVec<ProjectId, Vec<&'static str>>,
         status: TiVec<ProjectId, &'static str>,
-    ) -> Projects {
+    ) -> (Projects, Vec<ProjectId>, Modules) {
         let Self {
             root_name,
             included,
@@ -206,7 +191,8 @@ impl Layout {
                 .iter_enumerated()
                 .filter_map(|(child, &parent)| Some((parent?, child))),
         );
-        Projects {
+        let roots = included.iter().map(|&(root, _)| root).collect();
+        let projects = Projects {
             root_name,
             included,
             path,
@@ -214,24 +200,40 @@ impl Layout {
             parent,
             children,
             default_tasks: default_tasks.into_iter().collect(),
-            rules: rules.into_iter().collect(),
             status,
-        }
+        };
+        let modules = projects
+            .ids()
+            .map(|id| (implicit_group(&projects, id).to_string(), projects.name(id).to_owned()))
+            .collect();
+        (projects, roots, modules)
     }
 }
 
-pub fn composite_providers<'a>(
-    (projects, publications): (&'a Projects, &'a Publications),
-    group: &'a str,
-    name: &'a str,
+pub fn allprojects<'a>(
+    root: ProjectId,
+    children: impl Fn(ProjectId) -> &'a [ProjectId] + 'a,
 ) -> impl Iterator<Item = ProjectId> + 'a {
-    projects.ids().filter(move |&project| {
-        let module = publications.implicit(project);
-        projects.build_root(project) != Projects::ROOT && module.group == group && module.artifact == name
+    let mut pending = vec![root];
+    iter::from_fn(move || {
+        let next = pending.pop()?;
+        pending.extend_from_slice(children(next));
+        Some(next)
     })
 }
 
-pub(crate) fn implicit_group(projects: &Projects, project: ProjectId) -> impl fmt::Display {
+pub fn composite_providers<'a>(
+    builds: &'a [ProjectId],
+    children: impl Fn(ProjectId) -> &'a [ProjectId] + Copy + 'a,
+    offers: impl Fn(ProjectId) -> bool + 'a,
+) -> impl Iterator<Item = ProjectId> + 'a {
+    builds
+        .iter()
+        .flat_map(move |&root| allprojects(root, children))
+        .filter(move |&project| offers(project))
+}
+
+fn implicit_group(projects: &Projects, project: ProjectId) -> impl fmt::Display {
     let root = projects.build_root(project);
     fmt::from_fn(move |f| {
         if project == root {
@@ -247,11 +249,11 @@ pub(crate) fn implicit_group(projects: &Projects, project: ProjectId) -> impl fm
     })
 }
 
-fn identity(build: &Path, local: Path) -> Path {
-    match (*build == Path::ROOT, local == Path::ROOT) {
-        (true, _) => local,
-        (false, true) => Path::ROOT.child(build.relative_to(&Path::ROOT)),
-        (false, false) => build.child(local.relative_to(&Path::ROOT)),
+fn identity(base: &Path, path: Path) -> Path {
+    match (*base == Path::ROOT && path.is_absolute(), path == Path::ROOT) {
+        (true, _) => path,
+        (false, true) => Path::ROOT.child(base.relative_to(&Path::ROOT)),
+        (false, false) => base.child(path.relative_to(&Path::ROOT)),
     }
 }
 

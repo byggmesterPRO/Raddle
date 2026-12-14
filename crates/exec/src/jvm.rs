@@ -12,12 +12,12 @@ use std::{
 
 use itertools::Itertools;
 use raddle_deps::File as Root;
-use raddle_model::{Build, Toolchain};
+use raddle_model::{Build, TaskId, Toolchain};
 
 use super::{ActionError, config, config::ARGUMENTS_FILE_PREFIX, fingerprint, history::Record, operations};
 
-fn toolchain(build: &Build) -> Result<&Toolchain, ActionError> {
-    build.toolchain().ok_or(ActionError::NoToolchain)
+fn toolchain(build: &Build, task: TaskId) -> Result<&Toolchain, ActionError> {
+    build.toolchain(task).map_err(ActionError::Toolchain)
 }
 
 fn launched(executable: &Path, file: &Path) -> Process {

@@ -3,16 +3,16 @@ use std::{borrow::Cow, fmt, io, iter::Peekable, path::Path as FsPath, time::Dura
 use enum_map::{Enum, EnumMap};
 use raddle_option::{self as option, Argument, OptionError, TaskOption};
 use raddle_rows::Rows;
+use raddle_toolchain::Spec;
 use serde::Deserialize;
-use strum::{EnumCount, EnumIter};
+use strum::EnumIter;
 use typed_index_collections::TiVec;
 
 use super::{
-    Action, Builtin, FilePattern, FileSource, Path, ProjectId, Properties, Scope, TaskId, Toolchain,
+    Action, Builtin, FilePattern, FileSource, JavaTool, Path, ProjectId, Properties, Role, Scope, TaskId,
     config::{ENABLED_SPEC, HELP_GROUP, ONLY_IF_SPEC},
     error::MissingValue,
-    java,
-    name::TaskType,
+    name::{TaskProperty, TaskType},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumIter)]
@@ -21,12 +21,6 @@ pub enum Relation {
     MustRunAfter,
     ShouldRunAfter,
     FinalizedBy,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumCount)]
-pub enum Role {
-    Destroyer,
-    Producer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +51,7 @@ pub struct TaskSpec {
     pub(crate) only_if: Vec<OnlyIf>,
     pub(crate) cacheable: bool,
     pub(crate) timeout: Option<Duration>,
+    pub(crate) toolchain: Option<Spec>,
 }
 
 impl TaskSpec {
@@ -113,6 +108,11 @@ impl TaskSpec {
             Some(Implementation::Action(action)) => Some(action),
             Some(Implementation::Builtin(_) | Implementation::Invalid(_)) | None => None,
         }
+    }
+
+    pub(crate) fn toolchain(&self) -> Option<(JavaTool, TaskProperty, Option<&Spec>)> {
+        let (tool, property) = self.action()?.task_type().toolchain()?;
+        Some((tool, property, self.toolchain.as_ref()))
     }
 
     const fn builtin(&self) -> Option<Builtin> {
@@ -177,6 +177,7 @@ impl TaskSpec {
             only_if: Vec::new(),
             cacheable: false,
             timeout: None,
+            toolchain: None,
         }
     }
 
@@ -211,19 +212,13 @@ impl TaskSpec {
     }
 }
 
-pub(crate) fn toolchain(tasks: &Tasks) -> Option<Toolchain> {
-    let jdk = tasks
-        .ids()
-        .any(|task| tasks.spec(task).action().is_some_and(Action::uses_jdk));
-    jdk.then(java::toolchain).flatten()
-}
-
 #[derive(Debug)]
 pub struct Tasks {
     path: TiVec<TaskId, Path>,
     project: TiVec<TaskId, ProjectId>,
     spec: TiVec<TaskId, TaskSpec>,
     relations: EnumMap<Relation, Rows<TaskId, TaskId>>,
+    rules: Rows<ProjectId, &'static str>,
 }
 
 impl Tasks {
@@ -231,7 +226,7 @@ impl Tasks {
         path: TiVec<TaskId, Path>,
         project: TiVec<TaskId, ProjectId>,
         spec: TiVec<TaskId, TaskSpec>,
-        relations: EnumMap<Relation, Rows<TaskId, TaskId>>,
+        (relations, rules): (EnumMap<Relation, Rows<TaskId, TaskId>>, Rows<ProjectId, &'static str>),
     ) -> Self {
         debug_assert!(path.len() == project.len() && path.len() == spec.len());
         debug_assert!(relations.values().all(|column| column.len() == path.len()));
@@ -240,6 +235,7 @@ impl Tasks {
             project,
             spec,
             relations,
+            rules,
         }
     }
 
@@ -265,6 +261,10 @@ impl Tasks {
     #[must_use]
     pub fn related(&self, id: TaskId, relation: Relation) -> &[TaskId] {
         self.relations[relation].get(id)
+    }
+
+    pub fn rules(&self, project: ProjectId) -> impl Iterator<Item = &'static str> {
+        self.rules.get(project).iter().copied()
     }
 }
 

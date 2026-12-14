@@ -3,11 +3,11 @@ use std::iter;
 use itertools::{Either, Itertools};
 
 use super::{
-    ConfigurationId, Configurations, FileSource, Projects, Publications, TaskId, TaskSpec, composite_providers,
-    dependency::Declared,
+    ConfigurationId, Configurations, FileSource, ProjectId, Projects, Publications, TaskId, TaskSpec,
+    composite_providers, dependency::Declared,
 };
 
-pub type Composite<'a> = (&'a Projects, &'a Publications);
+pub type Composite<'a> = (&'a Projects, &'a Publications, &'a [ProjectId]);
 
 pub fn wired<'a>(
     spec: &'a TaskSpec,
@@ -26,7 +26,7 @@ pub fn wired<'a>(
 fn build_dependencies(
     configurations: &Configurations,
     id: ConfigurationId,
-    (projects, publications): Composite<'_>,
+    (projects, publications, included): Composite<'_>,
 ) -> Vec<TaskId> {
     let mut seen = Vec::new();
     let mut pending = vec![id];
@@ -40,7 +40,11 @@ fn build_dependencies(
             let (project, target) = match dependency {
                 Declared::Project(project, target, _) => (project, target),
                 Declared::Module { module, .. } => {
-                    let providers = composite_providers((projects, publications), module.group(), module.name());
+                    let offers = |project| {
+                        let offered = publications.implicit(project);
+                        (offered.group, offered.artifact) == (module.group(), module.name())
+                    };
+                    let providers = composite_providers(included, |id| projects.children(id), offers);
                     let Ok(project) = providers.exactly_one() else {
                         return;
                     };

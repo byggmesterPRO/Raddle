@@ -131,6 +131,7 @@ pub fn configuration_attributes(build: &Build, id: ConfigurationId) -> impl Iter
     let declared = build.configurations().get(id).attributes();
     let inferred = build
         .target_jvm(id)
+        .unwrap_or_default()
         .filter(|_| declared.iter().all(|(name, _)| name != JVM_VERSION_ATTRIBUTE))
         .map(|version| (JVM_VERSION_ATTRIBUTE, AttributeValue::Number(version.into())));
     declared.iter().map(declared_attribute).chain(inferred)
@@ -239,7 +240,6 @@ pub struct Dependency<'a> {
 }
 
 pub type Scoped<'a> = (Dependency<'a>, &'a str);
-
 pub type Descriptor<'a> = ((&'a str, &'a str, &'a str), &'a str, &'a str);
 
 #[derive(Debug)]

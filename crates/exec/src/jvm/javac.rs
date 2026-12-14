@@ -9,10 +9,10 @@ use std::{
 };
 
 use raddle_deps::Session;
-use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG};
+use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG, TaskId};
 
 use super::{
-    ActionError,
+    ActionError, Record,
     config::{CLASSPATH_SEPARATOR, COMPILER_ARGUMENTS_FILE, PROCESSING_VERSION, TEMPORARY_DIRECTORY, UNSHARED_TABLE},
     created, entries, fingerprint, launched, toolchain,
 };
@@ -149,11 +149,11 @@ fn escaped(out: &mut impl Write, word: &str) -> io::Result<()> {
 
 pub fn command(
     context: (&Build, &Session),
-    dir: &Path,
-    task: &str,
+    (dir, previous): (&Path, Option<&Record>),
+    task: TaskId,
     compile: &Compile,
 ) -> Result<(Process, PathBuf), ActionError> {
-    let toolchain = toolchain(context.0)?;
+    let toolchain = toolchain(context.0, task)?;
     let javac = toolchain.tool(JavaTool::Javac);
     let Some(language) = compile.language(toolchain) else {
         return Err(ActionError::ToolchainVersion { home: javac });
@@ -162,6 +162,7 @@ pub fn command(
     if let Some(reason) = arguments.iter().find_map(|argument| rejected(argument, language)) {
         return Err(ActionError::CompilerArguments(reason));
     }
+    fingerprint::clean(dir, previous)?;
     let destination = created(dir.join(compile.destination.as_ref()))?;
     let [generated, headers] = [&compile.generated, &compile.headers].map(|directory| {
         directory
@@ -181,7 +182,8 @@ pub fn command(
         processors: &processors,
         sourcepath: !arguments.iter().any(|argument| argument == "--module-source-path"),
     };
-    let file = dir.join(TEMPORARY_DIRECTORY).join(task).join(COMPILER_ARGUMENTS_FILE);
+    let name = context.0.tasks().path(task).name().unwrap_or_default();
+    let file = dir.join(TEMPORARY_DIRECTORY).join(name).join(COMPILER_ARGUMENTS_FILE);
     let written = file
         .parent()
         .map_or(Ok(()), fs::create_dir_all)

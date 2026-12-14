@@ -3,9 +3,8 @@ use std::{
     path::MAIN_SEPARATOR,
 };
 
-use raddle_model::{Build, Builtin, Path, ProjectId, Projects, SEPARATOR};
+use raddle_model::{Build, Builtin, Path, ProjectId, Projects, SEPARATOR, allprojects};
 use raddle_text::{capitalized, forest, heading, tree};
-use smallvec::SmallVec;
 
 use super::config::COMMAND;
 
@@ -26,31 +25,31 @@ pub fn report(out: &mut impl Write, build: &Build, project: ProjectId) -> fmt::R
     if children.is_empty() {
         out.write_str("No sub-projects\n")?;
     }
-    let mut located = Vec::new();
-    let mut pending = SmallVec::<[ProjectId; 16]>::from_slice(children);
-    while let Some(id) = pending.pop() {
-        located.push(id);
-        pending.extend_from_slice(projects.children(id));
-    }
+    let within = |id| projects.children(id);
+    let mut located = allprojects(project, within)
+        .filter(|&id| id != project)
+        .collect::<Vec<_>>();
     located.sort_by_key(|&id| projects.path(id).as_ref());
     if !located.is_empty() {
         out.write_str("\nProject locations:\n\n")?;
     }
-    let root = projects
-        .included_builds()
-        .find(|&build| projects.is_within(project, build))
+    let builds = build.included_builds();
+    let root = builds
+        .iter()
+        .copied()
+        .find(|&included| allprojects(included, within).any(|id| id == project))
         .unwrap_or(Projects::ROOT);
     located.iter().try_for_each(|&id| {
         let relative = projects.dir(id).strip_prefix(projects.dir(root)).unwrap_or_else(|_| projects.dir(id));
         writeln!(out, "{} - {MAIN_SEPARATOR}{}", projects.display(id), relative.display())
     })?;
-    if project == root && projects.included_builds().next().is_some() {
+    if project == root && !builds.is_empty() {
         let (listed, _) = forest(
-            Some(projects.included_builds()).into_iter().flatten(),
+            builds.iter().copied(),
             [],
             |_| None::<ProjectId>,
-            |_| None.into_iter().flatten(),
-            |out, build, _| write!(out, "Included build '{}'", projects.path(build)),
+            |_| [].iter().copied(),
+            |out, included, _| write!(out, "Included build '{}'", projects.path(included)),
         );
         write!(out, "\nIncluded builds:\n\n{listed}")?;
     }

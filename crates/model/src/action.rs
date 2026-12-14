@@ -4,13 +4,21 @@ use std::{
     process,
 };
 
+use enum_map::Enum;
 use raddle_copy::{Contents, Kind};
 use serde::Deserialize;
+use strum::EnumCount;
 
 use super::{
     Compile, FilePattern, FileSource, Javadoc, Launch, StartScripts, TaskId, name::TaskType,
     publishing::PublishingAction,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumCount)]
+pub enum Role {
+    Destroyer,
+    Producer,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "Vec<String>")]
@@ -172,10 +180,6 @@ impl Action {
         }
     }
 
-    pub(crate) const fn uses_jdk(&self) -> bool {
-        matches!(self, Self::JavaCompile(_) | Self::Javadoc(_) | Self::JavaExec(..))
-    }
-
     pub(crate) fn task_type(&self) -> TaskType {
         match self {
             Self::Exec(_) => TaskType::Exec,
@@ -186,6 +190,18 @@ impl Action {
             Self::JavaExec(..) => TaskType::JavaExec,
             Self::CreateStartScripts(_) => TaskType::CreateStartScripts,
             Self::Publishing(action) => action.task_type(),
+        }
+    }
+}
+
+impl From<Kind> for TaskType {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Copy => Self::Copy,
+            Kind::Sync => Self::Sync,
+            Kind::Zip => Self::Zip,
+            Kind::Tar => Self::Tar,
+            Kind::Jar => Self::Jar,
         }
     }
 }

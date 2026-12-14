@@ -11,13 +11,14 @@ use super::{
         COMPONENT_CONTAINER, DEFAULT_VERSION, GET, GROUP, IVY_PUBLICATION, JAVA_COMPONENT, MAVEN_PUBLICATION,
         PUBLICATION_TYPES, SET, VERSION,
     },
-    implicit_group, is_identifier,
+    is_identifier,
 };
 
 pub type Publishing<'a> = (
     &'a TiSlice<ProjectId, Vec<Plugin>>,
     TiVec<ProjectId, Option<PublishingFile>>,
     &'a Properties,
+    &'a TiSlice<ProjectId, (String, String)>,
 );
 
 #[derive(Debug, Default, Deserialize)]
@@ -86,24 +87,21 @@ impl PublicationFile {
 }
 
 fn identity(
-    (projects, properties): (&Projects, &Properties),
+    (properties, (implicit, name)): (&Properties, &(String, String)),
     project: ProjectId,
     (group, artifact, version): Overrides,
 ) -> Identity {
-    let property = |name| properties.get(Scope::Project(project), name);
-    let group = group.unwrap_or_else(|| {
-        property(GROUP).map_or_else(|| implicit_group(projects, project).to_string(), str::to_owned)
-    });
+    let property = |key| properties.get(Scope::Project(project), key);
     Identity::new(
-        group,
-        artifact.unwrap_or_else(|| projects.name(project).to_owned()),
+        group.unwrap_or_else(|| property(GROUP).unwrap_or(implicit.as_str()).to_owned()),
+        artifact.unwrap_or_else(|| name.as_str().to_owned()),
         version.unwrap_or_else(|| property(VERSION).unwrap_or(DEFAULT_VERSION).to_owned()),
     )
 }
 
 pub fn publications(
     projects: &Projects,
-    (plugins, files, properties): Publishing<'_>,
+    (plugins, files, properties, modules): Publishing<'_>,
 ) -> Result<Publications, LoadError> {
     let (mut publications, mut repositories) = (TiVec::new(), TiVec::new());
     files.into_iter_enumerated().try_for_each(|(project, file)| {
@@ -130,7 +128,7 @@ pub fn publications(
             if !is_identifier(&name) {
                 return Err(LoadError::from(LoadErrorKind::PublicationName(name)));
             }
-            let identity = identity((projects, properties), project, overrides);
+            let identity = identity((properties, &modules[project]), project, overrides);
             publications.push(Publication::new((project, name, kind), from, identity));
             Ok(())
         })?;
@@ -159,9 +157,9 @@ pub fn publications(
             Ok(())
         })
     })?;
-    let implicit = projects
-        .ids()
-        .map(|project| identity((projects, properties), project, (None, None, None)))
+    let implicit = modules
+        .iter_enumerated()
+        .map(|(project, module)| identity((properties, module), project, (None, None, None)))
         .collect();
     Ok(Publications::new(publications, repositories, implicit))
 }

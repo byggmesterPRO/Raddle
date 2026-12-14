@@ -11,11 +11,10 @@ fn render(fixture: &str) -> String {
         Err(error) => format!("error: {error}"),
         Ok((build, current)) => {
             let projects = build.projects();
-            let builds = projects.included_builds().map(|root| format!("included: {}\n", projects.path(root)));
             let listed = projects.ids().map(|id| {
                 let group = project_property(&build, id, "group");
                 let root = project_property(&build, id, "rootProject");
-                let name = projects.name(id);
+                let name = project_property(&build, id, "name");
                 format!("{} ({}) name={name} group={group} root={root}\n", projects.path(id), projects.display(id))
             });
             let container = build.tasks();
@@ -28,7 +27,7 @@ fn render(fixture: &str) -> String {
                 });
                 format!("{}{}\n", container.path(task), related.collect::<String>())
             });
-            format!("current: {}\n", projects.path(current)) + &builds.chain(listed).chain(tasks).collect::<String>()
+            format!("current: {}\n", projects.path(current)) + &listed.chain(tasks).collect::<String>()
         }
     };
     out.replace(&*root.to_string_lossy(), "<dir>").replace(MAIN_SEPARATOR, "/")

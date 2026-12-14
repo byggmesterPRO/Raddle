@@ -2,7 +2,7 @@ use std::{path::Path, process::Command as Process};
 
 use blake3::Hash;
 use raddle_deps::Session;
-use raddle_model::{Action, Build, Path as TaskPath, TaskSpec};
+use raddle_model::{Action, Build, Path as TaskPath, TaskId, TaskSpec};
 use raddle_plan::NodeId;
 
 use super::{
@@ -24,6 +24,7 @@ enum Check {
 #[derive(Clone, Copy)]
 struct TaskRun<'a> {
     node: NodeId,
+    id: TaskId,
     task: &'a TaskPath,
     dir: &'a Path,
     spec: &'a TaskSpec,
@@ -44,6 +45,7 @@ pub fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
     let tasks = build.tasks();
     let run = TaskRun {
         node,
+        id: task,
         task: tasks.path(task),
         dir: build.projects().dir(tasks.project(task)),
         spec: tasks.spec(task),
@@ -97,6 +99,7 @@ fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, Act
         build,
         session,
         previous,
+        ..
     } = run;
     if spec.sources().next().is_some()
         && fingerprint::is_empty(fingerprint::roots((build, session), dir, spec.sources())?)?
@@ -166,7 +169,7 @@ fn stale(
 
 fn act(run: TaskRun, shared: Shared<'_, '_>) -> Result<bool, ActionError> {
     let TaskRun {
-        task,
+        id,
         dir,
         spec,
         build,
@@ -191,8 +194,7 @@ fn act(run: TaskRun, shared: Shared<'_, '_>) -> Result<bool, ActionError> {
         Action::Copy(copied) => operations::copy((build, session), dir, copied)?,
         Action::Publishing(action) => raddle_publish::run(build, dir, action).map(|()| true)?,
         Action::JavaCompile(compile) => {
-            fingerprint::clean(dir, run.previous)?;
-            let (process, javac) = javac::command((build, session), dir, task.name().unwrap_or_default(), compile)?;
+            let (process, javac) = javac::command((build, session), (dir, run.previous), id, compile)?;
             job::spawn(
                 (process, &javac.display()),
                 dir,
@@ -202,8 +204,7 @@ fn act(run: TaskRun, shared: Shared<'_, '_>) -> Result<bool, ActionError> {
             )?
         }
         Action::Javadoc(javadoc) => {
-            let (process, executable, options) =
-                javadoc::command((build, session), dir, task.name().unwrap_or_default(), javadoc)?;
+            let (process, executable, options) = javadoc::command((build, session), dir, id, javadoc)?;
             let program = executable.display();
             job::spawn((process, &program), dir, (spec.timeout(), run.node), shared, |code| {
                 ActionError::Javadoc {
@@ -216,7 +217,7 @@ fn act(run: TaskRun, shared: Shared<'_, '_>) -> Result<bool, ActionError> {
             })?
         }
         Action::JavaExec(java, args) => {
-            let (process, executable) = launch::command((build, session), dir, java, args)?;
+            let (process, executable) = launch::command((build, session), dir, (id, java), args)?;
             let program = executable.display();
             job::spawn((process, &program), dir, (spec.timeout(), run.node), shared, |code| {
                 ActionError::Exit(Exited {

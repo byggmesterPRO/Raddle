@@ -1,21 +1,18 @@
-use std::{
-    env::{self, consts::EXE_EXTENSION},
-    fmt, fs,
-    path::PathBuf,
-};
+use std::{fmt, path::Path as FsPath};
 
+use raddle_toolchain::{Environment, Registry, Spec, Unavailable, major_version};
+pub use raddle_toolchain::{JavaTool, Toolchain};
 use serde::{
     Deserialize, Deserializer,
     de::{self, Visitor},
 };
-use strum::IntoStaticStr;
+use thiserror::Error;
+use typed_index_collections::TiVec;
 
 use super::{
-    FilePattern, FileSource,
-    config::{
-        HIGHEST_JAVA_VERSION, JAVA_HOME, JAVA_VERSION_KEY, JDK_BINARIES, LEGACY_JAVA_VERSION, PATH_VARIABLE,
-        RELEASE_FILE, RELEASE_FLAG,
-    },
+    FilePattern, FileSource, Path, ProjectId, Properties, Scope,
+    config::{HIGHEST_JAVA_VERSION, LEGACY_JAVA_VERSION, RELEASE_FLAG},
+    name::TaskProperty,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -23,26 +20,7 @@ pub struct JavaVersion(u8);
 
 impl JavaVersion {
     pub(crate) fn parse(text: &str) -> Option<Self> {
-        let end = text
-            .find(|character: char| !character.is_ascii_digit() && character != '.')
-            .unwrap_or(text.len());
-        let mut numbers = text[..end].trim_end_matches('.').split('.').map(|part| {
-            part.parse::<i32>()
-                .ok()
-                .filter(|_| part.len() == 1 || !part.starts_with('0'))
-                .and_then(|number| u32::try_from(number).ok())
-        });
-        let first = numbers.next().flatten().filter(|&first| first > 0)?;
-        let second = numbers.next();
-        if numbers.any(|number| number.is_none()) {
-            return None;
-        }
-        let major = match (first, second) {
-            (_, None) => first,
-            (1, Some(minor)) => minor.filter(|&minor| minor > 0)?,
-            (_, Some(minor)) => minor.map(|_| first)?,
-        };
-        Some(Self::of(major))
+        major_version(text).map(Self::of)
     }
 
     const fn of(major: u32) -> Self {
@@ -120,7 +98,10 @@ pub struct Compile {
 impl Compile {
     #[must_use]
     pub fn language(&self, toolchain: &Toolchain) -> Option<Language> {
-        let source = self.compatibility.source.or(toolchain.version)?;
+        let source = self
+            .compatibility
+            .source
+            .or_else(|| toolchain.major().map(JavaVersion::of))?;
         let target = self.compatibility.target.unwrap_or(source);
         let flagged = self.arguments.iter().position(|argument| argument == RELEASE_FLAG);
         Some(match (self.release, flagged) {
@@ -190,45 +171,71 @@ pub struct StartScripts {
     pub output: FilePattern,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, IntoStaticStr)]
-#[strum(serialize_all = "lowercase")]
-pub enum JavaTool {
-    Java,
-    Javac,
-    Javadoc,
-}
-
 #[derive(Debug)]
-pub struct Toolchain {
-    home: PathBuf,
-    version: Option<JavaVersion>,
+pub(crate) struct Toolchains {
+    registry: Registry,
+    specs: TiVec<ProjectId, Spec>,
 }
 
-impl Toolchain {
-    #[must_use]
-    pub fn tool(&self, tool: JavaTool) -> PathBuf {
-        self.home
-            .join(JDK_BINARIES)
-            .join(<&str>::from(tool))
-            .with_extension(EXE_EXTENSION)
+impl Toolchains {
+    pub(crate) fn resolve<'a>(
+        specs: TiVec<ProjectId, Spec>,
+        requests: impl Iterator<Item = (ProjectId, Option<&'a Spec>)>,
+        properties: &Properties,
+    ) -> Self {
+        let requested = requests.map(|(project, spec)| spec.unwrap_or(&specs[project]));
+        Self {
+            registry: Registry::discover(&Host(properties), requested),
+            specs,
+        }
+    }
+
+    pub(crate) fn find(
+        &self,
+        (project, task): (ProjectId, &Path),
+        request: Option<(JavaTool, TaskProperty, Option<&Spec>)>,
+    ) -> Result<&Toolchain, Calculation> {
+        let (tool, property, spec) = request.unwrap_or((JavaTool::Java, TaskProperty::JavaLauncher, None));
+        self.registry
+            .find(spec.unwrap_or(&self.specs[project]), tool)
+            .map_err(|source| {
+                let task = task.to_owned();
+                Calculation { task, property, source }
+            })
     }
 }
 
-pub(crate) fn toolchain() -> Option<Toolchain> {
-    let home = env::var_os(JAVA_HOME).map(PathBuf::from).or_else(|| {
-        env::split_paths(&env::var_os(PATH_VARIABLE)?)
-            .map(|dir| dir.join(<&str>::from(JavaTool::Javac)).with_extension(EXE_EXTENSION))
-            .find(|javac| javac.is_file())
-            .and_then(|javac| fs::canonicalize(javac).ok())
-            .and_then(|javac| Some(javac.parent()?.parent()?.to_path_buf()))
-    })?;
-    let version = fs::read_to_string(home.join(RELEASE_FILE)).ok().and_then(|release| {
-        release
-            .lines()
-            .find_map(|line| line.strip_prefix(JAVA_VERSION_KEY))
-            .and_then(|version| JavaVersion::parse(version.trim_matches('"')))
-    });
-    Some(Toolchain { home, version })
+#[derive(Debug, Error)]
+#[error("Failed to calculate the value of task '{task}' property '{property}'.")]
+pub struct Calculation {
+    task: Path,
+    property: TaskProperty,
+    #[source]
+    source: Unavailable,
+}
+
+impl Calculation {
+    #[must_use]
+    pub const fn task(&self) -> &Path {
+        &self.task
+    }
+
+    #[must_use]
+    pub fn property(&self) -> &'static str {
+        self.property.into()
+    }
+}
+
+struct Host<'a>(&'a Properties);
+
+impl Environment for Host<'_> {
+    fn property(&self, name: &str) -> Option<&str> {
+        self.0.get(Scope::Build, name)
+    }
+
+    fn gradle_user_home(&self) -> Option<&FsPath> {
+        self.0.gradle_user_home()
+    }
 }
 
 #[cfg(test)]
