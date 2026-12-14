@@ -1,5 +1,6 @@
 use std::hash::{Hash, Hasher};
 
+use raddle_copy::{Kind, Spec};
 use raddle_model::{Action, FilePattern, FileSource};
 
 #[derive(Default)]
@@ -28,7 +29,9 @@ fn pattern(path: &str) -> FilePattern {
 fn copy(from: &[&str], into: &str) -> Action {
     Action::Copy {
         from: from.iter().map(|path| FileSource::Pattern(pattern(path))).collect(),
+        specs: vec![Spec::new(from.len(), String::new(), (None, None))],
         into: pattern(into),
+        kind: Kind::Copy,
     }
 }
 

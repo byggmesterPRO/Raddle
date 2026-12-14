@@ -2,6 +2,7 @@ use std::{borrow::Borrow, fmt, marker::PhantomData};
 
 use derive_more::Into;
 use itertools::Itertools;
+use raddle_copy::Kind;
 use serde::Deserialize;
 use strum::{Display, IntoStaticStr};
 use thiserror::Error;
@@ -29,7 +30,14 @@ pub enum TaskProperty {
     Delete,
     From,
     Into,
+    With,
+    #[strum(serialize = "filePermissions")]
+    FilePermissions,
+    #[strum(serialize = "dirPermissions")]
+    DirPermissions,
     Archive,
+    #[strum(serialize = "archiveBaseName")]
+    ArchiveBaseName,
     #[strum(serialize = "archiveClassifier")]
     ArchiveClassifier,
     Source,
@@ -59,7 +67,9 @@ pub enum TaskType {
     Exec,
     Delete,
     Copy,
+    Sync,
     Zip,
+    Tar,
     Jar,
     JavaCompile,
     Javadoc,
@@ -82,7 +92,9 @@ impl TaskType {
             Self::Exec => "raddle.Exec",
             Self::Delete => "raddle.Delete",
             Self::Copy => "raddle.Copy",
+            Self::Sync => "raddle.Sync",
             Self::Zip => "raddle.Zip",
+            Self::Tar => "raddle.Tar",
             Self::Jar => "raddle.Jar",
             Self::JavaCompile => "raddle.JavaCompile",
             Self::Javadoc => "raddle.Javadoc",
@@ -104,13 +116,9 @@ impl TaskType {
             | Self::PublishToMavenLocal => &[],
             Self::Exec => &[TaskProperty::Command],
             Self::Delete => &[TaskProperty::Delete],
-            Self::Copy => &[TaskProperty::From, TaskProperty::Into],
-            Self::Zip => &[TaskProperty::From, TaskProperty::Archive],
-            Self::Jar => &[
-                TaskProperty::From,
-                TaskProperty::Archive,
-                TaskProperty::ArchiveClassifier,
-            ],
+            Self::Copy | Self::Sync => COPIED.split_at(COPIED.len() - 3).0,
+            Self::Zip | Self::Tar => COPIED.split_at(COPIED.len() - 1).0,
+            Self::Jar => COPIED,
             Self::JavaCompile => &[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
@@ -137,6 +145,29 @@ impl TaskType {
                 TaskProperty::DefaultJvmOpts,
                 TaskProperty::OutputDirectory,
             ],
+        }
+    }
+}
+
+const COPIED: &[TaskProperty] = &[
+    TaskProperty::From,
+    TaskProperty::Into,
+    TaskProperty::With,
+    TaskProperty::FilePermissions,
+    TaskProperty::DirPermissions,
+    TaskProperty::Archive,
+    TaskProperty::ArchiveBaseName,
+    TaskProperty::ArchiveClassifier,
+];
+
+impl From<&Kind> for TaskType {
+    fn from(kind: &Kind) -> Self {
+        match kind {
+            Kind::Copy => Self::Copy,
+            Kind::Sync(_) => Self::Sync,
+            Kind::Zip => Self::Zip,
+            Kind::Tar => Self::Tar,
+            Kind::Jar(_) => Self::Jar,
         }
     }
 }

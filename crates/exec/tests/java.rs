@@ -388,3 +388,81 @@ fn run_without_main_class_fails_like_gradle() {
     let dir = unpack(UNNAMED).expect("fixture unpacks");
     assert_fixture_snapshot!(UNNAMED, summary(dir.path(), &["run"], &[]));
 }
+
+const DISTRIBUTED: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    include = ["lib"]
+    --- lib/build.toml
+    plugins = ["java"]
+    version = "1.0"
+    --- lib/src/main/java/lib/Greeting.java
+    package lib;
+
+    public final class Greeting {}
+    --- build.toml
+    plugins = ["application"]
+    version = "2.0"
+    [application]
+    main-class = "app.Main"
+    [dependencies]
+    implementation = [{ project = ":lib" }]
+    --- src/dist/LICENSE
+    license
+    --- src/main/java/app/Main.java
+    package app;
+
+    public final class Main {
+        public static void main(String[] args) {}
+    }
+"#};
+
+fn moded(archive: &Path) -> String {
+    let mut zip = ZipArchive::new(fs::File::open(archive).expect("archive opens")).expect("archive reads");
+    (0..zip.len())
+        .map(|index| {
+            let file = zip.by_index(index).expect("entry reads");
+            format!("{} {:o}", file.name(), file.unix_mode().unwrap_or_default())
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn tarred(archive: &Path) -> String {
+    let mut tar = tar::Archive::new(fs::File::open(archive).expect("archive opens"));
+    tar.entries()
+        .expect("archive reads")
+        .map(|entry| {
+            let entry = entry.expect("entry reads");
+            format!(
+                "{} {:o}",
+                String::from_utf8_lossy(&entry.path_bytes()),
+                entry.header().mode().unwrap_or_default()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn application_distribution_bundles_jars_and_scripts_like_gradle() {
+    let dir = unpack(DISTRIBUTED).expect("fixture unpacks");
+    let built = summary(dir.path(), &["distZip", "distTar", "installDist"], &[]);
+    let installed = dir.path().join("build/install/demo");
+    let mut files = fs::read_dir(installed.join("lib"))
+        .expect("lib is installed")
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    files.sort();
+    fs::remove_dir_all(installed.join("lib")).expect("lib is removable");
+    let guarded = summary(dir.path(), &["installDist"], &[]);
+    let out = [
+        built,
+        moded(&dir.path().join("build/distributions/demo-2.0.zip")),
+        tarred(&dir.path().join("build/distributions/demo-2.0.tar")),
+        format!("installed lib: {}", files.join(" ")),
+        normalized(dir.path(), &guarded),
+    ];
+    assert_fixture_snapshot!(DISTRIBUTED, out.join("\n"));
+}

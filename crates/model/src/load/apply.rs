@@ -4,10 +4,12 @@ use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    Feature, Plugin,
+    Feature, LoadError, Plugin,
     config::{APPLICATION_EXTENSION, CLEAN_RULE_PREFIX},
     dependencies::ConfigurationFile,
-    file::{ApplicationFile, TaskFile},
+    error::Source,
+    extension,
+    file::{ApplicationFile, TaskFile, distribute},
     name::{Configuration, Name, Task},
 };
 
@@ -28,6 +30,7 @@ const fn fragment(plugin: Plugin) -> &'static str {
         Plugin::Base => include_str!("plugins/base.toml"),
         Plugin::JvmEcosystem => include_str!("plugins/jvm-ecosystem.toml"),
         Plugin::Java => include_str!("plugins/java.toml"),
+        Plugin::Distribution => include_str!("plugins/distribution.toml"),
         Plugin::Application => include_str!("plugins/application.toml"),
         Plugin::Publishing | Plugin::MavenPublish => "",
     }
@@ -63,19 +66,32 @@ pub fn apply(
     Ok((applied, configured))
 }
 
-pub fn application(
-    extension: Option<Spanned<ApplicationFile>>,
+pub enum Misconfigured {
+    Extension(&'static str, Range<usize>),
+    Invalid(LoadError),
+}
+
+impl Misconfigured {
+    pub fn located(self, source: Source) -> LoadError {
+        match self {
+            Self::Extension(name, span) => extension(name, span, source),
+            Self::Invalid(error) => error,
+        }
+    }
+}
+
+pub fn conventions(
+    application: Option<Spanned<ApplicationFile>>,
     plugins: &[Plugin],
     (tasks, project): (&mut TaskFiles, &str),
-) -> Result<(), (&'static str, Range<usize>)> {
-    match (extension, plugins.contains(&Plugin::Application)) {
-        (Some(extension), false) => Err((APPLICATION_EXTENSION, extension.span())),
-        (extension, true) => {
-            extension.map_or_default(Spanned::into_inner).configure(tasks, project);
-            Ok(())
-        }
+) -> Result<(), Misconfigured> {
+    let configured = match (application, plugins.contains(&Plugin::Application)) {
+        (Some(application), false) => return Err(Misconfigured::Extension(APPLICATION_EXTENSION, application.span())),
+        (application, true) => application.map_or_default(Spanned::into_inner).configure(tasks, project),
+        (None, false) if plugins.contains(&Plugin::Distribution) => distribute(tasks, project, None),
         (None, false) => Ok(()),
-    }
+    };
+    configured.map_err(Misconfigured::Invalid)
 }
 
 fn merge<K: Ord, V>(into: &mut BTreeMap<K, V>, values: BTreeMap<K, V>, configure: impl Fn(V, V) -> V) {

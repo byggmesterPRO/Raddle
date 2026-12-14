@@ -216,8 +216,8 @@ fn declaration(
             let java = java.map_or_default(Spanned::into_inner);
             let features = (&plugins[..], java.features());
             let (mut tasks, mut configurations) = apply::apply(features, tasks, configurations).map_err(duplicate)?;
-            if let Err((missing, span)) = apply::application(application, &plugins, (&mut tasks, name)) {
-                return Err(extension(missing, span, source));
+            if let Err(misconfigured) = apply::conventions(application, &plugins, (&mut tasks, name)) {
+                return Err(misconfigured.located(source));
             }
             if let Some(consistency) = java.consistent_resolution {
                 consistency.apply(&mut configurations);

@@ -166,6 +166,9 @@ pub enum LoadErrorKind {
     #[error("Repository '{0}' cannot be published to: only file maven repositories and maven local are supported.")]
     #[diagnostic(code(raddle::publishing))]
     RemoteRepository(String),
+    #[error("Distribution '{0}' must not have an empty distributionBaseName.")]
+    #[diagnostic(code(raddle::distribution))]
+    EmptyDistributionBaseName(&'static str),
     #[error("{reason}")]
     #[diagnostic(code(raddle::reference))]
     Reference {

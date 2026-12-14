@@ -34,10 +34,10 @@ impl Resolve for Context<'_> {
         )
     }
 
-    fn archive(&self, extension: &str, classifier: Option<&str>) -> Option<String> {
+    fn archive(&self, base_name: Option<&str>, file: (&str, Option<&str>)) -> Option<String> {
         let (base, java) = self.archives?;
-        let name = (self.projects.name(self.owner), self.version());
-        Some(base.archive(name, (extension, classifier), java.is_some()))
+        let name = (self.projects.name(self.owner), base_name, self.version());
+        Some(base.archive(name, file, java.is_some()))
     }
 
     fn compatibility(&self) -> Compatibility {

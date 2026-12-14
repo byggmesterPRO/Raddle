@@ -62,9 +62,9 @@ raddle build -x test --parallel --continue
 - [x] `sources` with `NO-SOURCE` and cleanup of previous outputs, task `timeout`
 - [x] properties: `gradle.properties` in the build, each project and the user home, `ORG_GRADLE_PROJECT_*`, `-Dorg.gradle.project.*`, `-P`, `-g`, the `properties` report with `--property`, `org.gradle.parallel` and `org.gradle.workers.max`
 - [x] local build cache: `cacheable` tasks, `--build-cache`, `--no-build-cache`, `org.gradle.caching`, `FROM-CACHE`
-- [x] task types `Exec`, `Delete`, `Copy`, `Zip` with gradle property checks, reproducible archives
+- [x] task types `Exec`, `Delete`, `Copy`, `Sync`, `Zip`, `Tar` with gradle property checks, reproducible archives, child copy specs in `with` with `into` (absolute or nested), `from`, `file-permissions` and `dir-permissions` in gradle's numeric or symbolic notation, normalized parent directories and archive roots in `into`
 - [x] project `group`, `version` and `description` in `build.toml`, overriding `gradle.properties`, with versioned jar names
-- [x] built-in plugins applied with `plugins = [...]`, configured by task tables; the `base` plugin with `clean`, `assemble`, `check`, `build`, the `clean<TaskName>` rule and the `[base]` archive conventions for `Zip` and `Jar` tasks
+- [x] built-in plugins applied with `plugins = [...]`, configured by task tables; the `base` plugin with `clean`, `assemble`, `check`, `build`, the `clean<TaskName>` rule and the `[base]` archive conventions for `Zip`, `Tar` and `Jar` tasks with `archive-base-name`
 - [x] task outputs wired into `inputs`, `sources` and `from` with `{ outputs = "task" }`, implying `depends-on`
 - [x] gradle command line parsing: unknown options before the first task, `--`, short option clusters
 - [ ] plugin resolution and plugin development
@@ -78,7 +78,7 @@ raddle build -x test --parallel --continue
 - [ ] java compilation: incremental compile, modules, cross-project `buildNeeded` and `buildDependents`
 - [ ] `test`: test execution, junit and testng, reports
 - [x] `application` plugin: the `[application]` extension with `main-class`, `application-name`, `application-default-jvm-args` and `executable-dir`, the `run` task of type `JavaExec` (`java` from `JAVA_HOME`, or next to the `javac` on the `PATH`, with `classpath`, `main-class`, `jvm-args` and `args`) and the `startScripts` task of type `CreateStartScripts` (gradle's unix and windows start scripts with `classpath`, `main-class`, `application-name`, `executable-dir`, `default-jvm-opts` and `output-directory`)
-- [ ] `distribution` plugin: `distZip`, `distTar`, `installDist`, `assembleDist` and the application's distribution
+- [x] `distribution` plugin: the `main` distribution with `distZip`, `distTar` (uncompressed, gradle's 1970-01-02 entry times and 10 KiB records), `installDist` (`Sync` into `build/install/<name>`, deleting stale files) and `assembleDist`, `src/main/dist` contents under `<name>-<version>/`, both archives in `assemble` and the `archives` configuration, and the application's distribution with `src/dist`, the jar and `runtimeClasspath` in `lib/`, the start scripts in the `executable-dir` with `rwxr-xr-x`, the application name as base name and `installDist`'s overwrite guard
 - [ ] java toolchains
 - [ ] configuration cache
 - [ ] composite builds

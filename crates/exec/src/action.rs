@@ -155,11 +155,12 @@ fn stale(run: &TaskRun, inputs: Hash, rerun: bool, shared: Shared<'_, '_>) -> Re
         )?,
         Action::Delete(paths) => operations::delete(dir, paths)?,
         Action::Clean(target) => operations::delete(dir, build.tasks().spec(*target).outputs())?,
-        Action::Copy { from, into } => operations::copy(dir, fingerprint::roots((build, session), dir, from)?, into)?,
-        Action::Zip { from, archive } | Action::Jar { from, archive, .. } => {
-            let manifest = matches!(run.action, Action::Jar { .. });
-            operations::zip(dir, fingerprint::roots((build, session), dir, from)?, archive, manifest)?
-        }
+        Action::Copy {
+            from,
+            specs,
+            into,
+            kind,
+        } => operations::copy((build, session), dir, (from, specs), (into, kind))?,
         Action::GenerateMavenPom {
             publication,
             destination,

@@ -1,4 +1,4 @@
-use raddle_model::{Build, ProjectId, Relation, StartParameter, Work, load};
+use raddle_model::{Action, Build, ProjectId, Relation, StartParameter, Work, load};
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
 use strum::IntoEnumIterator;
 
@@ -589,6 +589,138 @@ fn invalid_publishing_declarations_fail_like_gradle() {
             plugins = ["maven-publish"]
             [publishing.publications.maven]
             [tasks.generatePomFileForMavenPublication]
+        "#},
+    ];
+    let out = fixtures.map(|fixture| render(fixture, "")).join("\n");
+    assert_fixture_snapshot!(fixtures.join("\n"), out);
+}
+
+fn copied(fixture: &str) -> String {
+    let dir = unpack(fixture).expect("fixture unpacks");
+    let root = dunce::canonicalize(dir.path()).expect("fixture dir exists");
+    let (build, _) = match load(dir.path(), StartParameter::default()) {
+        Ok(loaded) => loaded,
+        Err(error) => return format!("error: {error}\n").replace(&*root.to_string_lossy(), "<dir>"),
+    };
+    let tasks = build.tasks();
+    tasks
+        .ids()
+        .filter_map(|task| {
+            let spec = tasks.spec(task);
+            let Work::Action(Action::Copy {
+                from,
+                specs,
+                into,
+                kind,
+            }) = spec.work()
+            else {
+                return (spec.group() == Some("distribution")).then(|| {
+                    let related = tasks.related(task, Relation::DependsOn).iter();
+                    let related = related.map(|&other| tasks.path(other).to_string()).collect::<Vec<_>>();
+                    format!("{} {:?} {:?} {related:?}\n", tasks.path(task), spec.group(), spec.description())
+                });
+            };
+            let related = tasks.related(task, Relation::DependsOn).iter();
+            let related = related.map(|&other| tasks.path(other).to_string()).collect::<Vec<_>>();
+            Some(format!(
+                "{} {} {:?} {:?} {related:?}\n  into {} {kind:?} from {}\n  {specs:?}\n",
+                tasks.path(task),
+                spec.type_name().1,
+                spec.group(),
+                spec.description(),
+                AsRef::<str>::as_ref(into),
+                from.len(),
+            ))
+        })
+        .collect()
+}
+
+#[test]
+fn distribution_plugin_declares_its_tasks_like_gradle() {
+    let fixtures = [
+        indoc! {r#"
+            --- settings.toml
+            name = "demo"
+            --- build.toml
+            plugins = ["distribution"]
+            version = "1.0"
+            [base]
+            archives-name = "ignored"
+            [tasks.distZip]
+            from = ["extra.txt"]
+        "#},
+        indoc! {r#"
+            --- settings.toml
+            name = "demo"
+            --- build.toml
+            plugins = ["application"]
+            [application]
+            application-name = "tool"
+            executable-dir = "scripts"
+            [tasks.installDist]
+            into = "out/tool"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.bundle]
+            type = "Tar"
+            from = ["docs"]
+            into = "root"
+            archive = "out/bundle.tar"
+            file-permissions = "600"
+            with = [{ into = "/top", from = ["scripts"], file-permissions = "0755", with = [{ into = "nested", dir-permissions = "rwx------" }] }]
+            [tasks.mirror]
+            type = "Sync"
+            from = ["docs"]
+            into = "out/mirror"
+        "#},
+    ];
+    let out = fixtures.map(copied).join("\n");
+    assert_fixture_snapshot!(fixtures.join("\n"), out);
+}
+
+#[test]
+fn distribution_and_permission_errors_match_gradle() {
+    let fixtures = [
+        indoc! {r#"
+            --- build.toml
+            plugins = ["application"]
+            [application]
+            application-name = ""
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.pack]
+            type = "Zip"
+            archive = "pack.zip"
+            file-permissions = "rwxr-xr-y"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.pack]
+            type = "Copy"
+            into = "out"
+            with = [{ from = ["src"], dir-permissions = "98" }]
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.pack]
+            type = "Copy"
+            into = "out"
+            dir-permissions = "789"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.pack]
+            type = "Copy"
+            into = "out"
+            file-permissions = "-12"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.pack]
+            type = "Sync"
+            archive = "pack.zip"
         "#},
     ];
     let out = fixtures.map(|fixture| render(fixture, "")).join("\n");

@@ -1,14 +1,18 @@
 mod application;
+mod copy;
+mod distribution;
 mod notation;
 mod publishing;
 mod split;
 
 pub use application::ApplicationFile;
+pub use distribution::distribute;
 pub use notation::Unresolved;
 pub use publishing::{Publishing, PublishingFile, publications};
 pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
+use copy::SpecFile;
 use notation::FileNotation;
 use split::OptionsFile;
 
@@ -16,6 +20,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use enum_map::EnumMap;
 use indexmap::IndexMap;
+use raddle_copy::{Installation, Permissions};
 use serde::Deserialize;
 use toml::Spanned;
 
@@ -96,7 +101,7 @@ pub trait Resolve {
 
     fn configuration(&self, reference: &Reference) -> Result<ConfigurationId, Unresolved>;
 
-    fn archive(&self, extension: &str, classifier: Option<&str>) -> Option<String>;
+    fn archive(&self, base_name: Option<&str>, file: (&str, Option<&str>)) -> Option<String>;
 
     fn compatibility(&self) -> Compatibility;
 
@@ -114,8 +119,14 @@ pub struct TaskFile {
     delete: Option<Vec<String>>,
     from: Option<Vec<FileNotation<String>>>,
     into: Option<String>,
+    with: Option<Vec<SpecFile>>,
+    file_permissions: Option<Permissions>,
+    dir_permissions: Option<Permissions>,
     archive: Option<String>,
+    archive_base_name: Option<String>,
     archive_classifier: Option<String>,
+    #[serde(skip)]
+    installation: Option<Installation>,
     source: Option<Vec<FileNotation<FilePattern>>>,
     classpath: Option<Vec<FileNotation<String>>>,
     destination_directory: Option<String>,
@@ -167,8 +178,13 @@ impl TaskFile {
             delete,
             from,
             into,
+            with,
+            file_permissions,
+            dir_permissions,
             archive,
+            archive_base_name,
             archive_classifier,
+            installation,
             source,
             classpath,
             destination_directory,
@@ -200,8 +216,13 @@ impl TaskFile {
         self.delete = extended(self.delete, delete);
         self.from = extended(self.from, from);
         self.into = into.or(self.into);
+        self.with = extended(self.with, with);
+        self.file_permissions = file_permissions.or(self.file_permissions);
+        self.dir_permissions = dir_permissions.or(self.dir_permissions);
         self.archive = archive.or(self.archive);
+        self.archive_base_name = archive_base_name.or(self.archive_base_name);
         self.archive_classifier = archive_classifier.or(self.archive_classifier);
+        self.installation = installation.or(self.installation);
         self.source = extended(self.source, source);
         self.classpath = classpath.or(self.classpath);
         self.destination_directory = destination_directory.or(self.destination_directory);

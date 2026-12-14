@@ -26,7 +26,7 @@ pub struct BaseFile {
 impl BaseFile {
     pub(crate) fn archive(
         &self,
-        (name, version): (&str, Option<&str>),
+        (project, base_name, version): (&str, Option<&str>, Option<&str>),
         (extension, classifier): (&str, Option<&str>),
         java: bool,
     ) -> String {
@@ -35,7 +35,7 @@ impl BaseFile {
         } else {
             self.dists_directory.as_deref().unwrap_or(DISTS_DIRECTORY)
         };
-        let name = self.archives_name.as_deref().unwrap_or(name);
+        let name = base_name.or(self.archives_name.as_deref()).unwrap_or(project);
         let parts = [Some(name), version, classifier].into_iter().flatten();
         let parts = parts.filter(|part| !part.is_empty()).format(ARCHIVE_NAME_SEPARATOR);
         format!("{directory}/{parts}.{extension}")
@@ -106,6 +106,7 @@ pub(crate) enum Plugin {
     Base,
     JvmEcosystem,
     Java,
+    Distribution,
     Application,
     Publishing,
     MavenPublish,
@@ -115,7 +116,12 @@ impl Plugin {
     pub(crate) const fn rules(self) -> &'static [&'static str] {
         match self {
             Self::Base => &[CLEAN_RULE_DESCRIPTION, BUILD_RULE_DESCRIPTION],
-            Self::JvmEcosystem | Self::Java | Self::Application | Self::Publishing | Self::MavenPublish => &[],
+            Self::JvmEcosystem
+            | Self::Java
+            | Self::Distribution
+            | Self::Application
+            | Self::Publishing
+            | Self::MavenPublish => &[],
         }
     }
 
@@ -124,7 +130,14 @@ impl Plugin {
             Self::Base => &[Self::Base],
             Self::JvmEcosystem => &[Self::JvmEcosystem],
             Self::Java => &[Self::Base, Self::JvmEcosystem, Self::Java],
-            Self::Application => &[Self::Base, Self::JvmEcosystem, Self::Java, Self::Application],
+            Self::Distribution => &[Self::Base, Self::Distribution],
+            Self::Application => &[
+                Self::Base,
+                Self::JvmEcosystem,
+                Self::Java,
+                Self::Distribution,
+                Self::Application,
+            ],
             Self::Publishing => &[Self::Publishing],
             Self::MavenPublish => &[Self::Publishing, Self::MavenPublish],
         }
@@ -141,6 +154,7 @@ impl Plugin {
                 Self::Base
                 | Self::JvmEcosystem
                 | Self::Java
+                | Self::Distribution
                 | Self::Application
                 | Self::Publishing
                 | Self::MavenPublish,

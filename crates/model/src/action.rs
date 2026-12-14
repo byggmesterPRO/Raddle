@@ -4,6 +4,7 @@ use std::{
     process,
 };
 
+use raddle_copy::{Kind, Spec};
 use serde::Deserialize;
 
 use super::{
@@ -70,16 +71,9 @@ pub enum Action {
     Delete(Vec<FilePattern>),
     Copy {
         from: Vec<FileSource>,
+        specs: Vec<Spec>,
         into: FilePattern,
-    },
-    Zip {
-        from: Vec<FileSource>,
-        archive: FilePattern,
-    },
-    Jar {
-        from: Vec<FileSource>,
-        archive: FilePattern,
-        classifier: Option<String>,
+        kind: Kind,
     },
     JavaCompile(Compile),
     Javadoc(Javadoc),
@@ -99,13 +93,13 @@ pub enum Action {
 impl Action {
     pub(crate) fn sources(&self) -> &[FileSource] {
         match self {
-            Self::Copy { from, .. } | Self::Zip { from, .. } => from,
+            Self::Copy { from, kind, .. } if !matches!(kind, Kind::Jar(_)) => from,
             Self::JavaCompile(compile) => &compile.source,
             Self::Javadoc(javadoc) => &javadoc.source,
             Self::Exec(_)
             | Self::Clean(_)
             | Self::Delete(_)
-            | Self::Jar { .. }
+            | Self::Copy { .. }
             | Self::JavaExec(..)
             | Self::CreateStartScripts(_)
             | Self::GenerateMavenPom { .. }
@@ -118,7 +112,11 @@ impl Action {
         let (classpath, processors): (&[FileSource], &[FileSource]) = match self {
             Self::JavaCompile(compile) => (&compile.classpath, &compile.processors),
             Self::Javadoc(javadoc) => (&javadoc.classpath, &[]),
-            Self::Jar { from, .. } => (from, &[]),
+            Self::Copy {
+                from,
+                kind: Kind::Jar(_),
+                ..
+            } => (from, &[]),
             Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
                 (&launch.classpath, &[])
             }
@@ -126,7 +124,6 @@ impl Action {
             | Self::Clean(_)
             | Self::Delete(_)
             | Self::Copy { .. }
-            | Self::Zip { .. }
             | Self::GenerateMavenPom { .. }
             | Self::GenerateModuleMetadata { .. }
             | Self::Publish(_) => (&[], &[]),
@@ -137,8 +134,6 @@ impl Action {
     pub(crate) const fn outputs(&self) -> Option<&FilePattern> {
         match self {
             Self::Copy { into: output, .. }
-            | Self::Zip { archive: output, .. }
-            | Self::Jar { archive: output, .. }
             | Self::JavaCompile(Compile {
                 destination: output, ..
             })
@@ -160,8 +155,6 @@ impl Action {
             Self::Exec(_)
             | Self::Clean(_)
             | Self::Copy { .. }
-            | Self::Zip { .. }
-            | Self::Jar { .. }
             | Self::JavaCompile(_)
             | Self::Javadoc(_)
             | Self::JavaExec(..)
@@ -174,8 +167,8 @@ impl Action {
 
     #[must_use]
     pub fn classifier(&self) -> Option<&str> {
-        if let Self::Jar { classifier, .. } = self {
-            classifier.as_deref()
+        if let Self::Copy { kind, .. } = self {
+            kind.classifier()
         } else {
             None
         }
@@ -190,13 +183,11 @@ impl Action {
         matches!(self, Self::JavaCompile(_) | Self::Javadoc(_) | Self::JavaExec(..))
     }
 
-    pub(crate) const fn task_type(&self) -> TaskType {
+    pub(crate) fn task_type(&self) -> TaskType {
         match self {
             Self::Exec(_) => TaskType::Exec,
             Self::Clean(_) | Self::Delete(_) => TaskType::Delete,
-            Self::Copy { .. } => TaskType::Copy,
-            Self::Zip { .. } => TaskType::Zip,
-            Self::Jar { .. } => TaskType::Jar,
+            Self::Copy { kind, .. } => kind.into(),
             Self::JavaCompile(_) => TaskType::JavaCompile,
             Self::Javadoc(_) => TaskType::Javadoc,
             Self::JavaExec(..) => TaskType::JavaExec,
@@ -222,13 +213,10 @@ impl Hash for Action {
             }
             | Self::GenerateModuleMetadata { output, .. } => words(state, [output]),
             Self::Delete(paths) => words(state, paths),
-            Self::Copy { from, into: output }
-            | Self::Zip { from, archive: output }
-            | Self::Jar {
-                from, archive: output, ..
-            } => {
+            Self::Copy { from, specs, into, .. } => {
                 sources(state, from);
-                words(state, [output]);
+                specs.hash(state);
+                words(state, [into]);
             }
             Self::JavaCompile(compile) => {
                 sources(state, &compile.source);

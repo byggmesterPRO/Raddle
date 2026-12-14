@@ -987,3 +987,111 @@ fn only_if_skips_tasks_and_fails_on_unreadable_files() {
         .join("\n");
     assert_fixture_snapshot!(ONLY_IF, format!("{all}\ncopied: {copied}\n{broken}"));
 }
+
+const DISTRIBUTION: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    --- build.toml
+    plugins = ["distribution"]
+    version = "1.0"
+    [tasks.distZip]
+    from = ["extra.txt"]
+    [tasks.bundle]
+    type = "Tar"
+    from = ["src/main/dist/docs"]
+    into = "root"
+    archive = "out/bundle.tar"
+    file-permissions = "600"
+    with = [{ into = "/bin", from = ["scripts"], file-permissions = "rwxr-x---" }]
+    [tasks.clash]
+    type = "Tar"
+    from = ["src/main/dist"]
+    archive = "out/clash.tar"
+    with = [{ from = ["more"] }]
+    --- extra.txt
+    extra
+    --- scripts/run
+    run
+    --- more/README.txt
+    again
+    --- src/main/dist/README.txt
+    readme
+    --- src/main/dist/docs/guide.txt
+    guide
+"#};
+
+fn zipped(archive: &Path) -> String {
+    let mut zip = ZipArchive::new(fs::File::open(archive).expect("archive opens")).expect("archive reads");
+    (0..zip.len())
+        .map(|index| {
+            let file = zip.by_index(index).expect("entry reads");
+            format!("{} {:o}", file.name(), file.unix_mode().unwrap_or_default())
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn tarred(archive: &Path) -> String {
+    let mut tar = tar::Archive::new(fs::File::open(archive).expect("archive opens"));
+    tar.entries()
+        .expect("archive reads")
+        .map(|entry| {
+            let entry = entry.expect("entry reads");
+            let header = entry.header();
+            format!(
+                "{} {:o} {} {}",
+                String::from_utf8_lossy(&entry.path_bytes()),
+                header.mode().unwrap_or_default(),
+                header.mtime().unwrap_or_default(),
+                header.size().unwrap_or_default(),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn listed(dir: &Path) -> String {
+    WalkDir::new(dir)
+        .min_depth(1)
+        .sort_by_file_name()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            Some(
+                entry
+                    .path()
+                    .strip_prefix(dir)
+                    .ok()?
+                    .to_string_lossy()
+                    .replace(MAIN_SEPARATOR, "/"),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn distribution_plugin_bundles_and_installs_like_gradle() {
+    let dir = unpack(DISTRIBUTION).expect("fixture unpacks");
+    let built = summary(dir.path(), &["assembleDist", "installDist", "bundle"], OPTIONS);
+    let tar = fs::read(dir.path().join("build/distributions/demo-1.0.tar")).expect("tar is written");
+    let install = dir.path().join("build/install/demo");
+    fs::write(install.join("stale.txt"), "stale").expect("stale file is written");
+    fs::create_dir_all(install.join("old/empty")).expect("stale directory is created");
+    let synced = summary(dir.path(), &["installDist"], OPTIONS);
+    let unchanged = summary(dir.path(), &["assembleDist", "installDist"], OPTIONS);
+    let clash = summary(dir.path(), &["clash"], OPTIONS);
+    let out = [
+        built,
+        zipped(&dir.path().join("build/distributions/demo-1.0.zip")),
+        tarred(&dir.path().join("build/distributions/demo-1.0.tar")),
+        format!("whole tar records: {}", tar.len() % 10_240 == 0),
+        tarred(&dir.path().join("out/bundle.tar")),
+        synced,
+        listed(&install),
+        unchanged,
+        clash,
+        format!("clash removed: {}", !dir.path().join("out/clash.tar").exists()),
+    ];
+    assert_fixture_snapshot!(DISTRIBUTION, out.join("\n"));
+}
