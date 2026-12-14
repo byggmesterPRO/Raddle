@@ -2249,6 +2249,7 @@ dependencies = [
  "raddle-help",
  "raddle-model",
  "raddle-plan",
+ "raddle-script",
  "raddle-testing",
  "raddle-text",
  "strum",
@@ -2469,6 +2470,19 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "typed-index-collections",
+]
+
+[[package]]
+name = "raddle-script"
+version = "0.1.0"
+dependencies = [
+ "dunce",
+ "insta",
+ "miette",
+ "raddle-deps",
+ "raddle-model",
+ "raddle-testing",
+ "thiserror",
 ]
 
 [[package]]

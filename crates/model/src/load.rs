@@ -150,7 +150,10 @@ fn documents(
         .named()
         .map(|(dir, name)| {
             read::<BuildFile>(&dir.join(BUILD_FILE)).and_then(|file| {
-                file.map_or_else(|| init.bare(name), |file| declaration(file, (catalog, management, name), init))
+                file.map_or_else(
+                    || init.bare(name),
+                    |file| declaration(file, (catalog, management, name), init),
+                )
             })
         })
         .process_results(|declarations| {

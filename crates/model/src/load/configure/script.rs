@@ -29,7 +29,7 @@ pub struct Buildscripts<'a, State> {
 }
 
 impl<'a> Buildscripts<'a, Declaring> {
-    pub const fn new(projects: &'a Projects, (plugins, exclusive): (&'a [RepositoryFile], Vec<Exclusive>)) -> Self {
+    pub fn new(projects: &'a Projects, (plugins, exclusive): (&'a [RepositoryFile], Vec<Exclusive>)) -> Self {
         Self {
             projects,
             plugins,
@@ -48,7 +48,10 @@ impl<'a> Buildscripts<'a, Declaring> {
         &mut self,
         project: ProjectId,
         file: ScriptFile,
-        (configurations, links): (&mut TiVec<ConfigurationId, Configuration>, &mut TiVec<ConfigurationId, Link>),
+        (configurations, links): (
+            &mut TiVec<ConfigurationId, Configuration>,
+            &mut TiVec<ConfigurationId, Link>,
+        ),
     ) {
         let ScriptFile {
             buildscript: BuildscriptFile {
@@ -67,7 +70,11 @@ impl<'a> Buildscripts<'a, Declaring> {
             .collect::<Vec<_>>();
         let located = located
             .into_iter()
-            .chain(plugins.iter().map(|repository| repository.located(root, &mut plugin_names)))
+            .chain(
+                plugins
+                    .iter()
+                    .map(|repository| repository.located(root, &mut plugin_names)),
+            )
             .collect();
         names.append(&mut plugin_names);
         self.repositories.push(located);
@@ -79,7 +86,10 @@ impl<'a> Buildscripts<'a, Declaring> {
         let classpath = scripted(project, CLASSPATH_CONFIGURATION.to_owned(), Script::Classpath);
         let classpath = configurations.push_and_get_key(classpath);
         links.push(unlocked());
-        let notations = dependencies.classpath.into_iter().map(|notation| (project, classpath, notation));
+        let notations = dependencies
+            .classpath
+            .into_iter()
+            .map(|notation| (project, classpath, notation));
         let markers = requests
             .iter_mut()
             .filter_map(|(request, marker)| marker.take().filter(|_| request.is_marker()))
@@ -87,21 +97,26 @@ impl<'a> Buildscripts<'a, Declaring> {
             .map(|(marker, index)| {
                 links.push(unlocked());
                 let name = format!("{DETACHED_CONFIGURATION}{index}");
-                (project, configurations.push_and_get_key(scripted(project, name, Script::Marker)), marker)
+                (
+                    project,
+                    configurations.push_and_get_key(scripted(project, name, Script::Marker)),
+                    marker,
+                )
             });
         self.notations.extend(notations.chain(markers));
         let count = configurations.len() - usize::from(classpath) - 1;
         self.classpaths.push((classpath, count));
-        self.requests.push(requests.into_iter().map(|(request, _)| request).collect());
+        self.requests
+            .push(requests.into_iter().map(|(request, _)| request).collect());
     }
 
     fn ancestor(&self, project: ProjectId, request: &PluginRequest) -> Option<&PluginRequest> {
         self.projects.ancestors(project).find_map(|ancestor| {
-                self.requests
-                    .get(usize::from(ancestor))?
-                    .iter()
-                    .find(|known| known.provides(request))
-            })
+            self.requests
+                .get(usize::from(ancestor))?
+                .iter()
+                .find(|known| known.provides(request))
+        })
     }
 
     pub fn extend<E>(self, built: Result<Vec<Built>, E>) -> (Buildscripts<'a, Extended>, Result<Vec<Built>, E>) {
@@ -151,20 +166,25 @@ impl Buildscripts<'_, Extended> {
         let (group, name, required, rejected) = BANNED_LOG4J;
         pairs.extend(self.classpaths.iter().map(|&(classpath, _)| {
             let module = Module::new(group.to_owned(), name.to_owned());
-            (classpath, Dependency::Constraint(module, VersionConstraint::banned(required, rejected), None))
+            (
+                classpath,
+                Dependency::Constraint(module, VersionConstraint::banned(required, rejected), None),
+            )
         }));
         let projects = self.projects;
-        self.notations.into_iter().try_for_each(|(project, configuration, notation)| {
-            let scope = Scope {
-                projects,
-                configurations,
-                catalog,
-                project,
-            };
-            scope
-                .resolve(notation, &mut |dependency| pairs.push((configuration, dependency)))
-                .map_err(|error| (project, error))
-        })?;
+        self.notations
+            .into_iter()
+            .try_for_each(|(project, configuration, notation)| {
+                let scope = Scope {
+                    projects,
+                    configurations,
+                    catalog,
+                    project,
+                };
+                scope
+                    .resolve(notation, &mut |dependency| pairs.push((configuration, dependency)))
+                    .map_err(|error| (project, error))
+            })?;
         let (repositories, contents) = self
             .repositories
             .into_iter()

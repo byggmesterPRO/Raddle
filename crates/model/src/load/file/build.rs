@@ -1,8 +1,7 @@
 use super::{
-    ApplicationFile, AttributesSchemaFile, BTreeMap, BaseFile, ComponentFile, ConfigurationFile, ConfigurationNoun,
-    BuildscriptFile, DependencyNotation, Deserialize, ExclusiveFile, IndexMap, JavaFile, LockingFile, ModuleFile, Name,
-    PluginSpec,
-    PublishingFile, RepositoryFile, Spanned, Task, TaskFile, TransformFile,
+    ApplicationFile, AttributesSchemaFile, BTreeMap, BaseFile, BuildscriptFile, ComponentFile, ConfigurationFile,
+    ConfigurationNoun, DependencyNotation, Deserialize, ExclusiveFile, IndexMap, JavaFile, LockingFile, ModuleFile,
+    Name, PluginSpec, PublishingFile, RepositoryFile, Spanned, Task, TaskFile, TransformFile,
 };
 
 #[derive(Debug, Default, Deserialize)]

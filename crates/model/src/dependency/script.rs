@@ -11,10 +11,9 @@ use error::{InvalidRequest, Unrunnable};
 use super::{
     ConfigurationId, Content, Exclusive, IvyRepository, IvyRoot, ProjectId, Repository,
     config::{
-        self, CORE_NAMESPACE, CORE_SOURCE, FILE_SCHEME, GOOGLE_URL,
-        MAVEN_CENTRAL_URL, MODULE_SEPARATOR, NOT_CORE, NOT_FOUND, NOT_IN_NAMESPACE, PATH_SEPARATORS,
-        PLUGIN_ID_SEPARATOR, PLUGIN_MARKER_SUFFIX, PLUGIN_PORTAL_URL, REPOSITORIES_SOURCE, SEARCHED,
-        UNRESOLVED_ARTIFACT, UNVERSIONED, URI_SEPARATOR,
+        self, CORE_NAMESPACE, CORE_SOURCE, FILE_SCHEME, GOOGLE_URL, MAVEN_CENTRAL_URL, MODULE_SEPARATOR, NOT_CORE,
+        NOT_FOUND, NOT_IN_NAMESPACE, PATH_SEPARATORS, PLUGIN_ID_SEPARATOR, PLUGIN_MARKER_SUFFIX, PLUGIN_PORTAL_URL,
+        REPOSITORIES_SOURCE, SEARCHED, UNRESOLVED_ARTIFACT, UNVERSIONED, URI_SEPARATOR,
     },
 };
 
@@ -84,7 +83,8 @@ impl PluginRequest {
     }
 
     pub(crate) fn on_classpath(&mut self, ancestor: Option<&Self>) {
-        let Some(ancestor) = ancestor.filter(|_| matches!(self.resolution, Resolution::Marker | Resolution::Unversioned))
+        let Some(ancestor) =
+            ancestor.filter(|_| matches!(self.resolution, Resolution::Marker | Resolution::Unversioned))
         else {
             return;
         };
@@ -110,7 +110,10 @@ impl PluginRequest {
             Resolution::Unknown => InvalidRequest::Unknown,
             Resolution::Different(existing) => InvalidRequest::Different(existing.as_str().to_owned()),
             Resolution::Module(problem) => {
-                return Some(PluginError::Module(self.artifact.as_deref().unwrap_or_default().to_owned(), *problem));
+                return Some(PluginError::Module(
+                    self.artifact.as_deref().unwrap_or_default().to_owned(),
+                    *problem,
+                ));
             }
             Resolution::Core | Resolution::Unversioned | Resolution::Marker | Resolution::Classpath(_) => return None,
         };
@@ -148,7 +151,10 @@ impl PluginRequest {
 
     fn applying(&self) -> Result<(), PluginError> {
         if self.apply && self.loaded() {
-            Err(PluginError::Apply(self.to_string(), Unrunnable(self.id.as_str().to_owned())))
+            Err(PluginError::Apply(
+                self.to_string(),
+                Unrunnable(self.id.as_str().to_owned()),
+            ))
         } else {
             Ok(())
         }
@@ -174,7 +180,9 @@ impl fmt::Display for PluginRequest {
 fn described<'a>(repository: &'a Repository, name: &'a str) -> impl fmt::Display + 'a {
     fmt::from_fn(move |f| {
         let path = match repository {
-            Repository::Remote(url, _) if [MAVEN_CENTRAL_URL, GOOGLE_URL, PLUGIN_PORTAL_URL].contains(&url.as_str()) => {
+            Repository::Remote(url, _)
+                if [MAVEN_CENTRAL_URL, GOOGLE_URL, PLUGIN_PORTAL_URL].contains(&url.as_str()) =>
+            {
                 return f.write_str(name);
             }
             Repository::Remote(url, _)
@@ -217,7 +225,11 @@ pub(crate) struct Scripts {
 
 impl Scripts {
     pub(crate) fn new(
-        (repositories, names, contents): (Rows<ProjectId, Repository>, Rows<ProjectId, String>, Rows<ProjectId, Content>),
+        (repositories, names, contents): (
+            Rows<ProjectId, Repository>,
+            Rows<ProjectId, String>,
+            Rows<ProjectId, Content>,
+        ),
         plugins: TiVec<ProjectId, usize>,
         requests: Rows<ProjectId, PluginRequest>,
         exclusive: Vec<Exclusive>,
@@ -241,11 +253,18 @@ impl Scripts {
 
     pub(crate) fn repositories(&self, project: ProjectId, script: Script) -> (&[Repository], &[String]) {
         let skipped = self.skipped(project, script);
-        (&self.repositories.get(project)[skipped..], &self.names.get(project)[skipped..])
+        (
+            &self.repositories.get(project)[skipped..],
+            &self.names.get(project)[skipped..],
+        )
     }
 
     pub(crate) fn content(&self, project: ProjectId, script: Script) -> (&[Content], &[Exclusive]) {
-        let exclusive = if self.plugins[project] > 0 { &self.exclusive[..] } else { &[] };
+        let exclusive = if self.plugins[project] > 0 {
+            &self.exclusive[..]
+        } else {
+            &[]
+        };
         (&self.contents.get(project)[self.skipped(project, script)..], exclusive)
     }
 
@@ -274,7 +293,11 @@ impl Scripts {
                 | Resolution::Unknown
                 | Resolution::Different(_) => false,
             };
-            if missing { Err(request.not_found(searched)) } else { Ok(()) }
+            if missing {
+                Err(request.not_found(searched))
+            } else {
+                Ok(())
+            }
         })
     }
 

@@ -33,7 +33,9 @@ fn render((settings, build): (&str, &str)) -> String {
         Ok((build, _)) => match raddle_script::apply(&build) {
             Ok(()) => classpath(&build),
             Err(error) => iter::successors(error.source(), |&cause| cause.source())
-                .fold(format!("error: {error}"), |message, cause| format!("{message}\n> {cause}")),
+                .fold(format!("error: {error}"), |message, cause| {
+                    format!("{message}\n> {cause}")
+                }),
         },
     };
     let root = root.to_string_lossy().replace(MAIN_SEPARATOR, "/");
@@ -72,7 +74,10 @@ fn plugin_requests_resolve_through_plugin_repositories_like_gradle() {
                 classpath = ["org.example:tool:2.0"]
             "#},
         ),
-        (REPOSITORY, "plugins = [{ id = \"org.example.greeting\", version = \"1.0\" }]\n"),
+        (
+            REPOSITORY,
+            "plugins = [{ id = \"org.example.greeting\", version = \"1.0\" }]\n",
+        ),
         (
             "[plugin-management]\nrepositories = [{ maven = \"plugins\" }, { maven = \"mirror\" }]\n",
             "plugins = [{ id = \"org.example.missing\", version = \"2.0\" }]\n",

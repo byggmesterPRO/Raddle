@@ -35,7 +35,10 @@ struct ConfiguredBuildFile {
     name: Option<String>,
 }
 
-pub fn layout(root: &FsPath, settings: Option<(Source, SettingsFile)>) -> Result<(Layout, PluginManagementFile), LoadError> {
+pub fn layout(
+    root: &FsPath,
+    settings: Option<(Source, SettingsFile)>,
+) -> Result<(Layout, PluginManagementFile), LoadError> {
     let (source, settings) = settings.map_or_default(|(source, settings)| (Some(source), settings));
     let SettingsFile {
         name,

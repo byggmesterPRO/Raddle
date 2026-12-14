@@ -71,12 +71,19 @@ pub fn configurations(
         Ok((built, pairs, scripts))
     });
     let dependencies = dependencies.and_then(|(built, pairs, scripts)| {
-        Ok((built, pairs, scripts, project_dependencies(repositories, jvm)?, consistent?))
+        Ok((
+            built,
+            pairs,
+            scripts,
+            project_dependencies(repositories, jvm)?,
+            consistent?,
+        ))
     });
-    let (built, pairs, scripts, declared, consistent) = dependencies.map_err(|(project, Unresolved { reason, span })| {
-        let src = sources[project].take().expect("dependencies come from a build file");
-        LoadError::from(LoadErrorKind::Reference { reason, src, span })
-    })?;
+    let (built, pairs, scripts, declared, consistent) =
+        dependencies.map_err(|(project, Unresolved { reason, span })| {
+            let src = sources[project].take().expect("dependencies come from a build file");
+            LoadError::from(LoadErrorKind::Reference { reason, src, span })
+        })?;
     configurations
         .iter_mut()
         .zip(consistent)

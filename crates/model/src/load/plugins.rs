@@ -15,9 +15,9 @@ pub use request::requests;
 use super::{
     Catalog, CatalogPlugin, LoadError, LoadErrorKind, ModuleDependency, ReferenceError,
     config::{
-        self, ARCHIVE_NAME_SEPARATOR, BUILD_RULE_DESCRIPTION, CLEAN_RULE_DESCRIPTION, CORE_NAMESPACE,
-        DEFAULT_STATUS, DISTS_DIRECTORY, ID_CHARACTERS, ID_DOUBLE, ID_DOUBLE_SEPARATOR, ID_EDGE, ID_EMPTY,
-        ID_PUNCTUATION, INTEGRATION_STATUS, JAR_EXTENSION, LIBS_DIRECTORY, PLUGIN_ID_SEPARATOR,
+        self, ARCHIVE_NAME_SEPARATOR, BUILD_RULE_DESCRIPTION, CLEAN_RULE_DESCRIPTION, CORE_NAMESPACE, DEFAULT_STATUS,
+        DISTS_DIRECTORY, ID_CHARACTERS, ID_DOUBLE, ID_DOUBLE_SEPARATOR, ID_EDGE, ID_EMPTY, ID_PUNCTUATION,
+        INTEGRATION_STATUS, JAR_EXTENSION, LIBS_DIRECTORY, PLUGIN_ID_SEPARATOR,
     },
     dependencies::{BuildscriptFile, DependencyNotation, ExclusiveFile, RepositoryFile, ScriptFile},
     dependency::{Exclusive, PluginError, PluginRequest, Resolution},
@@ -78,7 +78,9 @@ impl PluginSpec {
                 None => return Err(Rejected::Unresolved(alias)),
                 Some(CatalogPlugin { id, version }) => (
                     id.as_str().to_owned(),
-                    Some(version.as_str()).filter(|version| !version.is_empty()).map(str::to_owned),
+                    Some(version.as_str())
+                        .filter(|version| !version.is_empty())
+                        .map(str::to_owned),
                     apply.unwrap_or(true),
                 ),
             },

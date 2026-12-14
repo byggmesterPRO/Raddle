@@ -156,8 +156,7 @@ pub(crate) const URI_SEPARATOR: char = '/';
 pub(crate) const PATH_SEPARATORS: [char; 2] = ['/', '\\'];
 pub(crate) const UNRUNNABLE: &str = "Raddle runs no plugin implementation from the buildscript classpath, so plugin";
 pub(crate) const UNKNOWN_ON_CLASSPATH: &str = "The request for this plugin could not be satisfied because the plugin is already on the classpath with an unknown version, so compatibility cannot be checked.";
-pub(crate) const DIFFERENT_ON_CLASSPATH: &str =
-    "The request for this plugin could not be satisfied because the plugin is already on the classpath with a different version";
+pub(crate) const DIFFERENT_ON_CLASSPATH: &str = "The request for this plugin could not be satisfied because the plugin is already on the classpath with a different version";
 pub(crate) const EXCLUSIVE_PLUGIN_REPOSITORIES: &str = "When using exclusive repository content in 'settings.pluginManagement.repositories', you cannot add repositories to 'buildscript.repositories'.\nFor more information, please refer to https://docs.gradle.org/current/userguide/declaring_repositories.html#declaring_content_exclusively_found_in_one_repository in the Gradle documentation.";
 pub(crate) const ID_EMPTY: &str = "cannot be null or empty";
 pub(crate) const ID_EDGE: &str = "cannot begin or end with '.'";

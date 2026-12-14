@@ -267,7 +267,12 @@ impl Strategies {
         self.rules(project, group, name).flat_map(|rule| &rule.owners)
     }
 
-    pub fn details(&self, project: Option<ProjectId>, group: &str, name: &str) -> impl Iterator<Item = &ComponentDetails> {
+    pub fn details(
+        &self,
+        project: Option<ProjectId>,
+        group: &str,
+        name: &str,
+    ) -> impl Iterator<Item = &ComponentDetails> {
         self.rules(project, group, name).map(|rule| &rule.details)
     }
 

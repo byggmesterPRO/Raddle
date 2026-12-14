@@ -251,7 +251,10 @@ impl Configurations {
     pub fn resolving(&self, id: ConfigurationId) -> (&[Repository], &[String]) {
         let configuration = &self.declared[id];
         match configuration.script {
-            None => (self.repositories(configuration.project), self.repository_names(configuration.project)),
+            None => (
+                self.repositories(configuration.project),
+                self.repository_names(configuration.project),
+            ),
             Some(script) => self.scripts.repositories(configuration.project, script),
         }
     }

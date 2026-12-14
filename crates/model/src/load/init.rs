@@ -8,8 +8,7 @@ use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    BuildFile, Declaration, DependencyFile, JavaFile, LoadError, LoadErrorKind, Plugin, Source,
-    StartParameter, apply,
+    BuildFile, Declaration, DependencyFile, JavaFile, LoadError, LoadErrorKind, Plugin, Source, StartParameter, apply,
     config::{INIT_DIR, INIT_FILE, SCRIPT_EXTENSION},
     dependencies::RepositoryFile,
     duplicate,

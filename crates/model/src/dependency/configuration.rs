@@ -102,7 +102,12 @@ pub(crate) fn position(
     configurations
         .raw
         .binary_search_by(|configuration| {
-            (configuration.project, configuration.is_script(), configuration.name.as_str()).cmp(&(project, false, name))
+            (
+                configuration.project,
+                configuration.is_script(),
+                configuration.name.as_str(),
+            )
+                .cmp(&(project, false, name))
         })
         .ok()
         .map(ConfigurationId::from)

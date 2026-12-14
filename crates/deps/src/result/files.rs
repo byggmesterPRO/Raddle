@@ -130,7 +130,13 @@ pub fn into_files<'b: 'r, 'r>(
         },
         |url, id| resolution.key(url, id),
     )?;
-    applied(files, &pending, registrations, (build, project)).map_err(|failure| failed(required::single(failure)))
+    applied(
+        files,
+        &pending,
+        registrations,
+        (build, build.configurations().get(configuration).project()),
+    )
+    .map_err(|failure| failed(required::single(failure)))
 }
 
 fn applied<'b>(

@@ -273,7 +273,10 @@ impl RepositoryFile {
                 Content::default(),
             ),
             Self::Google => (Repository::Remote(GOOGLE_URL.to_owned(), None), Content::default()),
-            Self::GradlePluginPortal => (Repository::Remote(PLUGIN_PORTAL_URL.to_owned(), None), Content::default()),
+            Self::GradlePluginPortal => (
+                Repository::Remote(PLUGIN_PORTAL_URL.to_owned(), None),
+                Content::default(),
+            ),
             Self::FlatDir(dirs) => (
                 Repository::FlatDir(dirs.iter().map(|path| dir.join(path)).collect()),
                 Content::default(),
