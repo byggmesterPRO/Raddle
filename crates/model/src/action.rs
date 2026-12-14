@@ -80,39 +80,31 @@ pub enum Action {
 
 impl Action {
     pub(crate) fn sources(&self) -> &[FileSource] {
-        match self {
-            Self::Copy(copied) if copied.kind != Kind::Jar => copied.contents.sources(),
-            Self::JavaCompile(compile) => &compile.source,
-            Self::Javadoc(javadoc) => &javadoc.source,
-            Self::Exec(_)
-            | Self::Clean(_)
-            | Self::Delete(_)
-            | Self::Copy(_)
-            | Self::JavaExec(..)
-            | Self::CreateStartScripts(_)
-            | Self::Publishing(_) => &[],
-        }
+        self.files().0
     }
 
     pub(crate) fn inputs(&self) -> impl Iterator<Item = &FileSource> + Clone {
-        let (classpath, processors): (&[FileSource], &[FileSource]) = match self {
-            Self::JavaCompile(compile) => (&compile.classpath, &compile.processors),
-            Self::Javadoc(javadoc) => (&javadoc.classpath, &[]),
-            Self::Copy(Copied {
-                contents,
-                kind: Kind::Jar,
-                ..
-            }) => (contents.sources(), &[]),
-            Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
-                (&launch.classpath, &[])
-            }
-            Self::Exec(_)
-            | Self::Clean(_)
-            | Self::Delete(_)
-            | Self::Copy(_)
-            | Self::Publishing(_) => (&[], &[]),
-        };
+        let (_, classpath, processors) = self.files();
         classpath.iter().chain(processors)
+    }
+
+    fn files(&self) -> (&[FileSource], &[FileSource], &[FileSource]) {
+        match self {
+            Self::Copy(copied) => {
+                let files = copied.contents.as_ref();
+                if copied.kind == Kind::Jar {
+                    (&[], files, &[])
+                } else {
+                    (files, &[], &[])
+                }
+            }
+            Self::JavaCompile(compile) => (&compile.source, &compile.classpath, &compile.processors),
+            Self::Javadoc(javadoc) => (&javadoc.source, &javadoc.classpath, &[]),
+            Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
+                (&[], &launch.classpath, &[])
+            }
+            Self::Exec(_) | Self::Clean(_) | Self::Delete(_) | Self::Publishing(_) => (&[], &[], &[]),
+        }
     }
 
     pub(crate) const fn outputs(&self) -> Option<&FilePattern> {

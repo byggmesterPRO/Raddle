@@ -1059,7 +1059,7 @@ fn distribution_plugin_bundles_and_installs_like_gradle() {
         built,
         zipped(&dir.path().join("build/distributions/demo-1.0.zip")),
         tarred(&dir.path().join("build/distributions/demo-1.0.tar")),
-        format!("whole tar records: {}", tar.len() % 10_240 == 0),
+        format!("whole tar records: {}", tar.len().is_multiple_of(10_240)),
         tarred(&dir.path().join("out/bundle.tar")),
         synced,
         listed(&install),

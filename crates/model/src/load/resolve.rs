@@ -83,7 +83,10 @@ pub fn declare(
         .into_iter_enumerated()
         .map(|(id, base)| base.map(|(base, java)| (base, plugins[id].contains(&Plugin::Java).then_some(java))))
         .collect();
-    let applications = plugins.iter().map(|plugins| plugins.contains(&Plugin::Application)).collect();
+    let applications = plugins
+        .iter()
+        .map(|plugins| plugins.contains(&Plugin::Application))
+        .collect();
     Ok(Declared {
         project,
         path,

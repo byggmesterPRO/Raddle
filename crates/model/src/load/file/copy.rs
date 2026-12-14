@@ -30,7 +30,7 @@ pub struct SpecFile {
     #[serde(default)]
     from: Vec<FileNotation<String>>,
     #[serde(default)]
-    with: Vec<SpecFile>,
+    with: Vec<Self>,
     file_permissions: Option<Permissions>,
     dir_permissions: Option<Permissions>,
 }
@@ -74,7 +74,7 @@ pub struct Copying {
 }
 
 impl Copying {
-    pub(super) const fn new(
+    pub(super) fn new(
         (from, into, with): (Sources, Option<String>, Option<Vec<SpecFile>>),
         (file_permissions, dir_permissions): (Option<Permissions>, Option<Permissions>),
         (archive, archive_base_name, archive_classifier): (Option<String>, Option<String>, Option<String>),
@@ -147,7 +147,9 @@ impl Copying {
             file_permissions,
             dir_permissions,
         };
-        let name = destination.as_deref().map_or_default(|archive| archive_name(archive, extension));
+        let name = destination
+            .as_deref()
+            .map_or_default(|archive| archive_name(archive, extension));
         let contents = flatten(root, name, resolver)?;
         Ok(Some(match destination {
             None => Implementation::Invalid(MissingValue::new(task_type, property)),
@@ -162,11 +164,7 @@ impl Copying {
     }
 }
 
-fn flatten(
-    root: SpecFile,
-    archive_name: &str,
-    resolver: &impl Resolve,
-) -> Result<Contents<FileSource>, Unresolved> {
+fn flatten(root: SpecFile, archive_name: &str, resolver: &impl Resolve) -> Result<Contents<FileSource>, Unresolved> {
     let mut contents = Contents::new();
     let mut pending = vec![(None, root)];
     while let Some((parent, spec)) = pending.pop() {
@@ -187,7 +185,11 @@ fn flatten(
         let sources = from
             .into_iter()
             .map(|notation| notation.source(FilePattern::path, resolver));
-        let index = contents.push(path, (file_permissions.or(file), dir_permissions.or(directory)), sources)?;
+        let index = contents.push(
+            path,
+            (file_permissions.or(file), dir_permissions.or(directory)),
+            sources,
+        )?;
         pending.extend(with.into_iter().rev().map(|child| (Some(index), child)));
     }
     Ok(contents)
@@ -197,7 +199,11 @@ fn joined(parent: &str, into: Option<&str>) -> String {
     let Some(into) = into else {
         return parent.to_owned();
     };
-    let parent = if into.starts_with(path::is_separator) { "" } else { parent };
+    let parent = if into.starts_with(path::is_separator) {
+        ""
+    } else {
+        parent
+    };
     parent
         .split(path::is_separator)
         .chain(into.split(path::is_separator))

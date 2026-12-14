@@ -65,7 +65,9 @@ pub fn zip<'s, E: From<CopyError>>(
                 .into()
             })
         })?;
-        writer.finish().map_err(|error| CopyError::Io(io::Error::other(error)))?;
+        writer
+            .finish()
+            .map_err(|error| CopyError::Io(io::Error::other(error)))?;
         Ok(true)
     });
     discarded(archive, written)

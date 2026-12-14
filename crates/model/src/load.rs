@@ -31,10 +31,9 @@ use toml::Spanned;
 use super::{
     Action, AttributeValue, Build, Builtin, CapabilityRequest, CatalogError, Command, Compatibility, Compile,
     Configuration, ConfigurationId, Configurations, Copied, Credentials, Exclude, FilePattern, FileSource,
-    IvyRepository,
-    IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency, NotationError, Path,
-    ProjectId, Projects, Properties, Property, PublicationId, Publish, ReferenceError, Relation, Repository,
-    RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks,
+    IvyRepository, IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency,
+    NotationError, Path, ProjectId, Projects, Properties, Property, PublicationId, Publish, ReferenceError, Relation,
+    Repository, RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks,
     config::{
         self, BASE_EXTENSION, BUILD_FILE, CATALOG_FILE, DESCRIPTION, GROUP, JAVA_EXTENSION, PUBLISHING_EXTENSION,
         SETTINGS_FILE, VERSION,

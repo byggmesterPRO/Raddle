@@ -168,17 +168,23 @@ pub struct TaskFile {
 }
 
 impl TaskFile {
-    const fn copying(&mut self) -> Copying {
+    fn copying(&mut self) -> Copying {
         Copying::new(
             (self.from.take(), self.into.take(), self.with.take()),
             (self.file_permissions.take(), self.dir_permissions.take()),
-            (self.archive.take(), self.archive_base_name.take(), self.archive_classifier.take()),
+            (
+                self.archive.take(),
+                self.archive_base_name.take(),
+                self.archive_classifier.take(),
+            ),
         )
     }
 
     fn distributed(&mut self, base_name: &str, contents: SpecFile) {
         self.archive_base_name.get_or_insert_with(|| base_name.to_owned());
-        self.with.get_or_insert_default().insert(0, SpecFile::archived(contents));
+        self.with
+            .get_or_insert_default()
+            .insert(0, SpecFile::archived(contents));
     }
 
     fn installed(&mut self, into: impl FnOnce() -> String, contents: SpecFile) {

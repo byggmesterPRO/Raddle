@@ -31,8 +31,12 @@ fn pattern(path: &str) -> FilePattern {
 
 fn copy(from: &[&str], into: &str) -> Action {
     let mut contents = Contents::new();
-    let sources = from.iter().map(|path| Ok::<_, Infallible>(FileSource::Pattern(pattern(path))));
-    contents.push(String::new(), (None, None), sources).expect("sources are infallible");
+    let sources = from
+        .iter()
+        .map(|path| Ok::<_, Infallible>(FileSource::Pattern(pattern(path))));
+    contents
+        .push(String::new(), (None, None), sources)
+        .expect("sources are infallible");
     Action::Copy(Copied {
         contents,
         into: pattern(into),

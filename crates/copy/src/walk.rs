@@ -41,14 +41,21 @@ pub fn visit<'s, E: From<CopyError>>(
                 let relative = Path::new(spec.destination()).join(within(root, &entry));
                 if entry.file_type().is_dir() {
                     if !seen.contains(&relative) {
-                        pending.entry(relative).or_insert_with(|| (entry.into_path(), directory));
+                        pending
+                            .entry(relative)
+                            .or_insert_with(|| (entry.into_path(), directory));
                     }
                     return Ok(());
                 }
                 if seen.contains(&relative) {
                     return Err(duplicate(&relative).into());
                 }
-                opened(relative.parent().unwrap_or(Path::new("")), &pending, &mut seen, &mut apply)?;
+                opened(
+                    relative.parent().unwrap_or_else(|| Path::new("")),
+                    &pending,
+                    &mut seen,
+                    &mut apply,
+                )?;
                 apply(&relative, Node::File(entry.path(), file))?;
                 seen.insert(relative);
                 Ok::<_, E>(())
@@ -77,7 +84,10 @@ fn opened<E>(
             }
             let walked = pending.get(ancestor);
             let source = walked.map(|(source, _)| source.as_path());
-            apply(ancestor, Node::Directory(source, walked.and_then(|&(_, permissions)| permissions)))?;
+            apply(
+                ancestor,
+                Node::Directory(source, walked.and_then(|&(_, permissions)| permissions)),
+            )?;
             seen.insert(ancestor.to_path_buf());
             Ok(())
         })
@@ -107,9 +117,6 @@ fn within<'e>(root: &Path, entry: &'e DirEntry) -> &'e Path {
 
 fn duplicate(relative: &Path) -> CopyError {
     CopyError::Duplicate {
-        entry: relative
-            .iter()
-            .map(|part| part.to_string_lossy())
-            .join(ENTRY_SEPARATOR),
+        entry: relative.iter().map(|part| part.to_string_lossy()).join(ENTRY_SEPARATOR),
     }
 }
