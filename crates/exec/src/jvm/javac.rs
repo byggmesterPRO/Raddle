@@ -13,9 +13,19 @@ use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG};
 
 use super::{
     ActionError,
-    config::{CLASSPATH_SEPARATOR, COMPILER_ARGUMENTS_FILE, PROCESSING_VERSION, TEMPORARY_DIRECTORY, UNSHARED_TABLE},
+    config::{CLASSPATH_SEPARATOR, COMPILER_ARGUMENTS_FILE, PROCESSING_VERSION, UNSHARED_TABLE},
     created, entries, fingerprint, launched, toolchain,
 };
+
+pub struct Setup {
+    pub javac: PathBuf,
+    pub destination: PathBuf,
+    pub headers: Option<PathBuf>,
+    pub generated: Option<PathBuf>,
+    pub classpath: Vec<PathBuf>,
+    pub processors: Vec<PathBuf>,
+    language: Language,
+}
 
 struct Main;
 struct Classpath;
@@ -115,9 +125,9 @@ impl<W: Write> Arguments<W, Main> {
 }
 
 impl<W: Write> Arguments<W, Classpath> {
-    fn classpath(mut self, classpath: &[PathBuf]) -> io::Result<Arguments<W, User>> {
+    fn classpath<'p>(mut self, classpath: impl Iterator<Item = &'p Path> + Clone) -> io::Result<Arguments<W, User>> {
         self.word("-classpath")?;
-        self.joined(classpath.iter().map(|path| path.to_string_lossy()))?;
+        self.joined(classpath.map(Path::to_string_lossy))?;
         Ok(self.next())
     }
 }
@@ -130,10 +140,8 @@ impl<W: Write> Arguments<W, User> {
 }
 
 impl<W: Write> Arguments<W, Sources> {
-    fn sources(mut self, sources: &[PathBuf]) -> io::Result<W> {
-        sources
-            .iter()
-            .try_for_each(|source| self.joined(iter::once(source.to_string_lossy())))?;
+    fn sources<'p>(mut self, mut sources: impl Iterator<Item = &'p Path>) -> io::Result<W> {
+        sources.try_for_each(|source| self.joined(iter::once(source.to_string_lossy())))?;
         Ok(self.out)
     }
 }
@@ -147,19 +155,13 @@ fn escaped(out: &mut impl Write, word: &str) -> io::Result<()> {
         })
 }
 
-pub fn command(
-    context: (&Build, &Session),
-    dir: &Path,
-    task: &str,
-    compile: &Compile,
-) -> Result<(Process, PathBuf), ActionError> {
+pub fn setup(context: (&Build, &Session), dir: &Path, compile: &Compile) -> Result<Setup, ActionError> {
     let toolchain = toolchain(context.0)?;
     let javac = toolchain.tool(JavaTool::Javac);
     let Some(language) = compile.language(toolchain) else {
         return Err(ActionError::ToolchainVersion { home: javac });
     };
-    let arguments = &compile.arguments;
-    if let Some(reason) = arguments.iter().find_map(|argument| rejected(argument, language)) {
+    if let Some(reason) = compile.arguments.iter().find_map(|argument| rejected(argument, language)) {
         return Err(ActionError::CompilerArguments(reason));
     }
     let destination = created(dir.join(compile.destination.as_ref()))?;
@@ -169,35 +171,50 @@ pub fn command(
             .map(|directory| created(dir.join(directory)))
             .transpose()
     });
-    let (generated, headers) = (generated?, headers?);
-    let sources = fingerprint::files(fingerprint::roots(context, dir, &compile.source)?)?;
-    let classpath = entries(fingerprint::roots(context, dir, &compile.classpath)?)?;
-    let processors = entries(fingerprint::roots(context, dir, &compile.processors)?)?;
-    let options = Options {
+    Ok(Setup {
+        javac,
+        destination,
+        headers: headers?,
+        generated: generated?,
+        classpath: entries(fingerprint::roots(context, dir, &compile.classpath)?)?,
+        processors: entries(fingerprint::roots(context, dir, &compile.processors)?)?,
         language,
-        destination: &destination,
-        headers: headers.as_deref(),
-        generated: generated.as_deref(),
-        processors: &processors,
+    })
+}
+
+pub fn command<'p>(
+    setup: &'p Setup,
+    temporary: &Path,
+    arguments: &[String],
+    sources: impl Iterator<Item = &'p Path>,
+    incremental: bool,
+) -> Result<Process, ActionError> {
+    let options = Options {
+        language: setup.language,
+        destination: &setup.destination,
+        headers: setup.headers.as_deref(),
+        generated: setup.generated.as_deref(),
+        processors: &setup.processors,
         sourcepath: !arguments.iter().any(|argument| argument == "--module-source-path"),
     };
-    let file = dir.join(TEMPORARY_DIRECTORY).join(task).join(COMPILER_ARGUMENTS_FILE);
-    let written = file
-        .parent()
-        .map_or(Ok(()), fs::create_dir_all)
+    let classpath = iter::once(setup.destination.as_path())
+        .filter(move |_| incremental)
+        .chain(setup.classpath.iter().map(PathBuf::as_path));
+    let file = temporary.join(COMPILER_ARGUMENTS_FILE);
+    let written = fs::create_dir_all(temporary)
         .and_then(|()| File::create(&file))
         .and_then(|out| {
             Arguments::new(BufWriter::new(out))
                 .main(&options)?
-                .classpath(&classpath)?
+                .classpath(classpath)?
                 .user(arguments)?
-                .sources(&sources)?
+                .sources(sources)?
                 .flush()
         });
     if let Err(source) = written {
         return Err(ActionError::ArgumentsFile { path: file, source });
     }
-    Ok((launched(&javac, &file), javac))
+    Ok(launched(&setup.javac, &file))
 }
 
 fn rejected(argument: &str, language: Language) -> Option<&'static str> {

@@ -1,0 +1,22 @@
+[package]
+name = "raddle-java-incremental"
+description = "incremental java compilation: class file analysis, class set dependents and recompilation specs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+blake3.workspace = true
+bumpalo.workspace = true
+postcard.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+walkdir.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+raddle-testing.workspace = true
+
+[lints]
+workspace = true

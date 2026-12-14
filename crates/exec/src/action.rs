@@ -10,8 +10,7 @@ use std::{
 use blake3::Hash;
 use command_group::CommandGroup;
 use parking_lot::Mutex;
-use raddle_deps::Session;
-use raddle_model::{Action, Build, Path as TaskPath, TaskSpec};
+use raddle_model::{Action, Build};
 use raddle_plan::NodeId;
 use wait_timeout::ChildExt;
 
@@ -20,8 +19,8 @@ use super::{
     config::BUFFER,
     fingerprint,
     history::{Entry, Files, Record},
-    job::{Chunk, Done, Execution, Job, Message, Shared, Stream},
-    jvm::{javac, javadoc, launch, scripts},
+    job::{Chunk, Done, Execution, Job, Message, Shared, Stream, TaskRun},
+    jvm::{compile, javadoc, launch, scripts},
     operations,
 };
 
@@ -29,17 +28,6 @@ enum Check {
     NoSource,
     UpToDate,
     Stale(Hash),
-}
-
-struct TaskRun<'a> {
-    node: NodeId,
-    task: &'a TaskPath,
-    dir: &'a Path,
-    spec: &'a TaskSpec,
-    action: &'a Action,
-    build: &'a Build,
-    session: &'a Session,
-    previous: Option<&'a Record>,
 }
 
 pub fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
@@ -168,17 +156,11 @@ fn stale(run: &TaskRun, inputs: Hash, rerun: bool, shared: Shared<'_, '_>) -> Re
             raddle_publish::generate_module(build, *publication, &dir.join(output.as_ref())).map(|()| true)?
         }
         Action::Publish(publish) => raddle_publish::publish(build, publish).map(|()| true)?,
-        Action::JavaCompile(compile) => {
-            fingerprint::clean(dir, run.previous)?;
-            let (process, javac) = javac::command((build, session), dir, task.name().unwrap_or_default(), compile)?;
-            spawn(
-                (process, &javac.display()),
-                dir,
-                (spec.timeout(), run.node),
-                shared,
-                |code| ActionError::Compilation { code },
-            )?
-        }
+        Action::JavaCompile(java) => compile::run(run, java, rerun, shared, |process, javac| {
+            spawn((process, &javac.display()), dir, (spec.timeout(), run.node), shared, |code| {
+                ActionError::Compilation { code }
+            })
+        })?,
         Action::Javadoc(javadoc) => {
             let (process, executable, options) =
                 javadoc::command((build, session), dir, task.name().unwrap_or_default(), javadoc)?;

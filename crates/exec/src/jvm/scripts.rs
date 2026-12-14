@@ -149,7 +149,7 @@ pub fn write(
             .and_then(|()| fs::write(&path, &text));
         #[cfg(unix)]
         let written = written.and_then(|()| executable(&path, shell));
-        written.map_err(|source| ActionError::Script { path, source })
+        written.map_err(|source| ActionError::Write { path, source })
     })?;
     Ok(true)
 }

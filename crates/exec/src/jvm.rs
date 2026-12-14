@@ -1,3 +1,4 @@
+pub mod compile;
 pub mod javac;
 pub mod javadoc;
 pub mod launch;
@@ -14,7 +15,7 @@ use itertools::Itertools;
 use raddle_deps::File as Root;
 use raddle_model::{Build, Toolchain};
 
-use super::{ActionError, config, config::ARGUMENTS_FILE_PREFIX, fingerprint, history::Record, operations};
+use super::{ActionError, config, config::ARGUMENTS_FILE_PREFIX, fingerprint, history::Record, job::{Shared, TaskRun}, operations};
 
 fn toolchain(build: &Build) -> Result<&Toolchain, ActionError> {
     build.toolchain().ok_or(ActionError::NoToolchain)

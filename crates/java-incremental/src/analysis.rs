@@ -1,0 +1,61 @@
+use super::{
+    Cause,
+    class_set::{ClassSet, Classes, Set},
+    visitor::Access,
+};
+
+pub(crate) fn transitive<'a>(
+    analysis: &ClassSet<'a>,
+    processing: Option<Cause<'a>>,
+    changed: impl Iterator<Item = &'a str> + Clone,
+    constant: Option<&'a str>,
+) -> Result<Classes<'a>, Cause<'a>> {
+    let mut found = Classes::default();
+    if changed.clone().next().is_none() {
+        return Ok(found);
+    }
+    if let Some(cause) = processing {
+        return Err(cause);
+    }
+    if let Some(class) = constant {
+        return Err(Cause::Constant(class));
+    }
+    let mut visited = Set::default();
+    let mut remaining = changed.clone().collect::<Vec<_>>();
+    while let Some(current) = remaining.pop() {
+        if !visited.insert(current) {
+            continue;
+        }
+        found.accessible.insert(current);
+        analysis.dependents(current, |access, dependent| match access {
+            Access::Private => {
+                found.private.insert(dependent);
+            }
+            Access::Accessible => remaining.push(dependent),
+        })?;
+    }
+    changed.for_each(|class| {
+        found.private.remove(class);
+        found.accessible.remove(class);
+    });
+    Ok(found)
+}
+
+pub(crate) fn classpath<'a>(
+    current: &ClassSet<'a>,
+    previous: &ClassSet<'a>,
+    output: &ClassSet<'a>,
+    processing: Option<Cause<'a>>,
+) -> Result<Classes<'a>, Cause<'a>> {
+    let mut changed = current.changed_since(previous)?;
+    let affected = transitive(previous, None, changed.iter().copied(), None)?;
+    changed.extend(affected.into_all());
+    let constant = changed.iter().copied().find(|class| {
+        let constants = current.constants(class);
+        previous
+            .constants(class)
+            .iter()
+            .any(|constant| !constants.contains(constant))
+    });
+    transitive(output, processing, changed.iter().copied(), constant)
+}

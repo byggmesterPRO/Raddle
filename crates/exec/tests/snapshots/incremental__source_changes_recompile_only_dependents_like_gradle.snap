@@ -1,0 +1,15 @@
+---
+source: crates/exec/tests/incremental.rs
+description: "--- build.toml\nplugins = [\"java\"]\n--- src/main/java/app/Base.java\npackage app;\n\npublic class Base {\n    public int size() {\n        return 1;\n    }\n}\n--- src/main/java/app/User.java\npackage app;\n\npublic class User {\n    public Base base() {\n        return new Base();\n    }\n}\n--- src/main/java/app/Caller.java\npackage app;\n\nfinal class Caller {\n    int call() {\n        return new User().base().size();\n    }\n}\n--- src/main/java/app/Alone.java\npackage app;\n\nfinal class Alone {}\n--- src/main/java/app/Gone.java\npackage app;\n\nfinal class Gone {}\n"
+---
+1 actionable task: 1 executed
+compiles ["app/Alone.java", "app/Base.java", "app/Caller.java", "app/Gone.java", "app/User.java"], previous classes on the classpath: false
+1 actionable task: 1 executed
+compiles ["app/Alone.java"], previous classes on the classpath: true
+1 actionable task: 1 executed
+compiles ["app/Base.java", "app/Caller.java", "app/User.java"], previous classes on the classpath: true
+1 actionable task: 1 up-to-date
+not compiled
+["Alone.class", "Base.class", "Caller.class", "User.class"]
+1 actionable task: 1 up-to-date
+not compiled

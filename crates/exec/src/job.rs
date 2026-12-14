@@ -1,13 +1,13 @@
-use std::path::Path;
+use std::{fmt::Display, io::Write, path::Path};
 
 use crossbeam_channel::{Receiver, Sender};
 use parking_lot::Mutex;
 use raddle_deps::Session;
-use raddle_model::{Action, TaskId};
+use raddle_model::{Action, Build, Path as TaskPath, TaskId, TaskSpec};
 use raddle_plan::NodeId;
 
 use super::{
-    Outcome, TaskFailure,
+    LogLevel, Outcome, TaskFailure,
     history::{Entry, Files, Record},
 };
 
@@ -20,6 +20,17 @@ pub struct Job<'a> {
     pub(super) rerun: bool,
 }
 
+pub struct TaskRun<'a> {
+    pub(super) node: NodeId,
+    pub(super) task: &'a TaskPath,
+    pub(super) dir: &'a Path,
+    pub(super) spec: &'a TaskSpec,
+    pub(super) action: &'a Action,
+    pub(super) build: &'a Build,
+    pub(super) session: &'a Session,
+    pub(super) previous: Option<&'a Record>,
+}
+
 #[derive(Clone, Copy)]
 pub struct Shared<'p, 'a> {
     pub(super) messages: &'p Sender<Message<'a>>,
@@ -28,6 +39,7 @@ pub struct Shared<'p, 'a> {
     pub(super) session: &'p Session,
     pub(super) cache: Option<&'p Path>,
     pub(super) state: &'p Path,
+    pub(super) level: LogLevel,
 }
 
 pub enum Message<'a> {
@@ -51,6 +63,24 @@ pub struct Chunk {
 pub struct Done<'a> {
     pub(super) node: NodeId,
     pub(super) result: Result<Execution, TaskFailure<'a>>,
+}
+
+impl Shared<'_, '_> {
+    pub(super) fn info(self, node: NodeId, message: impl Display) {
+        if !self.level.shows(LogLevel::Info) {
+            return;
+        }
+        let mut bytes = self.recycled.try_recv().unwrap_or_default();
+        bytes.clear();
+        if writeln!(bytes, "{message}").is_ok() {
+            let chunk = Chunk {
+                node,
+                stream: Stream::Out,
+                bytes,
+            };
+            self.messages.send(Message::Output(chunk)).unwrap_or_else(drop);
+        }
+    }
 }
 
 pub struct Execution {

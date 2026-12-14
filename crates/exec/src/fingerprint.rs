@@ -77,6 +77,24 @@ pub fn inputs(
     Ok(hasher.finalize())
 }
 
+pub fn configuration(
+    (build, session): (&Build, &Session),
+    dir: &Path,
+    action: &Action,
+    processors: &[FileSource],
+    cache: &Mutex<Files>,
+) -> Result<Hash, ActionError> {
+    let mut hasher = Hasher::new();
+    action.hash(&mut Feed(&mut hasher));
+    let base = build.projects().dir(Projects::ROOT);
+    hash_files(&mut hasher, base, roots((build, session), dir, processors)?, cache)?;
+    Ok(hasher.finalize())
+}
+
+pub fn digest(file: &Path, cache: &Mutex<Files>) -> Result<[u8; 32], ActionError> {
+    snapshot(file, cache).map_err(|source| unreadable(file.to_path_buf(), source))
+}
+
 pub fn is_empty<'a>(roots: impl IntoIterator<Item = Root<'a>>) -> Result<bool, ActionError> {
     Ok(files(roots)?.is_empty())
 }
@@ -85,17 +103,21 @@ pub fn clean(dir: &Path, previous: Option<&Record>) -> Result<bool, ActionError>
     let produced = previous.into_iter().flat_map(|record| &record.produced);
     produced
         .filter(|path| path.starts_with(dir))
-        .try_fold(false, |cleaned, path| match fs::remove_file(path) {
-            Ok(()) => {
-                prune(dir, path);
-                Ok(true)
-            }
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(cleaned),
-            Err(source) => Err(ActionError::Delete {
-                path: path.clone(),
-                source,
-            }),
-        })
+        .try_fold(false, |cleaned, path| Ok(remove(dir, path)? || cleaned))
+}
+
+pub fn remove(dir: &Path, path: &Path) -> Result<bool, ActionError> {
+    match fs::remove_file(path) {
+        Ok(()) => {
+            prune(dir, path);
+            Ok(true)
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(source) => Err(ActionError::Delete {
+            path: path.to_path_buf(),
+            source,
+        }),
+    }
 }
 
 fn prune(dir: &Path, path: &Path) {

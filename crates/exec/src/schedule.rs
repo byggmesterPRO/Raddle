@@ -46,6 +46,7 @@ pub fn run<'a>(
             session,
             cache: options.build_cache,
             state,
+            level: options.log_level,
         };
         let queue = &queue;
         (0..options.workers.get()).for_each(|_| {

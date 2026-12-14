@@ -11,6 +11,7 @@ pub(crate) const ARCHIVE_DIRECTORY_MODE: u32 = 0o755;
 pub(crate) const CACHE_RETENTION: Duration = Duration::from_hours(7 * 24);
 pub(crate) const TEMPORARY_DIRECTORY: &str = "build/tmp";
 pub(crate) const COMPILER_ARGUMENTS_FILE: &str = "java-compiler-args.txt";
+pub(crate) const PREVIOUS_COMPILATION_DATA: &str = "previous-compilation-data.bin";
 pub(crate) const JAVADOC_OPTIONS_FILE: &str = "javadoc.options";
 pub(crate) const ARGUMENTS_FILE_PREFIX: &str = "@";
 pub(crate) const JAVADOC_CLASSPATH: &str = "classpath";
