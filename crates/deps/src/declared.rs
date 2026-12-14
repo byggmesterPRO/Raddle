@@ -143,19 +143,24 @@ pub fn project_variants<'a>(arena: &'a Bump, build: &'a Build) -> &'a [ProjectVa
 
 pub fn configuration_excludes<'a>(arena: &'a Bump, build: &'a Build) -> &'a [&'a [Exclude<'a>]] {
     let configurations = build.configurations();
-    let excludes = build
+    let mut excludes = ArenaVec::new_in(arena);
+    build
         .projects()
         .ids()
-        .flat_map(|project| configurations.of(project).chain(configurations.buildscript(project).configurations()))
-        .map(|id| {
-            ArenaVec::from_iter_in(
+        .flat_map(|project| configurations.of(project))
+        .for_each(|id| {
+            let index = usize::from(id);
+            if excludes.len() <= index {
+                excludes.resize(index + 1, &[][..]);
+            }
+            excludes[index] = ArenaVec::from_iter_in(
                 configurations
                     .hierarchy(id)
                     .flat_map(Configuration::excludes)
                     .map(Exclude::from),
                 arena,
             )
-            .into_bump_slice()
+            .into_bump_slice();
         });
-    ArenaVec::from_iter_in(excludes, arena).into_bump_slice()
+    excludes.into_bump_slice()
 }

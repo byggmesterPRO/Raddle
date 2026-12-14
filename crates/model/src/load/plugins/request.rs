@@ -3,10 +3,10 @@ use toml::Spanned;
 
 use super::{
     BuildscriptFile, Catalog, DependencyNotation, ModuleDependency, Plugin, PluginError, PluginManagementFile,
-    PluginRequest, PluginSpec, ReferenceError, Rejected, Resolution, ScriptFile, applying,
-    config::{CORE_APPLY, CORE_ARTIFACT, CORE_VERSION},
-    core,
+    PluginSpec, ReferenceError, Rejected, ScriptFile, applying, core, request,
 };
+
+type Declared = ((String, Option<String>, bool), SourceSpan, usize);
 
 pub fn requests(
     specs: Vec<Spanned<PluginSpec>>,
@@ -34,19 +34,11 @@ pub fn requests(
                 let (target, artifact, problem) = management.target(&id, version.as_deref());
                 let (target, artifact) = (target.map(str::to_owned), artifact.map(str::to_owned));
                 let plugin = core(&id);
-                let resolution = match (problem, plugin, (&target, &artifact, apply)) {
-                    (Some(problem), _, _) => Resolution::Module(problem),
-                    (None, Some(_), (Some(_), _, _)) => Resolution::Clarified(CORE_VERSION),
-                    (None, Some(_), (None, Some(_), _)) => Resolution::Clarified(CORE_ARTIFACT),
-                    (None, Some(_), (None, None, false)) => Resolution::Clarified(CORE_APPLY),
-                    (None, Some(_), (None, None, true)) => Resolution::Core,
-                    (None, None, (None, None, _)) => Resolution::Unversioned,
-                    (None, None, _) => Resolution::Marker,
-                };
-                let marker = marker(&id, (&target, &artifact)).filter(|_| resolution == Resolution::Marker);
+                let external = plugin.is_none() && problem.is_none();
+                let marker = marker(&id, (&target, &artifact)).filter(|_| external);
                 let marker = marker.transpose().map_err(|error| (Rejected::Reference(error), span))?;
-                let request = PluginRequest::new(id, (version, target, artifact), (apply, resolution));
-                requests.push((request, marker));
+                let declared = request(id, (version, target, artifact), (apply, plugin.is_some(), problem));
+                requests.push((declared, marker));
                 let applied = match plugin {
                     Some(plugin) => applying(applied, plugin),
                     None => applied,
@@ -79,7 +71,7 @@ fn marker(
 }
 
 fn duplicates(
-    declared: &[((String, Option<String>, bool), SourceSpan, usize)],
+    declared: &[Declared],
     text: &str,
 ) -> Result<(), (Rejected, SourceSpan)> {
     declared

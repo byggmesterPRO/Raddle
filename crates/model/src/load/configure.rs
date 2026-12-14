@@ -11,7 +11,7 @@ use typed_index_collections::{TiSlice, TiVec};
 use link::{Link, configuration, local};
 use modules::{ProjectFiles, project_dependencies, strategies_of};
 use scope::Scope;
-use script::{Buildscripts, Declaring};
+use script::{Buildscripts, Classpaths};
 
 use super::{
     AttributeValue, Catalog, Configuration, ConfigurationId, Configurations, Dependency, FilePattern, LoadError,
@@ -22,7 +22,7 @@ use super::{
         AttributesSchemaFile, BuildscriptFile, CatalogEntry, ComponentFile, ConfigurationFile, DependencyFile,
         DependencyNotation, ExclusiveFile, ModuleFile, RepositoryFile, ScriptFile, TransformFile,
     },
-    dependency::{banned, position},
+    dependency::{assembled, banned, position, scripts},
     dependency::{
         AttributeSchema, ComponentRule, Content, Exclusive, PluginRequest, Script, Scripts, Transform, Usage,
     },
@@ -63,7 +63,7 @@ pub fn configurations(
                 .map_err(|error| (project, error))
         })
         .collect::<Result<Vec<_>, Failure>>();
-    let (scripts, built) = scripts.extend(built);
+    let built = built.map(|built| scripts.extended(built));
     let dependencies = built.and_then(|built| {
         let mut pairs = Vec::new();
         declare(projects, (&configurations, &catalog), declarations, &mut pairs)?;
@@ -103,10 +103,12 @@ pub fn configurations(
         &configurations,
         links.iter().map(|(parents, _)| parents.as_slice()),
     )?;
-    let configurations = Configurations::new(
+    let configurations = assembled(
         configurations,
-        links.iter().map(|(parents, _)| parents.iter().copied()).collect(),
-        links.iter().map(|(_, tasks)| tasks.iter().copied()).collect(),
+        (
+            links.iter().map(|(parents, _)| parents.iter().copied()).collect(),
+            links.iter().map(|(_, tasks)| tasks.iter().copied()).collect(),
+        ),
         Rows::grouped(count, pairs),
         (repositories.into_iter().collect(), names.into_iter().collect()),
         (catalog, scripts),
@@ -207,10 +209,11 @@ fn split<'a>(
             links.push(link);
             Ok::<(), LoadError>(())
         })?;
-        scripts.declare(project, script, (&mut configurations, &mut links));
+        scripts.declare(project, script);
         declarations.push((dependencies, constraints));
         Ok::<(), LoadError>(())
     })?;
+    let scripts = scripts.configure((&mut configurations, &mut links));
     Ok((configurations, links, repositories, declarations, scripts))
 }
 
@@ -221,5 +224,5 @@ type Split<'a> = (
     TiVec<ConfigurationId, Link>,
     Vec<ProjectFiles>,
     TiVec<ProjectId, (Notations, Notations)>,
-    Buildscripts<'a, Declaring>,
+    Classpaths<'a>,
 );

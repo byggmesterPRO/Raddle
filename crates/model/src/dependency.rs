@@ -30,8 +30,8 @@ pub use rules::{
     RuleDependency, RuleTarget, Substitute, Transform, TransformAction, VariantRule,
 };
 pub use script::PluginError;
-pub(crate) use script::{PluginRequest, Resolution, Script, Scripts};
-pub use script::{Resolving, ScriptHandler};
+pub use script::Resolving;
+pub(crate) use script::{PluginRequest, Script, Scripts, request, scripts};
 pub(crate) use version::banned;
 pub use version::{RichVersion, VersionConstraint};
 
@@ -101,35 +101,34 @@ pub struct Configurations {
     scripts: Scripts,
 }
 
-impl Configurations {
-    pub(crate) fn new(
-        declared: TiVec<ConfigurationId, Configuration>,
-        extends_from: Rows<ConfigurationId, ConfigurationId>,
-        artifacts: Rows<ConfigurationId, TaskId>,
-        dependencies: Rows<ConfigurationId, Dependency>,
-        (repositories, repository_names): (Rows<ProjectId, Repository>, Rows<ProjectId, String>),
-        (catalog, scripts): (Catalog, Scripts),
-    ) -> Self {
-        Self {
-            declared,
-            extends_from,
-            artifacts,
-            dependencies,
-            repositories,
-            repository_names,
-            catalog,
-            scripts,
-        }
+pub(crate) fn assembled(
+    declared: TiVec<ConfigurationId, Configuration>,
+    (extends_from, artifacts): (Rows<ConfigurationId, ConfigurationId>, Rows<ConfigurationId, TaskId>),
+    dependencies: Rows<ConfigurationId, Dependency>,
+    (repositories, repository_names): (Rows<ProjectId, Repository>, Rows<ProjectId, String>),
+    (catalog, scripts): (Catalog, Scripts),
+) -> Configurations {
+    Configurations {
+        declared,
+        extends_from,
+        artifacts,
+        dependencies,
+        repositories,
+        repository_names,
+        catalog,
+        scripts,
     }
+}
 
+impl Configurations {
     pub fn of(&self, project: ProjectId) -> impl Iterator<Item = ConfigurationId> {
         let start: usize = self
             .declared
-            .partition_point(|configuration| configuration.project < project)
+            .partition_point(|configuration| (configuration.is_script(), configuration.project) < (false, project))
             .into();
         let end: usize = self
             .declared
-            .partition_point(|configuration| (configuration.project, configuration.is_script()) <= (project, false))
+            .partition_point(|configuration| (configuration.is_script(), configuration.project) <= (false, project))
             .into();
         (start..end).map(ConfigurationId::from)
     }
@@ -240,27 +239,33 @@ impl Configurations {
     }
 
     #[must_use]
-    pub fn repositories(&self, project: ProjectId) -> (&[Repository], &[String]) {
-        (self.repositories.get(project), self.repository_names.get(project))
-    }
-
-    #[must_use]
     pub fn resolving(&self, id: ConfigurationId) -> Resolving<'_> {
         let configuration = &self.declared[id];
         match configuration.script {
-            None => {
-                let (repositories, names) = self.repositories(configuration.project);
-                (repositories, names, None)
-            }
+            None => (
+                self.repositories.get(configuration.project),
+                self.repository_names.get(configuration.project),
+                None,
+            ),
             Some(script) => self.scripts.resolving(configuration.project, script),
         }
     }
 
-    #[must_use]
-    pub fn buildscript(&self, project: ProjectId) -> ScriptHandler<'_> {
+    pub fn buildscript<E: From<PluginError>>(
+        &self,
+        project: ProjectId,
+        (found, resolve): (impl FnMut(ConfigurationId) -> bool, impl FnOnce(ConfigurationId) -> Result<(), E>),
+    ) -> Result<(), E> {
         let classpath = self
             .declared
-            .partition_point(|configuration| (configuration.project, configuration.is_script()) < (project, true));
-        ScriptHandler::new(&self.scripts, (project, classpath))
+            .partition_point(|configuration| (configuration.is_script(), configuration.project) < (true, project));
+        self.scripts.resolve((project, classpath), found)?;
+        if self
+            .dependencies(classpath)
+            .any(|dependency| !matches!(dependency, Declared::Constraint { .. }))
+        {
+            resolve(classpath)?;
+        }
+        Ok(self.scripts.apply(project)?)
     }
 }

@@ -1,5 +1,5 @@
+mod declare;
 mod error;
-mod handler;
 mod repository;
 
 use std::fmt::{self, Write};
@@ -9,7 +9,8 @@ use typed_index_collections::TiVec;
 
 pub use error::PluginError;
 use error::{InvalidRequest, Unrunnable};
-pub use handler::{Resolving, ScriptHandler};
+pub(crate) use declare::{request, scripts};
+pub use declare::Resolving;
 use repository::described;
 
 use super::{
@@ -27,7 +28,7 @@ pub(crate) enum Script {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Resolution {
+enum Resolution {
     Core,
     Unversioned,
     Marker,
@@ -49,22 +50,7 @@ pub(crate) struct PluginRequest {
 }
 
 impl PluginRequest {
-    pub(crate) fn new(
-        id: String,
-        (original, version, artifact): (Option<String>, Option<String>, Option<String>),
-        (apply, resolution): (bool, Resolution),
-    ) -> Self {
-        Self {
-            id,
-            version,
-            original,
-            artifact,
-            apply,
-            resolution,
-        }
-    }
-
-    pub(crate) const fn is_marker(&self) -> bool {
+    const fn is_marker(&self) -> bool {
         matches!(self.resolution, Resolution::Marker)
     }
 
@@ -85,7 +71,7 @@ impl PluginRequest {
         }
     }
 
-    pub(crate) fn on_classpath(&mut self, ancestor: Option<&Self>) {
+    fn on_classpath(&mut self, ancestor: Option<&Self>) {
         let Some(ancestor) =
             ancestor.filter(|_| matches!(self.resolution, Resolution::Marker | Resolution::Unversioned))
         else {
@@ -103,7 +89,7 @@ impl PluginRequest {
         matches!(self.resolution, Resolution::Marker | Resolution::Classpath(_))
     }
 
-    pub(crate) fn provides(&self, request: &Self) -> bool {
+    fn provides(&self, request: &Self) -> bool {
         self.loaded() && self.id == request.id
     }
 
@@ -191,26 +177,6 @@ pub(crate) struct Scripts {
 }
 
 impl Scripts {
-    pub(crate) fn new(
-        (repositories, names, contents): (
-            Rows<ProjectId, Repository>,
-            Rows<ProjectId, String>,
-            Rows<ProjectId, Content>,
-        ),
-        plugins: TiVec<ProjectId, usize>,
-        requests: Rows<ProjectId, PluginRequest>,
-        exclusive: Vec<Exclusive>,
-    ) -> Self {
-        Self {
-            repositories,
-            names,
-            contents,
-            plugins,
-            requests,
-            exclusive,
-        }
-    }
-
     fn skipped(&self, project: ProjectId, script: Script) -> usize {
         match script {
             Script::Classpath => 0,
@@ -232,7 +198,7 @@ impl Scripts {
         )
     }
 
-    fn resolve(
+    pub(crate) fn resolve(
         &self,
         (project, classpath): (ProjectId, ConfigurationId),
         mut found: impl FnMut(ConfigurationId) -> bool,
@@ -266,7 +232,7 @@ impl Scripts {
         })
     }
 
-    fn apply(&self, project: ProjectId) -> Result<(), PluginError> {
+    pub(crate) fn apply(&self, project: ProjectId) -> Result<(), PluginError> {
         self.requests.get(project).iter().try_for_each(PluginRequest::applying)
     }
 }

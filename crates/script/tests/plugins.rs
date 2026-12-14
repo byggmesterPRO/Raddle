@@ -1,6 +1,6 @@
 use std::{error::Error, iter, path::MAIN_SEPARATOR};
 
-use raddle_model::{Build, Projects, StartParameter, load};
+use raddle_model::{Build, PluginError, Projects, StartParameter, load};
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
 
 const REPOSITORIES: &str = indoc! {r"
@@ -46,17 +46,29 @@ fn render((settings, build): (&str, &str)) -> String {
 }
 
 fn classpath(build: &Build) -> String {
-    let files = raddle_deps::files(build, build.configurations().buildscript(Projects::ROOT).classpath());
-    files.map_or_else(
-        |error| format!("error: {error}"),
-        |files| {
-            let names = files.iter().filter_map(|file| match file {
-                raddle_deps::File::Path(path) => path.file_name().map(|name| name.to_string_lossy().into_owned()),
-                raddle_deps::File::Pattern(..) => None,
-            });
-            format!("classpath {:?}", names.collect::<Vec<_>>())
-        },
-    )
+    let mut out = String::from("classpath []");
+    let listed = build.configurations().buildscript(
+        Projects::ROOT,
+        (
+            |_| true,
+            |classpath| {
+                out = raddle_deps::files(build, classpath).map_or_else(
+                    |error| format!("error: {error}"),
+                    |files| {
+                        let names = files.iter().filter_map(|file| match file {
+                            raddle_deps::File::Path(path) => {
+                                path.file_name().map(|name| name.to_string_lossy().into_owned())
+                            }
+                            raddle_deps::File::Pattern(..) => None,
+                        });
+                        format!("classpath {:?}", names.collect::<Vec<_>>())
+                    },
+                );
+                Ok::<(), PluginError>(())
+            },
+        ),
+    );
+    listed.map_or_else(|error| format!("error: {error}"), |()| out)
 }
 
 const REPOSITORY: &str = "[plugin-management]\nrepositories = [{ maven = \"plugins\" }]\n";
