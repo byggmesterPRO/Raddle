@@ -141,7 +141,9 @@ impl TypedProperties {
             | TaskType::GenerateMavenPom
             | TaskType::GenerateModuleMetadata
             | TaskType::PublishToMavenRepository
-            | TaskType::PublishToMavenLocal => None,
+            | TaskType::PublishToMavenLocal
+            | TaskType::GenerateIvyDescriptor
+            | TaskType::PublishToIvyRepository => None,
             TaskType::Exec => Some(command.map_or_else(
                 || missing(TaskProperty::Command),
                 |command| action(Action::Exec(command)),

@@ -1,12 +1,20 @@
 use std::{fmt, path::PathBuf};
 
 use serde::Deserialize;
-use typed_index_collections::TiVec;
+use strum::Display;
+use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
-    ConfigurationId, Configurations, ProjectId, PublicationId, RepositoryId,
-    config::{IDENTIFIER_CHARACTERS, JAVA_VARIANTS, MODULE_SEPARATOR},
+    ConfigurationId, Configurations, FilePattern, IvyRepository, ProjectId, PublicationId, RepositoryId, TaskId,
+    config::{GRADLE_ARTIFACT_PATTERN, IDENTIFIER_CHARACTERS, JAVA_VARIANTS, MODULE_SEPARATOR},
+    name::TaskType,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Display)]
+pub enum PublicationKind {
+    Maven,
+    Ivy,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -78,15 +86,21 @@ impl Identity {
 pub struct Publication {
     project: ProjectId,
     name: String,
+    kind: PublicationKind,
     component: Option<Component>,
     identity: Identity,
 }
 
 impl Publication {
-    pub(crate) fn new((project, name): (ProjectId, String), component: Option<Component>, identity: Identity) -> Self {
+    pub(crate) fn new(
+        (project, name, kind): (ProjectId, String, PublicationKind),
+        component: Option<Component>,
+        identity: Identity,
+    ) -> Self {
         Self {
             project,
             name,
+            kind,
             component,
             identity,
         }
@@ -100,6 +114,11 @@ impl Publication {
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    #[must_use]
+    pub const fn kind(&self) -> PublicationKind {
+        self.kind
     }
 
     #[must_use]
@@ -117,6 +136,7 @@ impl Publication {
 pub enum RepositoryRoot {
     Directory(PathBuf),
     MavenLocal,
+    Ivy(IvyRepository),
 }
 
 #[derive(Debug)]
@@ -144,6 +164,14 @@ impl PublishingRepository {
     #[must_use]
     pub const fn root(&self) -> &RepositoryRoot {
         &self.root
+    }
+
+    #[must_use]
+    pub const fn kind(&self) -> PublicationKind {
+        match self.root {
+            RepositoryRoot::Directory(_) | RepositoryRoot::MavenLocal => PublicationKind::Maven,
+            RepositoryRoot::Ivy(_) => PublicationKind::Ivy,
+        }
     }
 }
 
@@ -188,31 +216,81 @@ impl Publications {
     }
 
     #[must_use]
+    pub fn publishes_metadata(&self, id: PublicationId) -> bool {
+        let publication = &self.declared[id];
+        let standard = |repository: RepositoryId| match &self.repositories[repository].root {
+            RepositoryRoot::Ivy(ivy) => ivy.artifact_patterns == [GRADLE_ARTIFACT_PATTERN],
+            RepositoryRoot::Directory(_) | RepositoryRoot::MavenLocal => true,
+        };
+        publication.component.is_some()
+            && (publication.kind == PublicationKind::Maven || self.repositories_of(publication.project).all(standard))
+    }
+
+    #[must_use]
     pub fn implicit(&self, project: ProjectId) -> Coordinates<'_> {
         self.implicit[project].coordinates()
     }
 
     pub fn of(&self, project: ProjectId) -> impl Iterator<Item = PublicationId> {
-        let (start, end): (usize, usize) = (
-            self.declared
-                .partition_point(|publication| publication.project < project)
-                .into(),
-            self.declared
-                .partition_point(|publication| publication.project <= project)
-                .into(),
-        );
-        (start..end).map(PublicationId::from)
+        owned_by(&self.declared, project, Publication::project)
     }
 
     pub(crate) fn repositories_of(&self, project: ProjectId) -> impl Iterator<Item = RepositoryId> {
-        let (start, end): (usize, usize) = (
-            self.repositories
-                .partition_point(|repository| repository.project < project)
-                .into(),
-            self.repositories
-                .partition_point(|repository| repository.project <= project)
-                .into(),
-        );
-        (start..end).map(RepositoryId::from)
+        owned_by(&self.repositories, project, PublishingRepository::project)
+    }
+}
+
+fn owned_by<K: From<usize> + Into<usize>, T>(
+    items: &TiSlice<K, T>,
+    project: ProjectId,
+    owner: impl Fn(&T) -> ProjectId,
+) -> impl Iterator<Item = K> {
+    let start: usize = items.partition_point(|item| owner(item) < project).into();
+    let end: usize = items.partition_point(|item| owner(item) <= project).into();
+    (start..end).map(K::from)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Publish {
+    pub publication: PublicationId,
+    pub descriptor: TaskId,
+    pub metadata: Option<TaskId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PublishingAction {
+    GenerateMavenPom(PublicationId, FilePattern),
+    GenerateIvyDescriptor(PublicationId, FilePattern),
+    GenerateModuleMetadata(PublicationId, FilePattern),
+    PublishToMavenLocal(Publish),
+    PublishToMavenRepository(Publish, RepositoryId),
+    PublishToIvyRepository(Publish, RepositoryId),
+}
+
+impl PublishingAction {
+    pub(crate) const fn output(&self) -> Option<&FilePattern> {
+        match self {
+            Self::GenerateMavenPom(_, output)
+            | Self::GenerateIvyDescriptor(_, output)
+            | Self::GenerateModuleMetadata(_, output) => Some(output),
+            Self::PublishToMavenLocal(_)
+            | Self::PublishToMavenRepository(..)
+            | Self::PublishToIvyRepository(..) => None,
+        }
+    }
+
+    pub(crate) const fn is_untracked(&self) -> bool {
+        matches!(self, Self::GenerateIvyDescriptor(..) | Self::GenerateModuleMetadata(..))
+    }
+
+    pub(crate) const fn task_type(&self) -> TaskType {
+        match self {
+            Self::GenerateMavenPom(..) => TaskType::GenerateMavenPom,
+            Self::GenerateIvyDescriptor(..) => TaskType::GenerateIvyDescriptor,
+            Self::GenerateModuleMetadata(..) => TaskType::GenerateModuleMetadata,
+            Self::PublishToMavenLocal(_) => TaskType::PublishToMavenLocal,
+            Self::PublishToMavenRepository(..) => TaskType::PublishToMavenRepository,
+            Self::PublishToIvyRepository(..) => TaskType::PublishToIvyRepository,
+        }
     }
 }

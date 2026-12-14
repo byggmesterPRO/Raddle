@@ -94,8 +94,13 @@ pub(crate) const JAVA_COMPONENT: &str = "java";
 pub(crate) const JAVA_VARIANTS: [&str; 4] = ["apiElements", "runtimeElements", "javadocElements", "sourcesElements"];
 pub(crate) const PUBLISH_GROUP: &str = "publishing";
 pub(crate) const PUBLISHING_EXTENSION: &str = "publishing";
+pub(crate) const PUBLICATION_TYPES: [[&str; 2]; 2] = [
+    ["(None)", "MavenPublication"],
+    ["IvyPublication", "IvyPublication, MavenPublication"],
+];
 pub(crate) const PUBLISH_TASK: &str = "publish";
 pub(crate) const PUBLISH_LOCAL_TASK: &str = "publishToMavenLocal";
 pub(crate) const PUBLICATIONS_DIRECTORY: &str = "build/publications";
 pub(crate) const POM_FILE: &str = "pom-default.xml";
+pub(crate) const IVY_FILE: &str = "ivy.xml";
 pub(crate) const MODULE_FILE: &str = "module.json";

@@ -3,7 +3,10 @@ use std::{fmt, io, path::PathBuf};
 use raddle_model::IDENTIFIER_PATTERN;
 use thiserror::Error;
 
-use super::config::{ARTIFACT_ID, CLASSIFIER_FIELD, EXTENSION_FIELD, GROUP_ID, VERSION_FIELD};
+use super::config::{
+    ARTIFACT_ID, ARTIFACT_NAME_FIELD, ARTIFACT_TYPE_FIELD, CLASSIFIER_FIELD, EXTENSION_FIELD, GROUP_ID,
+    MODULE_NAME_FIELD, ORGANISATION_FIELD, REVISION_FIELD, VERSION_FIELD,
+};
 
 #[derive(Debug, Error)]
 pub enum PublishError {
@@ -38,6 +41,8 @@ pub enum Failure {
     Coordinates { project: String, publications: String },
     #[error("{0}")]
     MavenLocal(String),
+    #[error("impossible to publish {artifact} using Ivy repository '{repository}': no artifact pattern defined")]
+    Unpatterned { artifact: String, repository: String },
     #[error("Invalid publication '{publication}': {reason}")]
     Invalid { publication: String, reason: Reason },
 }
@@ -49,6 +54,11 @@ pub enum Field {
     Version,
     Extension,
     Classifier,
+    Organisation,
+    ModuleName,
+    Revision,
+    ArtifactName,
+    ArtifactType,
 }
 
 impl fmt::Display for Field {
@@ -59,6 +69,11 @@ impl fmt::Display for Field {
             Self::Version => VERSION_FIELD,
             Self::Extension => EXTENSION_FIELD,
             Self::Classifier => CLASSIFIER_FIELD,
+            Self::Organisation => ORGANISATION_FIELD,
+            Self::ModuleName => MODULE_NAME_FIELD,
+            Self::Revision => REVISION_FIELD,
+            Self::ArtifactName => ARTIFACT_NAME_FIELD,
+            Self::ArtifactType => ARTIFACT_TYPE_FIELD,
         })
     }
 }
@@ -79,6 +94,6 @@ pub enum Reason {
     Missing(PathBuf),
     #[error("artifact file is a directory: '{}'", .0.display())]
     Directory(PathBuf),
-    #[error("multiple artifacts with the identical extension and classifier {0}.")]
+    #[error("multiple artifacts with the identical {0}.")]
     Duplicate(String),
 }

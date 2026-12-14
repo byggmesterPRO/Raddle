@@ -77,6 +77,10 @@ pub fn task_artifacts(build: &Build, task: TaskId) -> impl Iterator<Item = Artif
     })
 }
 
+pub fn generated(build: &Build, task: TaskId, extension: &'static str) -> impl Iterator<Item = Artifact<'_>> {
+    task_artifacts(build, task).map(move |artifact| Artifact { extension, ..artifact })
+}
+
 pub fn artifacts(build: &Build, configuration: ConfigurationId) -> impl Iterator<Item = Artifact<'_>> {
     build
         .configurations()
@@ -84,7 +88,7 @@ pub fn artifacts(build: &Build, configuration: ConfigurationId) -> impl Iterator
         .flat_map(move |task| task_artifacts(build, task))
 }
 
-pub fn component_artifacts<'a>(build: &'a Build, publication: &'a Publication) -> Vec<Artifact<'a>> {
+pub fn component_tasks(build: &Build, publication: &Publication) -> Vec<TaskId> {
     variants(build, publication)
         .flat_map(|variant| build.configurations().artifacts(variant.configuration))
         .fold(Vec::new(), |mut unique, task| {
@@ -93,6 +97,10 @@ pub fn component_artifacts<'a>(build: &'a Build, publication: &'a Publication) -
             }
             unique
         })
+}
+
+pub fn component_artifacts<'a>(build: &'a Build, publication: &'a Publication) -> Vec<Artifact<'a>> {
+    component_tasks(build, publication)
         .into_iter()
         .flat_map(|task| task_artifacts(build, task))
         .collect()
@@ -244,7 +252,8 @@ pub fn project_coordinates(build: &Build, project: ProjectId) -> Result<Coordina
         publications: declared()
             .format_with("", |publication, f| {
                 f(&format_args!(
-                    "\n  - Maven publication '{}' with coordinates {}",
+                    "\n  - {} publication '{}' with coordinates {}",
+                    publication.kind(),
                     publication.name(),
                     publication.coordinates()
                 ))

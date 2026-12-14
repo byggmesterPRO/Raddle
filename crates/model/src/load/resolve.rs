@@ -27,7 +27,7 @@ use super::{
     error::Source,
     file::{self, Invalid, Publishing, Reference, Relations, TaskFile, UnknownProperty, Unresolved},
     plugin::BaseFile,
-    publishing::Publications,
+    publishing::{PublicationKind, Publications, PublishingAction},
     task::Implementation,
 };
 

@@ -18,7 +18,7 @@ pub use builder::{ComponentId, EdgeId, NodeId, ROOT, Resolution};
 pub use bumpalo::Bump as Arena;
 pub use descriptor::{Attribute, AttributeValue as VariantValue, configuration_attributes, declared_attribute};
 pub use error::Failure;
-pub use repository::maven_local;
+pub use repository::{Tokens as IvyTokens, ivy_destination, maven_local};
 pub use result::{
     Checksum, Digest, Entry, Escaped, File, Header, Insight, Requested, ResolveError, Row, Section, Session, Variant,
     children as xml_children,

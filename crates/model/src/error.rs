@@ -9,7 +9,7 @@ use miette::{Diagnostic, NamedSource, SourceSpan};
 use thiserror::Error;
 
 use super::{
-    Path,
+    Path, PublicationKind,
     config::IDENTIFIER_PATTERN,
     name::{NameError, TaskProperty, TaskType},
 };
@@ -148,10 +148,10 @@ pub enum LoadErrorKind {
         span: Option<SourceSpan>,
     },
     #[error(
-        "Cannot create a MavenPublication because this type is not known to Publication container. Known types are: (None)"
+        "Cannot create a {0}Publication because this type is not known to Publication container. Known types are: {1}"
     )]
     #[diagnostic(code(raddle::publishing))]
-    PublicationType,
+    PublicationType(PublicationKind, &'static str),
     #[error(
         "Could not get unknown property '{0}' for SoftwareComponent container of type org.gradle.api.internal.component.DefaultSoftwareComponentContainer."
     )]
@@ -163,7 +163,9 @@ pub enum LoadErrorKind {
     #[error("Repository name '{0}' is not valid for publication. Must match regex {IDENTIFIER_PATTERN}.")]
     #[diagnostic(code(raddle::publishing))]
     RepositoryName(String),
-    #[error("Repository '{0}' cannot be published to: only file maven repositories and maven local are supported.")]
+    #[error(
+        "Repository '{0}' cannot be published to: only file maven and ivy repositories and maven local are supported."
+    )]
     #[diagnostic(code(raddle::publishing))]
     RemoteRepository(String),
     #[error("{reason}")]

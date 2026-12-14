@@ -20,9 +20,9 @@ use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    Action, Command, Compatibility, Compile, ConfigurationId, Convention, FilePattern, FileSource, Javadoc, Launch,
-    LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation, Repository, Scope,
-    StartScripts, TaskId, TaskSpec, config,
+    Action, Command, Compatibility, Compile, ConfigurationId, Convention, FilePattern, FileSource, IvyRoot, Javadoc,
+    Launch, LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation, Repository,
+    Scope, StartScripts, TaskId, TaskSpec, config,
     dependencies::{
         AttributesSchemaFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile, JavaFile,
         LockingFile, ModuleFile, RepositoryFile, TransformFile,
@@ -30,7 +30,7 @@ use super::{
     error::MissingValue,
     name::{Configuration as ConfigurationNoun, Include, Name, Project, Task, TaskProperty, TaskType, implicit_group},
     plugin::{BaseFile, PluginRequest},
-    publishing::{Component, Identity, Publication, Publications, PublishingRepository, RepositoryRoot},
+    publishing::{Component, Identity, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot},
     task::{Implementation, OnlyIf},
 };
 
