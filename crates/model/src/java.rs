@@ -1,6 +1,7 @@
 use std::{fmt, path::Path as FsPath};
 
-use raddle_toolchain::{Environment, JavaTool, Registry, Spec, Toolchain, Unavailable, major_version};
+pub use raddle_toolchain::{JavaTool, Toolchain};
+use raddle_toolchain::{Environment, Registry, Spec, Unavailable, major_version};
 use serde::{
     Deserialize, Deserializer,
     de::{self, Visitor},

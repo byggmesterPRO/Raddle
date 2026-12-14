@@ -224,6 +224,24 @@ impl Builtin {
     }
 
     #[must_use]
+    pub const fn caching_disabled(self) -> &'static str {
+        match self {
+            Self::DependencyInsight | Self::Help => "Produces only non-cacheable console output",
+            Self::Dependencies | Self::Projects | Self::Properties | Self::Tasks => "Not worth caching",
+        }
+    }
+
+    #[must_use]
+    pub const fn untracked(self) -> Option<&'static str> {
+        match self {
+            Self::DependencyInsight | Self::Help => None,
+            Self::Dependencies | Self::Projects | Self::Properties | Self::Tasks => {
+                Some("Uses the whole project state as an input")
+            }
+        }
+    }
+
+    #[must_use]
     pub const fn type_name(self) -> (&'static str, &'static str) {
         match self {
             Self::Dependencies => ("DependencyReportTask", "raddle.DependencyReportTask"),

@@ -3,12 +3,13 @@ use std::{borrow::Cow, fmt, io, iter::Peekable, path::Path as FsPath, time::Dura
 use enum_map::{Enum, EnumMap};
 use raddle_option::{self as option, Argument, OptionError, TaskOption};
 use raddle_rows::Rows;
+use raddle_toolchain::Spec;
 use serde::Deserialize;
 use strum::{EnumCount, EnumIter};
 use typed_index_collections::TiVec;
 
 use super::{
-    Action, Builtin, FilePattern, FileSource, JavaTool, Path, ProjectId, Properties, Scope, Spec, TaskId,
+    Action, Builtin, FilePattern, FileSource, JavaTool, Path, ProjectId, Properties, Scope, TaskId,
     config::{ENABLED_SPEC, HELP_GROUP, ONLY_IF_SPEC},
     error::MissingValue,
     name::{TaskProperty, TaskType},

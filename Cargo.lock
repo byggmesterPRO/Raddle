@@ -2238,13 +2238,37 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "insta",
+ "itertools",
  "miette",
+ "raddle-console",
  "raddle-exec",
  "raddle-help",
  "raddle-model",
  "raddle-plan",
  "raddle-testing",
  "raddle-text",
+ "strum",
+]
+
+[[package]]
+name = "raddle-console"
+version = "0.1.0"
+dependencies = [
+ "strum",
+]
+
+[[package]]
+name = "raddle-copy"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "itertools",
+ "rustc-hash",
+ "serde",
+ "tar",
+ "thiserror",
+ "walkdir",
+ "zip",
 ]
 
 [[package]]
@@ -2299,6 +2323,8 @@ dependencies = [
  "parking_lot",
  "postcard",
  "proptest",
+ "raddle-console",
+ "raddle-copy",
  "raddle-deps",
  "raddle-help",
  "raddle-model",
@@ -2349,6 +2375,7 @@ dependencies = [
  "itertools",
  "java-properties",
  "miette",
+ "raddle-copy",
  "raddle-option",
  "raddle-rows",
  "raddle-testing",
@@ -2423,6 +2450,7 @@ version = "0.1.0"
 dependencies = [
  "indoc",
  "insta",
+ "raddle-console",
  "tempfile",
 ]
 

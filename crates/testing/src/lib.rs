@@ -9,9 +9,16 @@ use std::{
 
 pub use indoc::indoc;
 pub use insta;
+use raddle_console::{ConsoleOutput, LogLevel, Output};
 use tempfile::{Builder, TempDir};
 
 use config::{BINARIES, FILE_MARKER, OS_MARKERS, OS_PLACEHOLDER};
+
+pub fn quietly<T>(run: impl FnOnce(&mut Output<'_>) -> T) -> T {
+    let (mut out, mut err) = (io::sink(), io::sink());
+    let console = (LogLevel::Quiet, ConsoleOutput::Plain);
+    run(&mut Output::new(console, (&mut out, &mut err), (false, false), false))
+}
 
 pub fn unpack(fixture: &str) -> io::Result<TempDir> {
     let dir = Builder::new().prefix("fixture").tempdir()?;

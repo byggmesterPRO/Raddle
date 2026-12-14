@@ -4,7 +4,8 @@ description: "--- settings.toml\nname = \"demo\"\n--- build.toml\nplugins = [\"a
 ---
 current: :
 : (root project 'demo')
-:assemble DependsOn=:jar
+:assemble DependsOn=:distTar DependsOn=:distZip DependsOn=:jar
+:assembleDist DependsOn=:distTar DependsOn=:distZip
 :build DependsOn=:assemble DependsOn=:check
 :buildDependents DependsOn=:build
 :buildNeeded DependsOn=:build
@@ -12,6 +13,7 @@ current: :
 :classes DependsOn=:compileJava DependsOn=:processResources
 :clean
 :cleanAssemble
+:cleanAssembleDist
 :cleanBuild
 :cleanBuildDependents
 :cleanBuildNeeded
@@ -22,7 +24,10 @@ current: :
 :cleanCompileTestJava
 :cleanDependencies
 :cleanDependencyInsight
+:cleanDistTar
+:cleanDistZip
 :cleanHelp
+:cleanInstallDist
 :cleanJar
 :cleanJavadoc
 :cleanProcessResources
@@ -37,7 +42,10 @@ current: :
 :compileTestJava DependsOn=:compileJava DependsOn=:processResources
 :dependencies
 :dependencyInsight
+:distTar DependsOn=:jar DependsOn=:startScripts
+:distZip DependsOn=:jar DependsOn=:startScripts
 :help
+:installDist DependsOn=:jar DependsOn=:startScripts
 :jar DependsOn=:classes DependsOn=:compileJava DependsOn=:processResources
 :javadoc DependsOn=:compileJava DependsOn=:processResources
 :processResources

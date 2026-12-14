@@ -7,5 +7,5 @@ error: Cannot create a MavenPublication because this type is not known to Public
 error: Could not get unknown property 'java' for SoftwareComponent container of type org.gradle.api.internal.component.DefaultSoftwareComponentContainer.
 error: Repository name 'my repo' is not valid for publication. Must match regex [A-Za-z0-9_\-.]+.
 error: Publication name 'my publication' is not valid for publication. Must match regex [A-Za-z0-9_\-.]+.
-error: Repository 'maven' cannot be published to: only file maven repositories and maven local are supported.
+error: Repository 'maven' cannot be published to: only file maven and ivy repositories and maven local are supported.
 error: Cannot add task 'generatePomFileForMavenPublication' as a task with that name already exists.

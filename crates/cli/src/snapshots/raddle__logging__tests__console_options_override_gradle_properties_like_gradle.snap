@@ -1,0 +1,15 @@
+---
+source: crates/cli/src/logging.rs
+description: "--- build.toml\n--- gradle.properties\norg.gradle.console=Rich\norg.gradle.logging.level=info\n"
+---
+[] => Ok((Info, Rich))
+["--console", "PLAIN", "-q"] => Ok((Quiet, Plain))
+["--console=verbose", "--console=colored"] => Ok((Info, Colored))
+["--warning-mode", "all"] => Err("Value 'loud' given for org.gradle.warning.mode Gradle property is invalid")
+error: invalid value 'fancy' for '--console <VALUE>': Argument value 'fancy' given for --console option is invalid
+
+For more information, try '--help'.
+
+error: invalid value 'loud' for '--warning-mode <VALUE>': Argument value 'loud' given for --warning-mode option is invalid
+
+For more information, try '--help'.

@@ -27,7 +27,7 @@ use super::{
     error::Source,
     file::{self, Invalid, Publishing, Reference, Relations, TaskFile, UnknownProperty, Unresolved},
     plugin::BaseFile,
-    publishing::Publications,
+    publishing::{PublicationKind, Publications, PublishingAction},
     task::Implementation,
 };
 
@@ -49,6 +49,7 @@ pub struct Declared {
     drafts: Column<Draft>,
     files: Vec<TaskFile>,
     archives: TiVec<ProjectId, Option<(BaseFile, Option<JavaFile>)>>,
+    applications: TiVec<ProjectId, bool>,
     publications: Publications,
 }
 
@@ -82,12 +83,17 @@ pub fn declare(
         .into_iter_enumerated()
         .map(|(id, base)| base.map(|(base, java)| (base, plugins[id].contains(&Plugin::Java).then_some(java))))
         .collect();
+    let applications = plugins
+        .iter()
+        .map(|plugins| plugins.contains(&Plugin::Application))
+        .collect();
     Ok(Declared {
         project,
         path,
         drafts,
         files,
         archives,
+        applications,
         publications,
     })
 }
@@ -112,6 +118,7 @@ impl Declared {
             drafts,
             files,
             archives,
+            applications,
             publications,
         } = self;
         let mut files = files.into_iter();
@@ -127,7 +134,9 @@ impl Declared {
                     path: &path,
                     configurations,
                     owner,
+                    task,
                     archives: archives[owner].as_ref(),
+                    application: applications[owner],
                 };
                 let (spec, mut relations) = match draft {
                     Draft::Builtin(builtin) => {

@@ -23,39 +23,32 @@ pub(crate) fn implicit_group<'a>(path: &'a Path, root: &'a str) -> impl fmt::Dis
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, IntoStaticStr, Display)]
-#[strum(serialize_all = "kebab-case")]
+#[strum(serialize_all = "camelCase")]
 pub enum TaskProperty {
     Command,
     Delete,
     From,
     Into,
+    With,
+    FilePermissions,
+    DirPermissions,
     Archive,
-    #[strum(serialize = "archiveClassifier")]
+    ArchiveBaseName,
     ArchiveClassifier,
     Source,
     Classpath,
-    #[strum(serialize = "destinationDirectory")]
     DestinationDirectory,
     Options,
     Title,
-    #[strum(serialize = "mainClass")]
     MainClass,
-    #[strum(serialize = "jvmArgs")]
     JvmArgs,
     Args,
-    #[strum(serialize = "applicationName")]
     ApplicationName,
-    #[strum(serialize = "executableDir")]
     ExecutableDir,
-    #[strum(serialize = "defaultJvmOpts")]
     DefaultJvmOpts,
-    #[strum(serialize = "outputDirectory")]
     OutputDirectory,
-    #[strum(serialize = "javaCompiler")]
     JavaCompiler,
-    #[strum(serialize = "javadocTool")]
     JavadocTool,
-    #[strum(serialize = "javaLauncher")]
     JavaLauncher,
 }
 
@@ -65,7 +58,9 @@ pub enum TaskType {
     Exec,
     Delete,
     Copy,
+    Sync,
     Zip,
+    Tar,
     Jar,
     JavaCompile,
     Javadoc,
@@ -79,6 +74,10 @@ pub enum TaskType {
     PublishToMavenRepository,
     #[serde(skip)]
     PublishToMavenLocal,
+    #[serde(skip)]
+    GenerateIvyDescriptor,
+    #[serde(skip)]
+    PublishToIvyRepository,
 }
 
 impl TaskType {
@@ -88,7 +87,9 @@ impl TaskType {
             Self::Exec => "raddle.Exec",
             Self::Delete => "raddle.Delete",
             Self::Copy => "raddle.Copy",
+            Self::Sync => "raddle.Sync",
             Self::Zip => "raddle.Zip",
+            Self::Tar => "raddle.Tar",
             Self::Jar => "raddle.Jar",
             Self::JavaCompile => "raddle.JavaCompile",
             Self::Javadoc => "raddle.Javadoc",
@@ -98,6 +99,8 @@ impl TaskType {
             Self::GenerateModuleMetadata => "raddle.GenerateModuleMetadata",
             Self::PublishToMavenRepository => "raddle.PublishToMavenRepository",
             Self::PublishToMavenLocal => "raddle.PublishToMavenLocal",
+            Self::GenerateIvyDescriptor => "raddle.GenerateIvyDescriptor",
+            Self::PublishToIvyRepository => "raddle.PublishToIvyRepository",
         }
     }
 
@@ -107,16 +110,14 @@ impl TaskType {
             | Self::GenerateMavenPom
             | Self::GenerateModuleMetadata
             | Self::PublishToMavenRepository
-            | Self::PublishToMavenLocal => &[],
+            | Self::PublishToMavenLocal
+            | Self::GenerateIvyDescriptor
+            | Self::PublishToIvyRepository => &[],
             Self::Exec => &[TaskProperty::Command],
             Self::Delete => &[TaskProperty::Delete],
-            Self::Copy => &[TaskProperty::From, TaskProperty::Into],
-            Self::Zip => &[TaskProperty::From, TaskProperty::Archive],
-            Self::Jar => &[
-                TaskProperty::From,
-                TaskProperty::Archive,
-                TaskProperty::ArchiveClassifier,
-            ],
+            Self::Copy | Self::Sync => COPIED.split_at(COPIED.len() - 3).0,
+            Self::Zip | Self::Tar => COPIED.split_at(COPIED.len() - 1).0,
+            Self::Jar => COPIED,
             Self::JavaCompile => &[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
@@ -149,25 +150,29 @@ impl TaskType {
         }
     }
 
-    pub(crate) const fn toolchain(self) -> Option<(JavaTool, TaskProperty)> {
-        match self {
-            Self::JavaCompile => Some((JavaTool::Javac, TaskProperty::JavaCompiler)),
-            Self::Javadoc => Some((JavaTool::Javadoc, TaskProperty::JavadocTool)),
-            Self::JavaExec => Some((JavaTool::Java, TaskProperty::JavaLauncher)),
-            Self::DefaultTask
-            | Self::Exec
-            | Self::Delete
-            | Self::Copy
-            | Self::Zip
-            | Self::Jar
-            | Self::CreateStartScripts
-            | Self::GenerateMavenPom
-            | Self::GenerateModuleMetadata
-            | Self::PublishToMavenRepository
-            | Self::PublishToMavenLocal => None,
-        }
+    pub(crate) fn toolchain(self) -> Option<(JavaTool, TaskProperty)> {
+        TOOLS
+            .into_iter()
+            .find(|(_, property)| self.properties().contains(property))
     }
 }
+
+const TOOLS: [(JavaTool, TaskProperty); 3] = [
+    (JavaTool::Javac, TaskProperty::JavaCompiler),
+    (JavaTool::Javadoc, TaskProperty::JavadocTool),
+    (JavaTool::Java, TaskProperty::JavaLauncher),
+];
+
+const COPIED: &[TaskProperty] = &[
+    TaskProperty::From,
+    TaskProperty::Into,
+    TaskProperty::With,
+    TaskProperty::FilePermissions,
+    TaskProperty::DirPermissions,
+    TaskProperty::Archive,
+    TaskProperty::ArchiveBaseName,
+    TaskProperty::ArchiveClassifier,
+];
 
 pub trait Noun {
     const DESCRIPTION: &'static str;

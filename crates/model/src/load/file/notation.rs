@@ -1,10 +1,11 @@
-use std::{fmt, marker::PhantomData};
+use std::{fmt, marker::PhantomData, ops::Range};
 
 use miette::SourceSpan;
 use serde::{
     Deserialize, Deserializer,
     de::{self, MapAccess, Visitor, value::MapAccessDeserializer},
 };
+use toml::Spanned;
 
 use super::{FilePattern, FileSource, Reference, ReferenceError, Resolve};
 
@@ -56,6 +57,14 @@ impl<'de, T: TryFrom<String, Error: fmt::Display>> Deserialize<'de> for FileNota
 }
 
 impl<T> FileNotation<T> {
+    pub(super) fn outputs(task: &str) -> Self {
+        Self::Wired(Wiring::Outputs(Spanned::new(Range::default(), task.to_owned())))
+    }
+
+    pub(super) fn configuration(name: &str) -> Self {
+        Self::Wired(Wiring::Configuration(Spanned::new(Range::default(), name.to_owned())))
+    }
+
     pub(super) fn source(
         self,
         pattern: impl FnOnce(T) -> FilePattern,
