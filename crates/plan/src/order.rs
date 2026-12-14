@@ -12,9 +12,9 @@ use super::{ExecutionPlan, PlanError, cycle, graph::Graph, request::Requested};
 type Segment = usize;
 type Edge = (TaskId, TaskId);
 
-pub fn order<'a>(graph: &Graph<'a>, requested: Requested<'a>) -> Result<ExecutionPlan<'a>, PlanError> {
-    Walk::new(graph)
-        .run(graph, graph.requested())
+pub fn order<'a>(graph: Graph<'a>, requested: Requested<'a>) -> Result<ExecutionPlan<'a>, PlanError> {
+    Walk::new(&graph)
+        .run(&graph, graph.requested())
         .and_then(|tasks| ExecutionPlan::new(graph, tasks, requested))
 }
 

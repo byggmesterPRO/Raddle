@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use indexmap::IndexMap;
+use raddle_toolchain::Spec;
 use serde::Deserialize;
 use toml::Spanned;
 
@@ -26,6 +27,8 @@ pub struct JavaFile {
     with_javadoc_jar: bool,
     #[serde(default)]
     with_sources_jar: bool,
+    #[serde(default)]
+    toolchain: Spec,
 }
 
 impl JavaFile {
@@ -34,6 +37,10 @@ impl JavaFile {
             source: self.source_compatibility,
             target: self.target_compatibility,
         }
+    }
+
+    pub(crate) fn into_toolchain(self) -> Spec {
+        self.toolchain
     }
 
     pub(crate) fn features(&self) -> impl Iterator<Item = Feature> {

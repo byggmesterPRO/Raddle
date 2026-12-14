@@ -1,6 +1,6 @@
 use miette::Diagnostic;
 use raddle_deps::ResolveError;
-use raddle_model::{Build, PluginError, ProjectId};
+use raddle_model::{Build, Declared, PluginError, ProjectId};
 use thiserror::Error;
 
 #[derive(Debug, Error, Diagnostic)]
@@ -19,17 +19,13 @@ pub fn apply(build: &Build) -> Result<(), ScriptError> {
 
 fn classpath(build: &Build, project: ProjectId) -> Result<(), ScriptError> {
     let configurations = build.configurations();
-    configurations
-        .plugins(project)
-        .try_for_each(|(request, marker)| match raddle_deps::files(build, marker) {
-            Ok(_) => Ok(()),
-            Err(_) => Err(configurations.unresolved(request)),
-        })?;
+    configurations.resolve_plugins(project, |marker| raddle_deps::files(build, marker).is_ok())?;
     let classpath = configurations.script(project);
-    if configurations.dependencies(classpath).next().is_some() {
+    if configurations
+        .dependencies(classpath)
+        .any(|dependency| !matches!(dependency, Declared::Constraint { .. }))
+    {
         raddle_deps::files(build, classpath)?;
     }
-    Ok(configurations
-        .plugins(project)
-        .try_for_each(|(request, _)| request.applying())?)
+    Ok(configurations.apply_plugins(project)?)
 }

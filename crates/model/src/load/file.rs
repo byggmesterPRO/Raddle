@@ -1,43 +1,53 @@
 mod application;
+mod build;
+mod copy;
+mod distribution;
 mod notation;
 mod publishing;
+mod settings;
 mod split;
+mod testing;
 
 pub use application::ApplicationFile;
+pub use build::BuildFile;
+pub use distribution::distribute;
 pub use notation::Unresolved;
 pub use publishing::{Publishing, PublishingFile, publications};
+pub use settings::{SettingsFile, layout, resolved};
 pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
-use notation::FileNotation;
+use copy::{Copying, SpecFile};
+use notation::{FileNotation, Notations, files};
 use split::OptionsFile;
+use testing::{FilterFile, ReportsFile, Testing};
 
-use std::{
-    collections::BTreeMap,
-    fs,
-    io::ErrorKind,
-    path::{Path as FsPath, PathBuf},
-    time::Duration,
-};
+use std::{collections::BTreeMap, time::Duration};
 
 use enum_map::EnumMap;
 use indexmap::IndexMap;
-use miette::NamedSource;
-use serde::{Deserialize, de::DeserializeOwned};
+use raddle_copy::Permissions;
+use raddle_toolchain::{JavaTool, Spec};
+use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    Action, Command, Compatibility, Compile, ConfigurationId, Convention, FilePattern, FileSource, Javadoc, Launch,
-    LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation, Repository, Scope,
-    Source, StartScripts, TaskId, TaskSpec, config,
+    Action, Command, Compatibility, Compile, ConfigurationId, Convention, Copied, FilePattern, FileSource, IvyRoot,
+    Javadoc, Launch, LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation,
+    Repository, Scope, StartScripts, TaskId, TaskSpec, Test, config,
     dependencies::{
         AttributesSchemaFile, BuildscriptFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile,
         JavaFile, LockingFile, ModuleFile, RepositoryFile, TransformFile,
     },
-    error::MissingValue,
-    name::{Configuration as ConfigurationNoun, Include, Name, Project, Task, TaskProperty, TaskType, implicit_group},
+    error::{MissingValue, Source},
+    name::{self, Configuration as ConfigurationNoun, Name, Project, Task, TaskProperty, TaskType},
     plugins::{BaseFile, PluginManagementFile, PluginSpec},
-    publishing::{Component, Identity, Publication, Publications, PublishingRepository, RepositoryRoot},
+    project::{Include, Layout},
+    publishing::{
+        Component, Identity, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
+        is_identifier,
+    },
+    read,
     task::{Implementation, OnlyIf},
 };
 
@@ -52,66 +62,18 @@ pub type Reference = Spanned<String>;
 
 pub type Relations = EnumMap<Relation, Vec<TaskId>>;
 
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "kebab-case")]
-pub struct SettingsFile {
-    pub name: Option<Name<Project>>,
-    #[serde(default)]
-    pub include: Vec<Include>,
-    #[serde(default)]
-    pub plugin_management: PluginManagementFile,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "kebab-case")]
-pub struct BuildFile {
-    #[serde(default)]
-    pub plugins: Vec<Spanned<PluginSpec>>,
-    #[serde(default)]
-    pub buildscript: BuildscriptFile,
-    pub group: Option<String>,
-    pub version: Option<String>,
-    pub description: Option<String>,
-    #[serde(default)]
-    pub default_tasks: Vec<String>,
-    #[serde(default)]
-    pub tasks: BTreeMap<Name<Task>, TaskFile>,
-    #[serde(default)]
-    pub repositories: Vec<RepositoryFile>,
-    #[serde(default)]
-    pub configurations: BTreeMap<Name<ConfigurationNoun>, ConfigurationFile>,
-    #[serde(default)]
-    pub dependencies: BTreeMap<Spanned<String>, Vec<DependencyNotation>>,
-    #[serde(default)]
-    pub constraints: BTreeMap<Spanned<String>, Vec<DependencyNotation>>,
-    #[serde(default)]
-    pub modules: IndexMap<Spanned<String>, ModuleFile>,
-    #[serde(default)]
-    pub components: IndexMap<Spanned<String>, ComponentFile>,
-    #[serde(default)]
-    pub dependency_locking: LockingFile,
-    #[serde(default)]
-    pub attributes_schema: AttributesSchemaFile,
-    #[serde(default)]
-    pub transforms: Vec<TransformFile>,
-    #[serde(default)]
-    pub exclusive_content: Vec<ExclusiveFile>,
-    pub java: Option<Spanned<JavaFile>>,
-    pub base: Option<Spanned<BaseFile>>,
-    pub application: Option<Spanned<ApplicationFile>>,
-    pub publishing: Option<Spanned<PublishingFile>>,
-}
-
 pub trait Resolve {
     fn task(&self, reference: &Reference) -> Result<TaskId, Unresolved>;
 
     fn configuration(&self, reference: &Reference) -> Result<ConfigurationId, Unresolved>;
 
-    fn archive(&self, extension: &str, classifier: Option<&str>) -> Option<String>;
+    fn archive(&self, base_name: Option<&str>, file: (&str, Option<&str>)) -> Option<String>;
 
     fn compatibility(&self) -> Compatibility;
 
     fn api_title(&self) -> String;
+
+    fn installation(&self) -> Option<TaskId>;
 }
 
 #[derive(Debug, Deserialize)]
@@ -125,7 +87,11 @@ pub struct TaskFile {
     delete: Option<Vec<String>>,
     from: Option<Vec<FileNotation<String>>>,
     into: Option<String>,
+    with: Option<Vec<SpecFile>>,
+    file_permissions: Option<Permissions>,
+    dir_permissions: Option<Permissions>,
     archive: Option<String>,
+    archive_base_name: Option<String>,
     archive_classifier: Option<String>,
     source: Option<Vec<FileNotation<FilePattern>>>,
     classpath: Option<Vec<FileNotation<String>>>,
@@ -139,6 +105,13 @@ pub struct TaskFile {
     executable_dir: Option<String>,
     default_jvm_opts: Option<Vec<String>>,
     output_directory: Option<String>,
+    java_compiler: Option<Spec>,
+    javadoc_tool: Option<Spec>,
+    java_launcher: Option<Spec>,
+    test_classes_dirs: Notations,
+    reports: Option<ReportsFile>,
+    filter: Option<FilterFile>,
+    ignore_failures: Option<bool>,
     #[serde(default)]
     inputs: Vec<FileNotation<FilePattern>>,
     #[serde(default)]
@@ -165,6 +138,30 @@ pub struct TaskFile {
 }
 
 impl TaskFile {
+    fn copying(&mut self) -> Copying {
+        Copying::new(
+            (self.from.take(), self.into.take(), self.with.take()),
+            (self.file_permissions.take(), self.dir_permissions.take()),
+            (
+                self.archive.take(),
+                self.archive_base_name.take(),
+                self.archive_classifier.take(),
+            ),
+        )
+    }
+
+    fn distributed(&mut self, base_name: &str, contents: SpecFile) {
+        self.archive_base_name.get_or_insert_with(|| base_name.to_owned());
+        self.with
+            .get_or_insert_default()
+            .insert(0, SpecFile::archived(contents));
+    }
+
+    fn installed(&mut self, into: impl FnOnce() -> String, contents: SpecFile) {
+        self.into.get_or_insert_with(into);
+        self.with.get_or_insert_default().insert(0, contents);
+    }
+
     pub(crate) const fn declares_type(&self) -> bool {
         self.task_type.is_some()
     }
@@ -178,7 +175,11 @@ impl TaskFile {
             delete,
             from,
             into,
+            with,
+            file_permissions,
+            dir_permissions,
             archive,
+            archive_base_name,
             archive_classifier,
             source,
             classpath,
@@ -192,6 +193,13 @@ impl TaskFile {
             executable_dir,
             default_jvm_opts,
             output_directory,
+            java_compiler,
+            javadoc_tool,
+            java_launcher,
+            test_classes_dirs,
+            reports,
+            filter,
+            ignore_failures,
             inputs,
             sources,
             outputs,
@@ -211,7 +219,11 @@ impl TaskFile {
         self.delete = extended(self.delete, delete);
         self.from = extended(self.from, from);
         self.into = into.or(self.into);
+        self.with = extended(self.with, with);
+        self.file_permissions = file_permissions.or(self.file_permissions);
+        self.dir_permissions = dir_permissions.or(self.dir_permissions);
         self.archive = archive.or(self.archive);
+        self.archive_base_name = archive_base_name.or(self.archive_base_name);
         self.archive_classifier = archive_classifier.or(self.archive_classifier);
         self.source = extended(self.source, source);
         self.classpath = classpath.or(self.classpath);
@@ -228,6 +240,13 @@ impl TaskFile {
         self.executable_dir = executable_dir.or(self.executable_dir);
         self.default_jvm_opts = default_jvm_opts.or(self.default_jvm_opts);
         self.output_directory = output_directory.or(self.output_directory);
+        self.java_compiler = java_compiler.or(self.java_compiler);
+        self.javadoc_tool = javadoc_tool.or(self.javadoc_tool);
+        self.java_launcher = java_launcher.or(self.java_launcher);
+        self.test_classes_dirs = test_classes_dirs.or(self.test_classes_dirs);
+        self.reports = ReportsFile::merged(self.reports, reports);
+        self.filter = filter.or(self.filter);
+        self.ignore_failures = ignore_failures.or(self.ignore_failures);
         self.inputs.extend(inputs);
         self.sources.extend(sources);
         self.outputs.extend(outputs);
@@ -251,35 +270,5 @@ fn extended<T>(base: Option<Vec<T>>, more: Option<Vec<T>>) -> Option<Vec<T>> {
             Some(base)
         }
         (base, more) => base.or(more),
-    }
-}
-
-pub fn canonical(path: &FsPath) -> Result<PathBuf, LoadError> {
-    dunce::canonicalize(path).map_err(|source| {
-        LoadErrorKind::Read {
-            path: path.to_path_buf(),
-            source,
-        }
-        .into()
-    })
-}
-
-pub fn read<T: DeserializeOwned>(path: &FsPath) -> Result<Option<(Source, T)>, LoadError> {
-    let text = match fs::read_to_string(path) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        text => text.map_err(|source| LoadErrorKind::Read {
-            path: path.to_path_buf(),
-            source,
-        })?,
-    };
-    let name = path.display().to_string();
-    match toml::from_str(&text) {
-        Ok(value) => Ok(Some((NamedSource::new(name, text), value))),
-        Err(error) => Err(LoadErrorKind::Syntax {
-            message: error.message().to_owned(),
-            span: error.span().map(Into::into),
-            src: NamedSource::new(name, text),
-        }
-        .into()),
     }
 }

@@ -1,0 +1,60 @@
+---
+source: crates/configuration-cache/tests/cache.rs
+description: "--- settings.toml\nname = \"app\"\ninclude = [\"lib\"]\n--- build.toml\n[tasks.build]\ndepends-on = [\":lib:build\"]\n--- gradle.properties\nversion=1.0\n--- lib/build.toml\n[tasks.build]\n--- home/init.d/a.toml\n[allprojects.properties]\nflavor = \"plain\"\n"
+---
+> first run
+Calculating task graph as no cached configuration is available for tasks: build
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> second run
+Reusing configuration cache.
+Configuration cache entry reused.
+  tasks: :lib:build :build
+> build.toml edited
+Calculating task graph as configuration cache cannot be reused because file 'build.toml' has changed.
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> gradle.properties removed
+Calculating task graph as configuration cache cannot be reused because file 'gradle.properties' has been removed.
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> init script added
+Calculating task graph as configuration cache cannot be reused because init script 'home/init.d/b.toml' has been added.
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> init script edited
+Calculating task graph as configuration cache cannot be reused because init script 'home/init.d/a.toml' has changed.
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> first init script removed
+Calculating task graph as configuration cache cannot be reused because content of 1st init script, 'home/init.d/b.toml', has changed.
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> project properties added
+Calculating task graph as configuration cache cannot be reused because the set of Gradle properties has changed: 'a', 'b', and 'd' were added.
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> project properties changed
+Calculating task graph as configuration cache cannot be reused because the set of Gradle properties has changed: the values of 'a' and 'b' were changed, 'c' was added, and 'd' was removed.
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> system property added
+Calculating task graph as configuration cache cannot be reused because the set of system properties prefixed by 'org.gradle.project.' has changed: 'org.gradle.project.s' was added.
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> environment variable added
+Calculating task graph as configuration cache cannot be reused because the set of environment variables prefixed by 'ORG_GRADLE_PROJECT_' has changed: 'ORG_GRADLE_PROJECT_e' was added.
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> dependencies refreshed
+Calculating task graph as configuration cache cannot be reused due to --refresh-dependencies
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> user home moved
+Calculating task graph as configuration cache cannot be reused because init script 'home/init.d/b.toml' has been removed.
+Configuration cache entry stored.
+  tasks: :lib:build :build
+> other tasks requested
+Calculating task graph as no cached configuration is available for tasks: help
+Configuration cache entry stored.
+  tasks: :help

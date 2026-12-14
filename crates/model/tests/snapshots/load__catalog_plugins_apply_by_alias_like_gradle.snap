@@ -5,9 +5,9 @@ description: "--- settings.toml\nname = \"demo\"\n--- gradle/libs.versions.toml\
 [{ alias = "java" }]
 applied java: true
 [{ alias = "pinned" }]
-error: Plugin 'java' is a core Gradle plugin, which cannot be specified with a version number. Such plugins are versioned as part of Gradle. Please remove the version number from the declaration.
+applied java: true
 [{ alias = "referenced" }]
-error: Plugin 'java' is a core Gradle plugin, which cannot be specified with a version number. Such plugins are versioned as part of Gradle. Please remove the version number from the declaration.
+applied java: true
 [{ alias = "custom" }]
 applied java: false
 [{ alias = "preferred" }]

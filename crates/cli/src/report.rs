@@ -9,51 +9,72 @@ use std::{
 };
 
 use miette::Result;
-use raddle_exec::{BuildFailure, LogLevel, Summary};
+use raddle_configuration_cache::CacheAction;
+use raddle_console::{LogLevel, Output, Sink, Status, Style, Target};
+use raddle_exec::{BuildFailure, Summary};
 use raddle_model::{Builtin, Path as TaskPath};
 use raddle_text::{prefixed, terse};
 
-use super::config::{CAUSE_INDENT, DIVIDER};
+use super::config::{CAUSE_INDENT, CAUSE_PREFIX, DIVIDER};
 
-pub fn finish(outcome: Result<Option<Summary<'_>>>, level: LogLevel, elapsed: Duration) -> ExitCode {
-    let mut stderr = io::stderr().lock();
+pub fn finish(
+    outcome: Result<Option<Summary<'_>>>,
+    cached: Option<CacheAction>,
+    output: &mut Output<'_>,
+    elapsed: Duration,
+) -> ExitCode {
     let (succeeded, statistics) = match outcome {
         Ok(None) => (true, None),
         Ok(Some(summary)) => {
-            let statistics = level
+            let statistics = output
                 .shows(LogLevel::Lifecycle)
                 .then(|| summary.to_string())
                 .filter(|line| !line.is_empty());
-            let warned = if level.shows(LogLevel::Warn) {
-                write!(stderr, "{}", summary.warnings())
+            let warned = if output.shows(LogLevel::Warn) {
+                write!(output.sink(Target::Err), "{}", summary.warnings())
             } else {
                 Ok(())
             };
             let failures = summary.into_failures();
             warned
-                .and_then(|()| failures_report(&mut stderr, &failures))
+                .and_then(|()| failures_report(&mut output.sink(Target::Err), &failures))
                 .unwrap_or(());
             (failures.is_empty(), statistics)
         }
         Err(error) => {
-            write!(stderr, "\nFAILURE: Build failed with an exception.\n")
+            let mut err = output.sink(Target::Err);
+            failure(&mut err, "Build failed with an exception.")
                 .and_then(|()| match error.source_code() {
-                    Some(_) => write!(stderr, "\n* What went wrong:\n{error:?}"),
-                    None => details(&mut stderr, error.as_ref()),
+                    Some(_) => write!(err, "\n* What went wrong:\n{error:?}"),
+                    None => details(&mut err, error.as_ref()),
                 })
                 .unwrap_or(());
             (false, None)
         }
     };
-    let status = if succeeded { "SUCCESSFUL" } else { "FAILED" };
-    let result = fmt::from_fn(|f| write!(f, "\nBUILD {status} in {}", terse(elapsed)));
-    let written = match (succeeded, level.shows(LogLevel::Lifecycle)) {
-        (false, _) => writeln!(stderr, "{result}"),
-        (true, true) => writeln!(io::stdout().lock(), "{result}"),
-        (true, false) => Ok(()),
+    let (target, style, status) = if succeeded {
+        (Target::Out, Style::SuccessHeader, "SUCCESSFUL")
+    } else {
+        (Target::Err, Style::FailureHeader, "FAILED")
+    };
+    let written = if succeeded && !output.shows(LogLevel::Lifecycle) {
+        Ok(())
+    } else {
+        let mut sink = output.sink(target);
+        writeln!(
+            sink,
+            "\n{} in {}",
+            sink.paint(style, format_args!("BUILD {status}")),
+            terse(elapsed)
+        )
     };
     written
-        .and_then(|()| statistics.map_or(Ok(()), |line| writeln!(io::stdout().lock(), "{line}")))
+        .and_then(|()| statistics.map_or(Ok(()), |line| writeln!(output.sink(Target::Out), "{line}")))
+        .and_then(|()| {
+            cached
+                .filter(|_| output.shows(LogLevel::Warn))
+                .map_or(Ok(()), |action| writeln!(output.sink(Target::Out), "{action}"))
+        })
         .unwrap_or(());
     if succeeded {
         ExitCode::SUCCESS
@@ -62,34 +83,58 @@ pub fn finish(outcome: Result<Option<Summary<'_>>>, level: LogLevel, elapsed: Du
     }
 }
 
-pub fn missing_build(dir: &Path, level: LogLevel) -> io::Result<()> {
-    let mut stdout = io::stdout().lock();
-    if level.shows(LogLevel::Lifecycle) {
-        writeln!(stdout, "> Task {}{}", TaskPath::ROOT, Builtin::Help.name())?;
+pub fn missing_build(dir: &Path, output: &mut Output<'_>) -> io::Result<()> {
+    if output.shows(LogLevel::Lifecycle) {
+        let help = Builtin::Help.name();
+        output.header(
+            format_args!("Task {}{help}", TaskPath::ROOT),
+            Status::<&str>::Plain,
+            false,
+        )?;
     }
-    write!(stdout, "{}", raddle_help::missing_build(dir))
+    write!(output.sink(Target::Out), "{}", raddle_help::missing_build(dir))
 }
 
-fn failures_report(out: &mut impl Write, failures: &[BuildFailure]) -> io::Result<()> {
+fn failure(out: &mut Sink<'_>, summary: impl fmt::Display) -> io::Result<()> {
+    let label = out.paint(Style::Failure, "FAILURE: ");
+    writeln!(out, "\n{label}{}", out.paint(Style::Failure, summary))
+}
+
+fn failures_report(out: &mut Sink<'_>, failures: &[BuildFailure]) -> io::Result<()> {
     match failures.len() {
         0 => Ok(()),
-        1 => failures.iter().try_for_each(|failure| {
-            write!(out, "\nFAILURE: Build failed with an exception.\n")?;
-            details(out, failure)
+        1 => failures.iter().try_for_each(|only| {
+            failure(out, "Build failed with an exception.")?;
+            details(out, only)
         }),
         count => {
-            write!(out, "\nFAILURE: Build completed with {count} failures.\n")?;
-            failures.iter().enumerate().try_for_each(|(index, failure)| {
-                write!(out, "\n{}: Task failed with an exception.\n-----------", index + 1)?;
-                details(out, failure)?;
+            writeln!(
+                out,
+                "\n{}",
+                out.paint(
+                    Style::Failure,
+                    format_args!("FAILURE: Build completed with {count} failures.")
+                )
+            )?;
+            failures.iter().enumerate().try_for_each(|(index, each)| {
+                let title = out.paint(Style::Failure, "Task failed with an exception.");
+                let number = index + 1;
+                write!(
+                    out,
+                    "\n{}{title}\n-----------",
+                    out.paint(Style::Failure, format_args!("{number}: "))
+                )?;
+                details(out, each)?;
                 writeln!(out, "{DIVIDER}")
             })
         }
     }
 }
 
-fn details(out: &mut impl Write, failure: &dyn Error) -> io::Result<()> {
+fn details(out: &mut Sink<'_>, failure: &dyn Error) -> io::Result<()> {
     writeln!(out, "\n* What went wrong:\n{failure}")?;
-    iter::successors(failure.source(), |&cause| cause.source())
-        .try_for_each(|cause| writeln!(out, "> {}", prefixed(cause, CAUSE_INDENT)))
+    iter::successors(failure.source(), |&cause| cause.source()).try_for_each(|cause| {
+        let prefix = out.paint(Style::Info, CAUSE_PREFIX);
+        writeln!(out, "{prefix}{}", prefixed(cause, CAUSE_INDENT))
+    })
 }

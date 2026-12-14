@@ -3,6 +3,7 @@ use fixedbitset::FixedBitSet;
 use indexmap::IndexSet;
 use raddle_model::{Relation, TaskId};
 use raddle_rows::Rows;
+use serde::{Deserialize, Serialize};
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
@@ -11,10 +12,10 @@ use super::{
     ordinal::{self, Ordinals, Waiter},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, Serialize, Deserialize)]
 pub struct NodeId(usize);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Wait {
     Dependency(NodeId),
     Finalizes(NodeId),
@@ -49,7 +50,7 @@ impl Wait {
 
 type Adjacency = TiVec<NodeId, Vec<Wait>>;
 
-#[derive(Debug)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Waits {
     forward: Rows<NodeId, Wait>,
     reverse: Rows<NodeId, Wait>,

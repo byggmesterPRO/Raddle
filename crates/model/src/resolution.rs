@@ -229,8 +229,8 @@ impl Strategies {
     }
 
     #[must_use]
-    pub fn schema(&self, project: ProjectId) -> Option<&AttributeSchema> {
-        self.schemas.get(project)
+    pub fn schema(&self, project: impl Into<Option<ProjectId>>) -> Option<&AttributeSchema> {
+        self.schemas.get(project.into()?)
     }
 
     #[must_use]
@@ -241,28 +241,33 @@ impl Strategies {
     }
 
     #[must_use]
-    pub fn transforms(&self, project: ProjectId) -> &[Transform] {
-        self.transforms.get(project).map_or(&[], Vec::as_slice)
+    pub fn transforms(&self, project: impl Into<Option<ProjectId>>) -> &[Transform] {
+        project
+            .into()
+            .and_then(|project| self.transforms.get(project))
+            .map_or(&[], Vec::as_slice)
     }
 
     #[must_use]
-    pub fn has_jvm_ecosystem(&self, project: ProjectId) -> bool {
-        self.jvm_ecosystem.get(project).copied().unwrap_or(false)
+    pub fn has_jvm_ecosystem(&self, project: impl Into<Option<ProjectId>>) -> bool {
+        project
+            .into()
+            .is_none_or(|project| self.jvm_ecosystem.get(project).copied().unwrap_or(false))
     }
 
-    fn rules(&self, project: ProjectId, group: &str, name: &str) -> impl Iterator<Item = &ComponentRule> {
-        self.components
-            .get(project)
+    fn rules(&self, project: Option<ProjectId>, group: &str, name: &str) -> impl Iterator<Item = &ComponentRule> {
+        project
+            .and_then(|project| self.components.get(project))
             .into_iter()
             .flatten()
             .filter(move |rule| matches(&rule.pattern, group, name))
     }
 
-    pub fn owners(&self, project: ProjectId, group: &str, name: &str) -> impl Iterator<Item = &PlatformOwner> {
+    pub fn owners(&self, project: Option<ProjectId>, group: &str, name: &str) -> impl Iterator<Item = &PlatformOwner> {
         self.rules(project, group, name).flat_map(|rule| &rule.owners)
     }
 
-    pub fn details(&self, project: ProjectId, group: &str, name: &str) -> impl Iterator<Item = &ComponentDetails> {
+    pub fn details(&self, project: Option<ProjectId>, group: &str, name: &str) -> impl Iterator<Item = &ComponentDetails> {
         self.rules(project, group, name).map(|rule| &rule.details)
     }
 
@@ -279,8 +284,9 @@ impl Strategies {
     }
 
     #[must_use]
-    pub fn replacement(&self, project: ProjectId, group: &str, name: &str) -> Option<&Module> {
-        self.replacements[project]
+    pub fn replacement(&self, project: impl Into<Option<ProjectId>>, group: &str, name: &str) -> Option<&Module> {
+        self.replacements
+            .get(project.into()?)?
             .iter()
             .find(|replacement| replacement.source.group() == group && replacement.source.name() == name)
             .map(|replacement| &replacement.target)

@@ -40,7 +40,7 @@ pub fn into_files<'b: 'r, 'r>(
 ) -> Result<Vec<File<'b>>, ResolveError> {
     let failed = |failures| required::failed(build, configuration, failures);
     let resolution = required::failures(resolution, build, configuration).map_err(failed)?;
-    let project = build.configurations().get(configuration).project();
+    let project = build.configurations().get(configuration).owner();
     let registrations = transform::registrations(resolution.arena(), build.strategies().transforms(project));
     let text = verified::text(build)?;
     let document = text.as_deref().map(verification::parse).transpose()?;

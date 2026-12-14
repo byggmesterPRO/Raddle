@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 use super::{
     AttributeValue, Declared, NotationError, RichVersion, VersionConstraint,
-    config::{ARTIFACT_SEPARATOR, MODULE_SEPARATOR},
+    config::{ARTIFACT_SEPARATOR, MODULE_SEPARATOR, PLUGIN_MARKER_SUFFIX},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -96,6 +96,21 @@ impl ModuleDependency {
             capabilities: &self.capabilities,
             reason: self.reason.as_deref(),
         }
+    }
+
+    pub(crate) fn marker(id: &str, version: &str) -> Result<Self, NotationError> {
+        Ok(Self {
+            module: Module::new(id.to_owned(), format!("{id}{PLUGIN_MARKER_SUFFIX}")),
+            version: VersionConstraint::parse(version).ok_or_else(|| NotationError(version.to_owned()))?,
+            artifact: None,
+            transitive: true,
+            changing: false,
+            endorse: false,
+            excludes: Vec::new(),
+            attributes: Vec::new(),
+            capabilities: Vec::new(),
+            reason: None,
+        })
     }
 
     pub(crate) fn into_target(self) -> (Module, VersionConstraint) {

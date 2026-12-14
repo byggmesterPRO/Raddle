@@ -1,0 +1,19 @@
+---
+source: crates/help/tests/composite.rs
+description: "--- app/settings.toml\nname = \"app\"\ninclude-build = [\"../a\", \"../b\"]\n--- app/build.toml\n[configurations.runtimeClasspath]\n[dependencies]\nruntimeClasspath = [\"org.demo:lib:1.0\"]\n--- a/settings.toml\nname = \"lib\"\n--- a/build.toml\ngroup = \"org.demo\"\n[configurations.default]\n--- b/settings.toml\nname = \"lib\"\n--- b/build.toml\ngroup = \"org.demo\"\n[configurations.default]\n"
+---
+
+------------------------------------------------------------
+Root project 'app'
+------------------------------------------------------------
+
+runtimeClasspath
+\--- org.demo:lib:1.0 FAILED
+
+A web-based, searchable dependency report is available by adding the --scan option.
+
+Could not resolve all files for configuration ':runtimeClasspath'.
+ > Could not resolve org.demo:lib:1.0.
+   Required by:
+       root project 'app'
+    > Module version 'org.demo:lib:1.0' is not unique in composite: can be provided by [project ':a', project ':b'].

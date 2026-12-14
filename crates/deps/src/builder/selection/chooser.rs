@@ -150,7 +150,7 @@ impl<'a> ResolveState<'a> {
     }
 
     fn metadata(&self, module: Coordinates<'a>, version: &'a str, rejected: bool) -> Result<&'a Metadata<'a>, Failure> {
-        let project = self.build.configurations().get(self.root).project();
+        let project = self.build.configurations().get(self.root).owner();
         let details = self
             .build
             .strategies()

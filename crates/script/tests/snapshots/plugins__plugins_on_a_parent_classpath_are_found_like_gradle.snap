@@ -1,0 +1,37 @@
+---
+source: crates/script/tests/plugins.rs
+description: "--- plugins/org/example/greeting/org.example.greeting.gradle.plugin/1.0/org.example.greeting.gradle.plugin-1.0.pom\n<project>\n  <groupId>org.example.greeting</groupId><artifactId>org.example.greeting.gradle.plugin</artifactId><version>1.0</version>\n  <packaging>pom</packaging>\n  <dependencies><dependency><groupId>org.example</groupId><artifactId>greeting</artifactId><version>1.0</version></dependency></dependencies>\n</project>\n--- plugins/org/example/greeting/1.0/greeting-1.0.pom\n<project>\n  <groupId>org.example</groupId><artifactId>greeting</artifactId><version>1.0</version>\n</project>\n--- plugins/org/example/greeting/1.0/greeting-1.0.jar\ngreeting\n--- tools/org/example/tool/2.0/tool-2.0.pom\n<project>\n  <groupId>org.example</groupId><artifactId>tool</artifactId><version>2.0</version>\n</project>\n--- tools/org/example/tool/2.0/tool-2.0.jar\ntool\n"
+---
+include = ["app"]
+[plugin-management]
+repositories = [{ maven = "plugins" }]
+plugins = [{ id = "org.example.greeting", version = "1.0", apply = false }]
+--- app/build.toml
+plugins = [{ id = "org.example.greeting", apply = false }]
+=> classpath ["greeting-1.0.jar"]
+
+include = ["app"]
+[plugin-management]
+repositories = [{ maven = "plugins" }]
+plugins = [{ id = "org.example.greeting", version = "1.0", apply = false }]
+--- app/build.toml
+plugins = [{ id = "org.example.greeting", version = "1.0", apply = false }]
+=> classpath ["greeting-1.0.jar"]
+
+include = ["app"]
+[plugin-management]
+repositories = [{ maven = "plugins" }]
+plugins = [{ id = "org.example.greeting", version = "1.0", apply = false }]
+--- app/build.toml
+plugins = [{ id = "org.example.greeting", version = "2.0", apply = false }]
+=> error: Error resolving plugin [id: 'org.example.greeting', version: '2.0', apply: false]
+> The request for this plugin could not be satisfied because the plugin is already on the classpath with a different version (1.0).
+
+include = ["app"]
+[plugin-management]
+repositories = [{ maven = "plugins" }]
+plugins = [{ id = "org.example.greeting", version = "1.0", apply = false }]
+--- app/build.toml
+plugins = ["org.example.greeting"]
+=> error: An exception occurred applying plugin request [id: 'org.example.greeting']
+> Raddle runs no plugin implementation from the buildscript classpath, so plugin 'org.example.greeting' cannot be applied.

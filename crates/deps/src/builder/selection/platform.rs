@@ -18,7 +18,7 @@ impl<'a> ResolveState<'a> {
         virtual_owners: bool,
     ) -> impl Iterator<Item = PlatformId<'a>> {
         let build: &'a raddle_model::Build = self.build;
-        let project = build.configurations().get(self.root).project();
+        let project = build.configurations().get(self.root).owner();
         let key = self.components[component].key;
         let (module, version) = match (key, self.components[component].resolved) {
             (ComponentKey::Module { module, version }, Resolved::Module(_)) => (Some(module), version),

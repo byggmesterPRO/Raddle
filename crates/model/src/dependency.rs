@@ -29,8 +29,8 @@ pub use rules::{
     DependencyRule, DependencyRules, FileRules, Modification, ModulePattern, Pick, PlatformCategory, PlatformOwner,
     RuleDependency, RuleTarget, Substitute, Transform, TransformAction, VariantRule,
 };
-pub(crate) use script::{Script, Scripts};
-pub use script::{PluginError, PluginRequest};
+pub use script::PluginError;
+pub(crate) use script::{PluginRequest, Resolution, Script, Scripts};
 pub use version::{RichVersion, VersionConstraint};
 
 use super::{ConfigurationId, FilePattern, NotationError, ProjectId, Projects, TaskId, config};
@@ -257,17 +257,28 @@ impl Configurations {
     }
 
     #[must_use]
+    pub fn script_content(&self, id: ConfigurationId) -> Option<(&[Content], &[Exclusive])> {
+        let configuration = &self.declared[id];
+        configuration
+            .script
+            .map(|script| self.scripts.content(configuration.project, script))
+    }
+
+    #[must_use]
     pub fn script(&self, project: ProjectId) -> ConfigurationId {
         self.declared
             .partition_point(|configuration| (configuration.project, configuration.is_script()) < (project, true))
     }
 
-    pub fn plugins(&self, project: ProjectId) -> impl Iterator<Item = (&PluginRequest, ConfigurationId)> {
-        self.scripts.plugins(project, self.script(project))
+    pub fn resolve_plugins(
+        &self,
+        project: ProjectId,
+        found: impl FnMut(ConfigurationId) -> bool,
+    ) -> Result<(), PluginError> {
+        self.scripts.resolve((project, self.script(project)), found)
     }
 
-    #[must_use]
-    pub fn unresolved(&self, request: &PluginRequest) -> PluginError {
-        self.scripts.unresolved(request)
+    pub fn apply_plugins(&self, project: ProjectId) -> Result<(), PluginError> {
+        self.scripts.apply(project)
     }
 }

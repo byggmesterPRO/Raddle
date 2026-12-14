@@ -12,6 +12,7 @@ pub struct Graph<'a> {
     build: &'a Build,
     entries: Entries,
     included: FixedBitSet,
+    filtered: FixedBitSet,
     finalizes: Rows<TaskId, TaskId>,
     ordinals: TiVec<TaskId, Option<Ordinal>>,
 }
@@ -20,9 +21,14 @@ impl<'a> Graph<'a> {
     pub fn discover(build: &'a Build, entries: Entries, excluded: &FixedBitSet) -> Self {
         let tasks = build.tasks();
         let mut included = FixedBitSet::with_capacity(tasks.ids().len());
+        let mut filtered = FixedBitSet::with_capacity(tasks.ids().len());
         let mut pending = entries.keys().copied().collect::<Vec<_>>();
         while let Some(task) = pending.pop() {
-            if excluded.contains(task.into()) || included.put(task.into()) {
+            if excluded.contains(task.into()) {
+                filtered.insert(task.into());
+                continue;
+            }
+            if included.put(task.into()) {
                 continue;
             }
             pending.extend(tasks.related(task, Relation::DependsOn));
@@ -42,6 +48,7 @@ impl<'a> Graph<'a> {
             build,
             entries,
             included,
+            filtered,
             finalizes,
             ordinals: TiVec::from(vec![None; tasks.ids().len()]),
         };
@@ -63,6 +70,10 @@ impl<'a> Graph<'a> {
             self.ordinals[task] = Some(ordinal);
             pending.extend(self.hard_successors(task).map(|successor| (successor, ordinal)));
         }
+    }
+
+    pub fn into_filtered(self) -> FixedBitSet {
+        self.filtered
     }
 
     pub fn requested(&self) -> impl Iterator<Item = TaskId> {

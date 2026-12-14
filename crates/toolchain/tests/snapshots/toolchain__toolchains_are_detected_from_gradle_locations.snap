@@ -1,0 +1,11 @@
+---
+source: crates/toolchain/tests/toolchain.rs
+description: "--- gradle/jdks/provisioned-41/.ready\n--- gradle/jdks/provisioned-41/release\nJAVA_VERSION=\"41\"\n--- gradle/jdks/provisioned-41/bin/java\n--- gradle/jdks/unready-41/release\nJAVA_VERSION=\"41.0.1\"\n--- gradle/jdks/unready-41/bin/java\n--- env/fromenv-42/release\nJAVA_VERSION=\"42\"\n--- env/fromenv-42/bin/java\n--- home/.sdkman/candidates/java/sdkman-43/release\nJAVA_VERSION=\"43\"\n--- home/.sdkman/candidates/java/sdkman-43/bin/java\n--- home/.asdf/installs/java/asdf-44/release\nJAVA_VERSION=\"44\"\n--- home/.asdf/installs/java/asdf-44/bin/java\n--- idea/intellij-45/release\nJAVA_VERSION=\"45\"\n--- idea/intellij-45/bin/java\n--- jabba/jdk/jabba-46/release\nJAVA_VERSION=\"46\"\n--- jabba/jdk/jabba-46/bin/java\n"
+---
+asdf java: <root>/home/.asdf/installs/java/asdf-44/bin/java
+from-env java: <root>/env/fromenv-42/bin/java
+intellij java: <root>/idea/intellij-45/bin/java
+jabba java: <root>/jabba/jdk/jabba-46/bin/java
+provisioned java: <root>/gradle/jdks/provisioned-41/bin/java
+sdkman java: <root>/home/.sdkman/candidates/java/sdkman-43/bin/java
+unmatched java: Cannot find a Java installation on your machine (<os>) matching: {languageVersion=47, vendor=any vendor, implementation=vendor-specific, nativeImageCapable=false}. Toolchain auto-provisioning is not enabled.

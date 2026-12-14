@@ -2,6 +2,7 @@ pub const HELP_GROUP: &str = "help";
 pub(crate) const ENABLED_SPEC: &str = "Task is enabled";
 pub(crate) const ONLY_IF_SPEC: &str = "Task satisfies onlyIf spec";
 pub const SETTINGS_FILE: &str = "settings.toml";
+pub const STATE_DIR: &str = ".raddle";
 pub const BUILD_FILE: &str = "build.toml";
 pub(crate) const INIT_FILE: &str = "init.toml";
 pub(crate) const INIT_DIR: &str = "init.d";
@@ -63,11 +64,6 @@ pub(crate) const LIBS_DIRECTORY: &str = "build/libs";
 pub(crate) const JAR_EXTENSION: &str = "jar";
 pub(crate) const ARCHIVE_NAME_SEPARATOR: &str = "-";
 pub(crate) const JAVADOC_DIRECTORY: &str = "build/docs/javadoc";
-pub(crate) const JAVA_HOME: &str = "JAVA_HOME";
-pub(crate) const PATH_VARIABLE: &str = "PATH";
-pub(crate) const JDK_BINARIES: &str = "bin";
-pub(crate) const RELEASE_FILE: &str = "release";
-pub(crate) const JAVA_VERSION_KEY: &str = "JAVA_VERSION=";
 pub const RELEASE_FLAG: &str = "--release";
 pub(crate) const LEGACY_JAVA_VERSION: u32 = 8;
 pub(crate) const HIGHEST_JAVA_VERSION: u32 = 32;
@@ -81,6 +77,17 @@ pub(crate) const TEST_RUNTIME_CLASSPATH: &str = "testRuntimeClasspath";
 pub(crate) const JAVA_EXTENSION: &str = "java";
 pub(crate) const DISTS_DIRECTORY: &str = "build/distributions";
 pub(crate) const ZIP_EXTENSION: &str = "zip";
+pub(crate) const TAR_EXTENSION: &str = "tar";
+pub(crate) const DESTINATION_SEPARATOR: &str = "/";
+pub(crate) const MAIN_DISTRIBUTION: &str = "main";
+pub(crate) const DISTRIBUTION_SOURCE: &str = "src/main/dist";
+pub(crate) const APPLICATION_DISTRIBUTION: &str = "src/dist";
+pub(crate) const DIST_ZIP_TASK: &str = "distZip";
+pub(crate) const DIST_TAR_TASK: &str = "distTar";
+pub(crate) const INSTALL_TASK: &str = "installDist";
+pub(crate) const INSTALL_DIRECTORY: &str = "build/install";
+pub(crate) const JAR_TASK: &str = "jar";
+pub(crate) const EXECUTABLE_PERMISSIONS: u32 = 0o755;
 pub(crate) const BASE_EXTENSION: &str = "base";
 pub(crate) const BUILD_NEEDED: &str = "buildNeeded";
 pub(crate) const BUILD_DEPENDENTS: &str = "buildDependents";
@@ -91,13 +98,30 @@ pub(crate) const EXECUTABLE_DIR: &str = "bin";
 pub const IDENTIFIER_PATTERN: &str = r"[A-Za-z0-9_\-.]+";
 pub(crate) const IDENTIFIER_CHARACTERS: &str = "_-.";
 pub(crate) const JAVA_COMPONENT: &str = "java";
+pub(crate) const GET: &str = "get";
+pub(crate) const SET: &str = "set";
+pub(crate) const COMPONENT_CONTAINER: &str =
+    "SoftwareComponent container of type org.gradle.api.internal.component.DefaultSoftwareComponentContainer";
+pub(crate) const MAVEN_PUBLICATION: (&str, [&str; 3]) = (
+    "object of type org.gradle.api.publish.maven.internal.publication.DefaultMavenPublication",
+    ["groupId", "artifactId", "version"],
+);
+pub(crate) const IVY_PUBLICATION: (&str, [&str; 3]) = (
+    "object of type org.gradle.api.publish.ivy.internal.publication.DefaultIvyPublication",
+    ["organisation", "module", "revision"],
+);
 pub(crate) const JAVA_VARIANTS: [&str; 4] = ["apiElements", "runtimeElements", "javadocElements", "sourcesElements"];
 pub(crate) const PUBLISH_GROUP: &str = "publishing";
 pub(crate) const PUBLISHING_EXTENSION: &str = "publishing";
+pub(crate) const PUBLICATION_TYPES: [[&str; 2]; 2] = [
+    ["(None)", "MavenPublication"],
+    ["IvyPublication", "IvyPublication, MavenPublication"],
+];
 pub(crate) const PUBLISH_TASK: &str = "publish";
 pub(crate) const PUBLISH_LOCAL_TASK: &str = "publishToMavenLocal";
 pub(crate) const PUBLICATIONS_DIRECTORY: &str = "build/publications";
 pub(crate) const POM_FILE: &str = "pom-default.xml";
+pub(crate) const IVY_FILE: &str = "ivy.xml";
 pub(crate) const MODULE_FILE: &str = "module.json";
 pub(crate) const CLASSPATH_CONFIGURATION: &str = "classpath";
 pub(crate) const DETACHED_CONFIGURATION: &str = "detachedConfiguration";
@@ -125,3 +149,22 @@ pub(crate) const MODULE_FORMAT: &str =
     "The correct notation is a 3-part group:name:version notation, e.g: 'org.gradle:gradle-core:1.0'";
 pub(crate) const MODULE_EMPTY: &str =
     "Group, name and version cannot be empty. Correct example: 'org.gradle:gradle-core:1.0'";
+pub(crate) const NOT_FOUND: &str = "was not found in any of the following sources:";
+pub(crate) const UNRESOLVED_ARTIFACT: &str = "could not resolve plugin artifact";
+pub(crate) const FILE_SCHEME: &str = "file:/";
+pub(crate) const URI_SEPARATOR: char = '/';
+pub(crate) const PATH_SEPARATORS: [char; 2] = ['/', '\\'];
+pub(crate) const UNRUNNABLE: &str = "Raddle runs no plugin implementation from the buildscript classpath, so plugin";
+pub(crate) const UNKNOWN_ON_CLASSPATH: &str = "The request for this plugin could not be satisfied because the plugin is already on the classpath with an unknown version, so compatibility cannot be checked.";
+pub(crate) const DIFFERENT_ON_CLASSPATH: &str =
+    "The request for this plugin could not be satisfied because the plugin is already on the classpath with a different version";
+pub(crate) const EXCLUSIVE_PLUGIN_REPOSITORIES: &str = "When using exclusive repository content in 'settings.pluginManagement.repositories', you cannot add repositories to 'buildscript.repositories'.\nFor more information, please refer to https://docs.gradle.org/current/userguide/declaring_repositories.html#declaring_content_exclusively_found_in_one_repository in the Gradle documentation.";
+pub(crate) const ID_EMPTY: &str = "cannot be null or empty";
+pub(crate) const ID_EDGE: &str = "cannot begin or end with '.'";
+pub(crate) const ID_DOUBLE: &str = "cannot contain '..'";
+pub(crate) const ID_CHARACTERS: &str = "ASCII alphanumeric characters, '.', '_' and '-'";
+pub(crate) const ID_PUNCTUATION: &str = "._-";
+pub(crate) const BANNED_LOG4J: (&str, &str, &str, &str) =
+    ("org.apache.logging.log4j", "log4j-core", "2.17.1", "[2.0, 2.17.1)");
+pub(crate) const NOT_IN_NAMESPACE: &str = "plugin is not in 'org.gradle' namespace";
+pub(crate) const ID_DOUBLE_SEPARATOR: &str = "..";

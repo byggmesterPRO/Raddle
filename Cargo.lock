@@ -2238,13 +2238,37 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "insta",
+ "itertools",
  "miette",
+ "raddle-console",
  "raddle-exec",
  "raddle-help",
  "raddle-model",
  "raddle-plan",
  "raddle-testing",
  "raddle-text",
+ "strum",
+]
+
+[[package]]
+name = "raddle-console"
+version = "0.1.0"
+dependencies = [
+ "strum",
+]
+
+[[package]]
+name = "raddle-copy"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "itertools",
+ "rustc-hash",
+ "serde",
+ "tar",
+ "thiserror",
+ "walkdir",
+ "zip",
 ]
 
 [[package]]
@@ -2299,12 +2323,15 @@ dependencies = [
  "parking_lot",
  "postcard",
  "proptest",
+ "raddle-console",
+ "raddle-copy",
  "raddle-deps",
  "raddle-help",
  "raddle-model",
  "raddle-plan",
  "raddle-publish",
  "raddle-testing",
+ "raddle-testing-jvm",
  "raddle-text",
  "rustc-hash",
  "serde",
@@ -2349,10 +2376,12 @@ dependencies = [
  "itertools",
  "java-properties",
  "miette",
+ "raddle-copy",
  "raddle-option",
  "raddle-rows",
  "raddle-testing",
  "raddle-text",
+ "raddle-toolchain",
  "regex",
  "serde",
  "strum",
@@ -2422,7 +2451,21 @@ version = "0.1.0"
 dependencies = [
  "indoc",
  "insta",
+ "raddle-console",
  "tempfile",
+]
+
+[[package]]
+name = "raddle-testing-jvm"
+version = "0.1.0"
+dependencies = [
+ "humantime",
+ "insta",
+ "raddle-testing",
+ "roxmltree",
+ "thiserror",
+ "url",
+ "walkdir",
 ]
 
 [[package]]
@@ -2431,6 +2474,21 @@ version = "0.1.0"
 dependencies = [
  "rustc-hash",
  "smallvec",
+]
+
+[[package]]
+name = "raddle-toolchain"
+version = "0.1.0"
+dependencies = [
+ "dunce",
+ "enum-map",
+ "insta",
+ "itertools",
+ "raddle-testing",
+ "serde",
+ "strum",
+ "thiserror",
+ "toml",
 ]
 
 [[package]]

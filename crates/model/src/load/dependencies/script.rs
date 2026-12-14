@@ -19,6 +19,6 @@ pub struct ClasspathFile {
 #[derive(Debug, Default)]
 pub struct ScriptFile {
     pub buildscript: BuildscriptFile,
-    pub requests: Vec<(PluginRequest, DependencyNotation)>,
+    pub requests: Vec<(PluginRequest, Option<DependencyNotation>)>,
     pub requested: bool,
 }

@@ -36,9 +36,11 @@ fn render((settings, build): (&str, &str)) -> String {
                 .fold(format!("error: {error}"), |message, cause| format!("{message}\n> {cause}")),
         },
     };
+    let root = root.to_string_lossy().replace(MAIN_SEPARATOR, "/");
     format!("{settings}{build}=> {outcome}\n\n")
-        .replace(&*root.to_string_lossy(), "<dir>")
         .replace(MAIN_SEPARATOR, "/")
+        .replace(&root, "<dir>")
+        .replace("file:/<dir>", "file:<dir>")
 }
 
 fn classpath(build: &Build) -> String {
@@ -143,10 +145,27 @@ fn plugin_requests_fail_like_gradle() {
         ),
         (
             "[[plugin-management.resolution-strategy.each-plugin]]\nid = \"org.example.x\"\nuse-module = \"org.example:x\"\n",
-            "",
+            "plugins = [{ id = \"org.example.x\", version = \"1.0\" }]\n",
         ),
+        ("", "plugins = [\"org..x\"]\n"),
+        ("", "plugins = [\"bad id\"]\n"),
     ]
     .map(render)
+    .concat();
+    assert_fixture_snapshot!(REPOSITORIES, out);
+}
+
+#[test]
+fn plugins_on_a_parent_classpath_are_found_like_gradle() {
+    let settings = "include = [\"app\"]\n[plugin-management]\nrepositories = [{ maven = \"plugins\" }]\n";
+    let root = "plugins = [{ id = \"org.example.greeting\", version = \"1.0\", apply = false }]\n--- app/build.toml\n";
+    let out = [
+        "plugins = [{ id = \"org.example.greeting\", apply = false }]\n",
+        "plugins = [{ id = \"org.example.greeting\", version = \"1.0\", apply = false }]\n",
+        "plugins = [{ id = \"org.example.greeting\", version = \"2.0\", apply = false }]\n",
+        "plugins = [\"org.example.greeting\"]\n",
+    ]
+    .map(|app| render((settings, &format!("{root}{app}"))))
     .concat();
     assert_fixture_snapshot!(REPOSITORIES, out);
 }

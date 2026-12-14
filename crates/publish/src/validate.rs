@@ -1,4 +1,4 @@
-use raddle_model::{Coordinates, Publications};
+use raddle_model::{Coordinates, is_identifier};
 
 use super::{
     component::Artifact,
@@ -54,7 +54,7 @@ fn duplicate(artifacts: &[Artifact<'_>]) -> Option<Reason> {
             .any(|known| (known.extension, known.classifier) == (artifact.extension, artifact.classifier))
             .then(|| {
                 Reason::Duplicate(format!(
-                    "('{}', '{}')",
+                    "extension and classifier ('{}', '{}')",
                     artifact.extension,
                     artifact.classifier.unwrap_or(NULL)
                 ))
@@ -62,7 +62,7 @@ fn duplicate(artifacts: &[Artifact<'_>]) -> Option<Reason> {
     })
 }
 
-const fn not_empty(field: Field, value: &str) -> Result<(), Reason> {
+pub const fn not_empty(field: Field, value: &str) -> Result<(), Reason> {
     if value.is_empty() {
         Err(Reason::Empty(field))
     } else {
@@ -80,7 +80,7 @@ const fn optional_not_empty(field: Field, value: &str) -> Result<(), Reason> {
 
 fn identifier(field: Field, value: &str) -> Result<(), Reason> {
     not_empty(field, value)?;
-    if Publications::is_identifier(value) {
+    if is_identifier(value) {
         Ok(())
     } else {
         Err(Reason::Identifier {
@@ -90,7 +90,7 @@ fn identifier(field: Field, value: &str) -> Result<(), Reason> {
     }
 }
 
-fn file_name(field: Field, value: &str) -> Result<(), Reason> {
+pub fn file_name(field: Field, value: &str) -> Result<(), Reason> {
     value.chars().try_for_each(|character| {
         if character.is_control() {
             Err(Reason::Control {

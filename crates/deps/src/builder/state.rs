@@ -1,12 +1,10 @@
 use std::collections::VecDeque;
 
-use bumpalo::collections::Vec as ArenaVec;
-use bumpalo::{Bump, collections::String as BumpString};
-use raddle_model::{Build, ConfigurationId, ProjectId, Projects, Scope};
+use bumpalo::{Bump, collections::Vec as ArenaVec};
+use raddle_model::{Build, ConfigurationId, ProjectId};
 use typed_index_collections::TiVec;
 
 use super::{
-    config::{GROUP_PROPERTY, GROUP_SEPARATOR, PROJECT_VERSION, VERSION_PROPERTY},
     declared::{ProjectVariants, configuration_excludes, declared_with, project_variants},
     descriptor::{Attribute, CapabilitySelector, Coordinates, Dependency, Exclude, Target, configuration_attributes},
     entities::{
@@ -268,28 +266,15 @@ impl<'a> ResolveState<'a> {
 }
 
 pub fn projects<'a>(build: &'a Build, arena: &'a Bump) -> &'a [ComponentKey<'a>] {
-    let (projects, properties) = (build.projects(), build.properties());
-    arena.alloc_slice_fill_iter(projects.ids().map(|project| {
-        let property = |name| properties.get(Scope::Project(project), name);
-        let group = property(GROUP_PROPERTY).unwrap_or_else(|| {
-            let mut segments = projects.path(project).segments();
-            if segments.next_back().is_none() {
-                return "";
-            }
-            let mut group = BumpString::from_str_in(projects.name(Projects::ROOT), arena);
-            segments.for_each(|segment| {
-                group.push(GROUP_SEPARATOR);
-                group.push_str(segment);
-            });
-            group.into_bump_str()
-        });
+    arena.alloc_slice_fill_iter(build.projects().ids().map(|project| {
+        let coordinates = build.publications().implicit(project);
         ComponentKey::Project {
             project,
             module: Coordinates {
-                group,
-                name: projects.name(project),
+                group: coordinates.group,
+                name: coordinates.artifact,
             },
-            version: property(VERSION_PROPERTY).unwrap_or(PROJECT_VERSION),
+            version: coordinates.version,
         }
     }))
 }

@@ -1,112 +1,185 @@
-use std::{iter, path::Path as FsPath};
+use std::marker::PhantomData;
 
-use itertools::Itertools;
-use typed_index_collections::TiVec;
+use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
-    AttributeValue, BuildscriptFile, Configuration, ConfigurationId, DependencyNotation, IvyRepository, IvyRoot, Link,
-    PluginRequest, ProjectId, Repository, RepositoryFile, ResolutionStrategy, Script, ScriptFile, Scripts,
-    StrategyFile, TaskId, Usage,
-    config::{
-        CLASSPATH_ATTRIBUTES, CLASSPATH_CONFIGURATION, DETACHED_CONFIGURATION, GOOGLE_URL, MAVEN_CENTRAL_URL,
-        PLUGIN_PORTAL_URL,
-    },
+    AttributeValue, BuildscriptFile, Catalog, Configuration, ConfigurationId, Content, Dependency, DependencyNotation,
+    Exclusive, Failure, Link, Module, PluginRequest, ProjectId, Projects, Repository, RepositoryFile,
+    ResolutionStrategy, Scope, Script, ScriptFile, Scripts, StrategyFile, TaskId, Usage, VersionConstraint,
+    config::{BANNED_LOG4J, CLASSPATH_ATTRIBUTES, CLASSPATH_CONFIGURATION, DETACHED_CONFIGURATION},
 };
-
-pub type Classpath = Vec<(ConfigurationId, Vec<DependencyNotation>)>;
 
 type Built = (Vec<ConfigurationId>, Vec<TaskId>, ResolutionStrategy);
 
-pub struct Buildscripts<'a> {
+pub struct Declaring;
+
+pub struct Extended;
+
+pub struct Buildscripts<'a, State> {
+    projects: &'a Projects,
     plugins: &'a [RepositoryFile],
-    root: &'a FsPath,
-    repositories: Vec<Vec<Repository>>,
+    exclusive: Vec<Exclusive>,
+    repositories: Vec<Vec<(Repository, Content)>>,
     names: Vec<Vec<String>>,
     counts: Vec<usize>,
     requests: Vec<Vec<PluginRequest>>,
-    parents: Vec<(ConfigurationId, usize)>,
+    classpaths: Vec<(ConfigurationId, usize)>,
+    notations: Vec<(ProjectId, ConfigurationId, DependencyNotation)>,
+    state: PhantomData<State>,
 }
 
-impl<'a> Buildscripts<'a> {
-    pub const fn new(plugins: &'a [RepositoryFile], root: &'a FsPath) -> Self {
+impl<'a> Buildscripts<'a, Declaring> {
+    pub const fn new(projects: &'a Projects, (plugins, exclusive): (&'a [RepositoryFile], Vec<Exclusive>)) -> Self {
         Self {
+            projects,
             plugins,
-            root,
+            exclusive,
             repositories: Vec::new(),
             names: Vec::new(),
             counts: Vec::new(),
             requests: Vec::new(),
-            parents: Vec::new(),
+            classpaths: Vec::new(),
+            notations: Vec::new(),
+            state: PhantomData,
         }
     }
 
     pub fn declare(
         &mut self,
-        (project, dir): (ProjectId, &FsPath),
+        project: ProjectId,
         file: ScriptFile,
         (configurations, links): (&mut TiVec<ConfigurationId, Configuration>, &mut TiVec<ConfigurationId, Link>),
-    ) -> Classpath {
+    ) {
         let ScriptFile {
             buildscript: BuildscriptFile {
                 repositories,
                 dependencies,
             },
-            requests,
+            mut requests,
             requested,
         } = file;
-        let (root, plugins) = (self.root, if requested { self.plugins } else { &[] });
-        let mut names = Vec::new();
-        self.repositories.push(
-            repositories
-                .iter()
-                .map(|repository| (repository, dir))
-                .chain(plugins.iter().map(|repository| (repository, root)))
-                .map(|(repository, dir)| repository.located(dir, &mut names).0)
-                .collect(),
-        );
+        let (dir, root) = (self.projects.dir(project), self.projects.dir(Projects::ROOT));
+        let plugins = if requested { self.plugins } else { &[] };
+        let (mut names, mut plugin_names) = (Vec::new(), Vec::new());
+        let located = repositories
+            .iter()
+            .map(|repository| repository.located(dir, &mut names))
+            .collect::<Vec<_>>();
+        let located = located
+            .into_iter()
+            .chain(plugins.iter().map(|repository| repository.located(root, &mut plugin_names)))
+            .collect();
+        names.append(&mut plugin_names);
+        self.repositories.push(located);
         self.names.push(names);
         self.counts.push(plugins.len());
-        let (requests, markers): (Vec<_>, Vec<_>) = requests.into_iter().unzip();
-        self.requests.push(requests);
+        requests
+            .iter_mut()
+            .for_each(|(request, _)| request.on_classpath(self.ancestor(project, request)));
         let classpath = scripted(project, CLASSPATH_CONFIGURATION.to_owned(), Script::Classpath);
         let classpath = configurations.push_and_get_key(classpath);
         links.push(unlocked());
-        self.parents.push((classpath, markers.len()));
-        iter::once((classpath, dependencies.classpath))
-            .chain(markers.into_iter().zip(1..).map(|(marker, index)| {
+        let notations = dependencies.classpath.into_iter().map(|notation| (project, classpath, notation));
+        let markers = requests
+            .iter_mut()
+            .filter_map(|(request, marker)| marker.take().filter(|_| request.is_marker()))
+            .zip(1..)
+            .map(|(marker, index)| {
                 links.push(unlocked());
                 let name = format!("{DETACHED_CONFIGURATION}{index}");
-                (configurations.push_and_get_key(scripted(project, name, Script::Marker)), vec![marker])
-            }))
-            .collect()
+                (project, configurations.push_and_get_key(scripted(project, name, Script::Marker)), marker)
+            });
+        self.notations.extend(notations.chain(markers));
+        let count = configurations.len() - usize::from(classpath) - 1;
+        self.classpaths.push((classpath, count));
+        self.requests.push(requests.into_iter().map(|(request, _)| request).collect());
     }
 
-    pub fn extended(&self, mut built: Vec<Built>) -> Vec<Built> {
-        self.parents.iter().for_each(|&(classpath, markers)| {
-            let first = usize::from(classpath) + 1;
-            built[usize::from(classpath)]
-                .0
-                .extend((first..first + markers).map(ConfigurationId::from));
-        });
-        built
-    }
-
-    pub fn finish(self) -> Scripts {
-        let mut names = Vec::new();
-        let searched = self
-            .plugins
-            .iter()
-            .map(|repository| {
-                let (located, _) = repository.located(self.root, &mut names);
-                described(&located, names.last().map_or_default(String::as_str))
+    fn ancestor(&self, project: ProjectId, request: &PluginRequest) -> Option<&PluginRequest> {
+        self.projects.ancestors(project).find_map(|ancestor| {
+                self.requests
+                    .get(usize::from(ancestor))?
+                    .iter()
+                    .find(|known| known.provides(request))
             })
-            .collect();
-        Scripts::new(
-            (self.repositories.into_iter().collect(), self.names.into_iter().collect()),
+    }
+
+    pub fn extend<E>(self, built: Result<Vec<Built>, E>) -> (Buildscripts<'a, Extended>, Result<Vec<Built>, E>) {
+        let built = built.map(|mut built| {
+            self.classpaths.iter().for_each(|&(classpath, markers)| {
+                let first = usize::from(classpath) + 1;
+                built[usize::from(classpath)]
+                    .0
+                    .extend((first..first + markers).map(ConfigurationId::from));
+            });
+            built
+        });
+        let Self {
+            projects,
+            plugins,
+            exclusive,
+            repositories,
+            names,
+            counts,
+            requests,
+            classpaths,
+            notations,
+            state: _,
+        } = self;
+        let extended = Buildscripts {
+            projects,
+            plugins,
+            exclusive,
+            repositories,
+            names,
+            counts,
+            requests,
+            classpaths,
+            notations,
+            state: PhantomData,
+        };
+        (extended, built)
+    }
+}
+
+impl Buildscripts<'_, Extended> {
+    pub fn resolve(
+        self,
+        (configurations, catalog): (&TiSlice<ConfigurationId, Configuration>, &Catalog),
+        pairs: &mut Vec<(ConfigurationId, Dependency)>,
+    ) -> Result<Scripts, Failure> {
+        let (group, name, required, rejected) = BANNED_LOG4J;
+        pairs.extend(self.classpaths.iter().map(|&(classpath, _)| {
+            let module = Module::new(group.to_owned(), name.to_owned());
+            (classpath, Dependency::Constraint(module, VersionConstraint::banned(required, rejected), None))
+        }));
+        let projects = self.projects;
+        self.notations.into_iter().try_for_each(|(project, configuration, notation)| {
+            let scope = Scope {
+                projects,
+                configurations,
+                catalog,
+                project,
+            };
+            scope
+                .resolve(notation, &mut |dependency| pairs.push((configuration, dependency)))
+                .map_err(|error| (project, error))
+        })?;
+        let (repositories, contents) = self
+            .repositories
+            .into_iter()
+            .map(|located| located.into_iter().unzip::<_, _, Vec<_>, Vec<_>>())
+            .unzip::<_, _, Vec<_>, Vec<_>>();
+        Ok(Scripts::new(
+            (
+                repositories.into_iter().collect(),
+                self.names.into_iter().collect(),
+                contents.into_iter().collect(),
+            ),
             TiVec::from(self.counts),
             self.requests.into_iter().collect(),
-            searched,
-        )
+            self.exclusive,
+        ))
     }
 }
 
@@ -142,24 +215,4 @@ fn unlocked() -> Link {
         ..StrategyFile::default()
     };
     (Vec::new(), Vec::new(), strategy, None, None)
-}
-
-fn described(repository: &Repository, name: &str) -> String {
-    match repository {
-        Repository::Remote(url, _) if [MAVEN_CENTRAL_URL, GOOGLE_URL, PLUGIN_PORTAL_URL].contains(&url.as_str()) => {
-            name.to_owned()
-        }
-        Repository::Remote(url, _)
-        | Repository::Ivy(IvyRepository {
-            root: IvyRoot::Url(url),
-            ..
-        }) => format!("{name}({url})"),
-        Repository::Maven(path)
-        | Repository::Ivy(IvyRepository {
-            root: IvyRoot::Path(path),
-            ..
-        }) => format!("{name}(file:{}/)", path.display()),
-        Repository::FlatDir(dirs) => format!("{name}({})", dirs.iter().map(|dir| dir.display()).format(", ")),
-        Repository::MavenLocal => name.to_owned(),
-    }
 }

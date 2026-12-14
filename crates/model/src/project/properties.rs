@@ -10,7 +10,7 @@ use itertools::{Either, Itertools};
 use typed_index_collections::TiVec;
 
 use super::{
-    LoadError, LoadErrorKind, ProjectId, Projects,
+    Input, LoadError, LoadErrorKind, ProjectId, Projects,
     config::{ENVIRONMENT_PREFIX, PROPERTIES_FILE, SYSTEM_PREFIX, VERIFICATION_PROPERTY},
 };
 
@@ -157,8 +157,10 @@ pub struct Properties {
     network: Network,
     locks: Locks,
     init: Layer,
+    init_scripts: Vec<PathBuf>,
     user_home: Layer,
     projects: TiVec<ProjectId, Layer>,
+    roots: TiVec<ProjectId, ProjectId>,
     assigned: TiVec<ProjectId, Layer>,
 }
 
@@ -166,9 +168,10 @@ impl Properties {
     pub(crate) fn load(
         projects: &Projects,
         start: StartParameter,
-        (assigned, init): (TiVec<ProjectId, Vec<Property>>, Layer),
+        (assigned, (init, init_scripts)): (TiVec<ProjectId, Vec<Property>>, (Layer, Vec<PathBuf>)),
     ) -> Result<Self, LoadError> {
         let user_home = start.user_home.map(read).transpose()?.unwrap_or_default();
+        let roots = projects.ids().map(|project| projects.build_root(project)).collect();
         let projects = projects
             .ids()
             .map(|project| read(projects.dir(project)))
@@ -179,8 +182,10 @@ impl Properties {
             network: start.network,
             locks: start.locks,
             init,
+            init_scripts,
             user_home,
             projects,
+            roots,
             assigned: assigned.into_iter().map(|pairs| pairs.into_iter().collect()).collect(),
         })
     }
@@ -202,6 +207,19 @@ impl Properties {
             updates: &self.locks.update,
             verification: &self.locks.verification,
         }
+    }
+
+    pub fn inputs<'a>(&'a self, projects: &'a Projects) -> impl Iterator<Item = Input<'a>> {
+        let home = self.gradle_user_home.as_deref();
+        [
+            Input::InitScripts(&self.init_scripts),
+            Input::UserHome(home),
+            Input::ProjectProperties(&self.overrides.project),
+            Input::SystemProperties(SYSTEM_PREFIX, &self.overrides.system_project),
+            Input::EnvironmentVariables(ENVIRONMENT_PREFIX, &self.overrides.environment),
+        ]
+        .into_iter()
+        .chain(projects.configuration_files(home).map(Input::File))
     }
 
     #[must_use]
@@ -242,7 +260,7 @@ impl Properties {
             &self.overrides.environment,
             &self.user_home,
             &self.projects[project],
-            &self.projects[Projects::ROOT],
+            &self.projects[self.roots[project]],
         ]
         .into_iter()
     }

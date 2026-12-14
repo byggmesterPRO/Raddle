@@ -31,6 +31,7 @@ pub use local::location as maven_local;
 
 use content::Filters;
 use pattern::Tokens;
+pub use pattern::destination as ivy_destination;
 use remote::Remote;
 
 #[derive(Debug, Clone, Copy)]
@@ -57,15 +58,13 @@ impl<'b> Repositories<'b> {
         (configuration, consumer): (ConfigurationId, &[Attribute<'_>]),
     ) -> Self {
         let strategies = build.strategies();
-        let resolved = build.configurations().get(configuration);
-        let content = if resolved.is_script() {
-            Default::default()
-        } else {
-            strategies.repository_content(project)
-        };
+        let configurations = build.configurations();
+        let content = configurations
+            .script_content(configuration)
+            .unwrap_or_else(|| strategies.repository_content(project));
         Self {
             declared,
-            filters: Filters::new(content, (resolved.name(), consumer)),
+            filters: Filters::new(content, (configurations.get(configuration).name(), consumer)),
             local: declared
                 .contains(&Repository::MavenLocal)
                 .then(|| local::location(build)),

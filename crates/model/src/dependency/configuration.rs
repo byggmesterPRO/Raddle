@@ -71,9 +71,16 @@ impl Configuration {
         self.usage.declarable
     }
 
-    #[must_use]
-    pub const fn is_script(&self) -> bool {
+    pub(crate) const fn is_script(&self) -> bool {
         self.script.is_some()
+    }
+
+    #[must_use]
+    pub const fn owner(&self) -> Option<ProjectId> {
+        match self.script {
+            None => Some(self.project),
+            Some(_) => None,
+        }
     }
 
     #[must_use]

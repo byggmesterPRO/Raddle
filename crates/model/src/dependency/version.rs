@@ -88,6 +88,14 @@ impl VersionConstraint {
         }
     }
 
+    pub(crate) fn banned(required: &str, rejected: &str) -> Self {
+        Self {
+            required: required.to_owned(),
+            rejected: vec![rejected.to_owned()],
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn into_required(self) -> String {
         self.required
     }

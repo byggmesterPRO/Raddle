@@ -11,11 +11,12 @@ use typed_index_collections::{TiSlice, TiVec};
 use link::{Link, configuration, local};
 use modules::{ProjectFiles, project_dependencies, strategies_of};
 use scope::Scope;
-use script::{Buildscripts, Classpath};
+use script::{Buildscripts, Declaring};
 
 use super::{
-    AttributeValue, Catalog, Configuration, ConfigurationId, Configurations, Dependency, FilePattern, IvyRepository,
-    IvyRoot, LoadError, LoadErrorKind, Options, Path, ProjectId, Projects, ReferenceError, Repository, TaskId, config,
+    AttributeValue, Catalog, Configuration, ConfigurationId, Configurations, Dependency, FilePattern, LoadError,
+    LoadErrorKind, Module, Options, Path, ProjectId, Projects, ReferenceError, Repository, TaskId, VersionConstraint,
+    config,
     dependencies::StrategyFile,
     dependencies::{
         AttributesSchemaFile, BuildscriptFile, CatalogEntry, ComponentFile, ConfigurationFile, DependencyFile,
@@ -37,7 +38,7 @@ type Failure = (ProjectId, Unresolved);
 pub fn configurations(
     projects: &Projects,
     files: TiVec<ProjectId, DependencyFile>,
-    repositories: (&[RepositoryFile], &[RepositoryFile]),
+    repositories: (&[RepositoryFile], (&[RepositoryFile], Vec<Exclusive>)),
     declared: &Declared,
     catalog: Catalog,
     sources: &mut TiVec<ProjectId, Option<Source>>,
@@ -61,51 +62,18 @@ pub fn configurations(
                 .and_then(|parents| Ok((parents, tasks?, strategy::resolve(strategy, projects, project)?)))
                 .map_err(|error| (project, error))
         })
-        .collect::<Result<Vec<_>, Failure>>()
-        .map(|built| scripts.extended(built));
+        .collect::<Result<Vec<_>, Failure>>();
+    let (scripts, built) = scripts.extend(built);
     let dependencies = built.and_then(|built| {
         let mut pairs = Vec::new();
-        declarations
-            .into_iter_enumerated()
-            .try_for_each(|(project, (dependencies, constraints, classpath))| {
-                let scope = Scope {
-                    projects,
-                    configurations: &configurations,
-                    catalog: &catalog,
-                    project,
-                };
-                let declared = dependencies.into_iter().map(|entry| (false, entry));
-                declared
-                    .chain(constraints.into_iter().map(|entry| (true, entry)))
-                    .try_for_each(|(constraint, (key, notations))| {
-                        let configuration = local(&configurations, project, &key)?;
-                        if !notations.is_empty() {
-                            link::declarable(&configurations[configuration], &key, constraint)?;
-                        }
-                        notations.into_iter().try_for_each(|notation| {
-                            if constraint {
-                                scope
-                                    .constrain(notation, &key)
-                                    .map(|dependency| pairs.push((configuration, dependency)))
-                            } else {
-                                scope.resolve(notation, &mut |dependency| pairs.push((configuration, dependency)))
-                            }
-                        })
-                    })
-                    .and_then(|()| {
-                        classpath.into_iter().try_for_each(|(configuration, notations)| {
-                            notations.into_iter().try_for_each(|notation| {
-                                scope.resolve(notation, &mut |dependency| pairs.push((configuration, dependency)))
-                            })
-                        })
-                    })
-                    .map_err(|error| (project, error))
-            })
-            .map(|()| (built, pairs))
+        declare(projects, (&configurations, &catalog), declarations, &mut pairs)?;
+        let scripts = scripts.resolve((&configurations, &catalog), &mut pairs)?;
+        Ok((built, pairs, scripts))
     });
-    let dependencies = dependencies
-        .and_then(|(built, pairs)| Ok((built, pairs, project_dependencies(repositories, jvm)?, consistent?)));
-    let (built, pairs, declared, consistent) = dependencies.map_err(|(project, Unresolved { reason, span })| {
+    let dependencies = dependencies.and_then(|(built, pairs, scripts)| {
+        Ok((built, pairs, scripts, project_dependencies(repositories, jvm)?, consistent?))
+    });
+    let (built, pairs, scripts, declared, consistent) = dependencies.map_err(|(project, Unresolved { reason, span })| {
         let src = sources[project].take().expect("dependencies come from a build file");
         LoadError::from(LoadErrorKind::Reference { reason, src, span })
     })?;
@@ -134,22 +102,59 @@ pub fn configurations(
         links.iter().map(|(_, tasks)| tasks.iter().copied()).collect(),
         Rows::grouped(count, pairs),
         (repositories.into_iter().collect(), names.into_iter().collect()),
-        (catalog, scripts.finish()),
+        (catalog, scripts),
     );
     let strategies = strategies_of(strategies, modules, jvm);
     Ok((configurations, strategies))
 }
 
+fn declare(
+    projects: &Projects,
+    (configurations, catalog): (&TiSlice<ConfigurationId, Configuration>, &Catalog),
+    declarations: TiVec<ProjectId, (Notations, Notations)>,
+    pairs: &mut Vec<(ConfigurationId, Dependency)>,
+) -> Result<(), Failure> {
+    declarations
+        .into_iter_enumerated()
+        .try_for_each(|(project, (dependencies, constraints))| {
+            let scope = Scope {
+                projects,
+                configurations,
+                catalog,
+                project,
+            };
+            let declared = dependencies.into_iter().map(|entry| (false, entry));
+            declared
+                .chain(constraints.into_iter().map(|entry| (true, entry)))
+                .try_for_each(|(constraint, (key, notations))| {
+                    let configuration = local(configurations, project, &key)?;
+                    if !notations.is_empty() {
+                        link::declarable(&configurations[configuration], &key, constraint)?;
+                    }
+                    notations.into_iter().try_for_each(|notation| {
+                        if constraint {
+                            scope
+                                .constrain(notation, &key)
+                                .map(|dependency| pairs.push((configuration, dependency)))
+                        } else {
+                            scope.resolve(notation, &mut |dependency| pairs.push((configuration, dependency)))
+                        }
+                    })
+                })
+                .map_err(|error| (project, error))
+        })
+}
+
 fn split<'a>(
     projects: &'a Projects,
     files: TiVec<ProjectId, DependencyFile>,
-    (init, plugins): (&[RepositoryFile], &'a [RepositoryFile]),
+    (init, plugins): (&[RepositoryFile], (&'a [RepositoryFile], Vec<Exclusive>)),
 ) -> Result<Split<'a>, LoadError> {
     let mut configurations = TiVec::<ConfigurationId, Configuration>::new();
     let mut links = TiVec::<ConfigurationId, Link>::new();
     let mut repositories = Vec::with_capacity(files.len());
     let mut declarations = TiVec::<ProjectId, _>::with_capacity(files.len());
-    let mut scripts = Buildscripts::new(plugins, projects.dir(Projects::ROOT));
+    let mut scripts = Buildscripts::new(projects, plugins);
     files.into_iter_enumerated().try_for_each(|(project, file)| {
         let DependencyFile {
             repositories: declared,
@@ -195,8 +200,8 @@ fn split<'a>(
             links.push(link);
             Ok::<(), LoadError>(())
         })?;
-        let classpath = scripts.declare((project, dir), script, (&mut configurations, &mut links));
-        declarations.push((dependencies, constraints, classpath));
+        scripts.declare(project, script, (&mut configurations, &mut links));
+        declarations.push((dependencies, constraints));
         Ok::<(), LoadError>(())
     })?;
     Ok((configurations, links, repositories, declarations, scripts))
@@ -208,6 +213,6 @@ type Split<'a> = (
     TiVec<ConfigurationId, Configuration>,
     TiVec<ConfigurationId, Link>,
     Vec<ProjectFiles>,
-    TiVec<ProjectId, (Notations, Notations, Classpath)>,
-    Buildscripts<'a>,
+    TiVec<ProjectId, (Notations, Notations)>,
+    Buildscripts<'a, Declaring>,
 );

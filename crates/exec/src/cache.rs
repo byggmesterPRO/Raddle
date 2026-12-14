@@ -7,6 +7,7 @@ use std::{
 
 use blake3::{Hash, Hasher};
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
+use raddle_copy::CopyError;
 use raddle_deps::File as Root;
 use raddle_model::{FilePattern, Path as TaskPath};
 use tar::{Archive, Builder};
@@ -17,6 +18,7 @@ use super::{
     ActionError,
     config::{CACHE_KEY_VERSION, CACHE_RETENTION},
     fingerprint,
+    history::Record,
 };
 
 pub fn key(inputs: Hash) -> Hash {
@@ -48,7 +50,7 @@ pub fn load<'a>(
     let staged = stage(archive, state).map_err(failed)?;
     let existing = fingerprint::files(outputs.into_iter().map(|pattern| Root::Pattern(dir, pattern))).map_err(
         |error| match error {
-            ActionError::Fingerprint { source, .. } => failed(source),
+            ActionError::Copy(CopyError::Read { source, .. }) => failed(source),
             error => error,
         },
     )?;
@@ -61,15 +63,15 @@ pub fn load<'a>(
     Ok(true)
 }
 
-pub fn store(cache: &Path, key: Hash, dir: &Path, produced: &[PathBuf], task: &TaskPath) -> Result<(), ActionError> {
-    let inside = |path: &PathBuf| {
+pub fn store(cache: &Path, key: Hash, dir: &Path, record: &Record, task: &TaskPath) -> Result<(), ActionError> {
+    let inside = |path: &Path| {
         path.strip_prefix(dir)
             .is_ok_and(|name| name.components().all(|part| matches!(part, Component::Normal(_))))
     };
-    if !produced.iter().all(inside) {
+    if !record.produced().all(inside) {
         return Ok(());
     }
-    write(cache, key, dir, produced).map_err(|source| ActionError::CacheStore {
+    write(cache, key, dir, record).map_err(|source| ActionError::CacheStore {
         key: key.to_hex().to_string(),
         task: task.to_string(),
         source,
@@ -125,10 +127,10 @@ fn restore(staged: &Path, dir: &Path, existing: &[PathBuf]) -> io::Result<()> {
     })
 }
 
-fn write(cache: &Path, key: Hash, dir: &Path, produced: &[PathBuf]) -> io::Result<()> {
+fn write(cache: &Path, key: Hash, dir: &Path, record: &Record) -> io::Result<()> {
     fs::create_dir_all(cache)?;
     let mut archive = Builder::new(GzEncoder::new(NamedTempFile::new_in(cache)?, Compression::default()));
-    produced.iter().try_for_each(|path| {
+    record.produced().try_for_each(|path| {
         let name = path.strip_prefix(dir).map_err(io::Error::other)?;
         archive.append_path_with_name(path, name)
     })?;

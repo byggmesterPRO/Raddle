@@ -2,22 +2,40 @@ pub mod javac;
 pub mod javadoc;
 pub mod launch;
 pub mod scripts;
+pub mod test;
 
 use std::{
     ffi::OsString,
     fs,
+    io::{self, Write},
     path::{Path, PathBuf},
     process::Command as Process,
 };
 
 use itertools::Itertools;
 use raddle_deps::File as Root;
-use raddle_model::{Build, Toolchain};
+use raddle_model::{Build, TaskId, Toolchain};
 
-use super::{ActionError, config, config::ARGUMENTS_FILE_PREFIX, fingerprint, history::Record, operations};
+use super::{
+    ActionError, Exited, config,
+    config::ARGUMENTS_FILE_PREFIX,
+    fingerprint,
+    history::Record,
+    job::{Shared, spawn},
+    operations,
+};
 
-fn toolchain(build: &Build) -> Result<&Toolchain, ActionError> {
-    build.toolchain().ok_or(ActionError::NoToolchain)
+fn toolchain(build: &Build, task: TaskId) -> Result<&Toolchain, ActionError> {
+    build.toolchain(task).map_err(ActionError::Toolchain)
+}
+
+fn escaped(out: &mut impl Write, word: &str) -> io::Result<()> {
+    word.as_bytes()
+        .split_inclusive(|byte| matches!(byte, b'\\' | b'"'))
+        .try_for_each(|chunk| match chunk.split_last() {
+            Some((&last @ (b'\\' | b'"'), head)) => out.write_all(head).and_then(|()| out.write_all(&[b'\\', last])),
+            _ => out.write_all(chunk),
+        })
 }
 
 fn launched(executable: &Path, file: &Path) -> Process {
@@ -39,13 +57,5 @@ fn created(directory: PathBuf) -> Result<PathBuf, ActionError> {
 }
 
 fn entries(roots: Vec<Root<'_>>) -> Result<Vec<PathBuf>, ActionError> {
-    let entries = roots.into_iter().try_fold(Vec::new(), |mut entries, root| {
-        match root {
-            Root::Path(path) => entries.push(path),
-            Root::Pattern(dir, pattern) if pattern.is_path() => entries.push(dir.join(pattern.as_ref())),
-            root @ Root::Pattern(..) => entries.extend(fingerprint::files([root])?),
-        }
-        Ok::<_, ActionError>(entries)
-    })?;
-    Ok(entries.into_iter().unique().collect())
+    Ok(operations::expand(roots)?.into_iter().unique().collect())
 }

@@ -18,16 +18,19 @@ plugins = ["org.gradle.java"]
 => classpath []
 
 plugins = [{ id = "java", version = "1.0" }]
-=> error: Plugin 'java' is a core Gradle plugin, which cannot be specified with a version number. Such plugins are versioned as part of Gradle. Please remove the version number from the declaration.
+=> error: Error resolving plugin [id: 'java', version: '1.0']
+> Plugin 'java' is a core Gradle plugin, which cannot be specified with a version number. Such plugins are versioned as part of Gradle. Please remove the version number from the declaration.
 
 plugins = [{ id = "java", apply = false }]
-=> error: Plugin 'java' is a core Gradle plugin, which is already on the classpath. Requesting it with the 'apply false' option is a no-op.
+=> error: Error resolving plugin [id: 'java', apply: false]
+> Plugin 'java' is a core Gradle plugin, which is already on the classpath. Requesting it with the 'apply false' option is a no-op.
 
 [[plugin-management.resolution-strategy.each-plugin]]
 id = "java"
 use-module = "org.example:java:1.0"
 plugins = ["java"]
-=> error: Plugin 'java' is a core Gradle plugin, which cannot be specified with a custom implementation artifact. Such plugins are versioned as part of Gradle. Please remove the custom artifact from the request.
+=> error: Error resolving plugin [id: 'java', artifact: 'org.example:java:1.0']
+> Plugin 'java' is a core Gradle plugin, which cannot be specified with a custom implementation artifact. Such plugins are versioned as part of Gradle. Please remove the custom artifact from the request.
 
 plugins = ["base",
   { id = "base" }]
@@ -50,4 +53,11 @@ plugins = [{ id = "org.example.x", version = "1.0" }, { id = "org.example.x", ve
 [[plugin-management.resolution-strategy.each-plugin]]
 id = "org.example.x"
 use-module = "org.example:x"
+plugins = [{ id = "org.example.x", version = "1.0" }]
 => error: Invalid format: 'org.example:x'. Group, name and version cannot be empty. Correct example: 'org.gradle:gradle-core:1.0'
+
+plugins = ["org..x"]
+=> error: plugin id 'org..x' is invalid: cannot contain '..'
+
+plugins = ["bad id"]
+=> error: plugin id 'bad id' is invalid: Plugin id contains invalid char ' ' (only ASCII alphanumeric characters, '.', '_' and '-' characters are valid)

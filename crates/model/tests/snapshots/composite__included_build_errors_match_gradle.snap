@@ -1,0 +1,10 @@
+---
+source: crates/model/tests/composite.rs
+description: "--- app/settings.toml\ninclude-build = [\"../missing\"]\n\n--- app/settings.toml\ninclude-build = [\"../file\"]\n--- file\n\n--- app/settings.toml\ninclude-build = [\"../one/lib\", \"../two/lib\"]\n--- one/lib/build.toml\n--- two/lib/build.toml\n\n--- app/settings.toml\ninclude = [\"lib\"]\ninclude-build = [\"../lib\"]\n--- app/lib/build.toml\n--- lib/build.toml\n\n--- app/settings.toml\ninclude-build = [{ path = \"../lib\", name = \"buildSrc\" }]\n--- lib/build.toml\n\n--- app/settings.toml\ninclude-build = [\"../lib\"]\n--- lib/build.toml\n[tasks.check]\ndepends-on = [\":missing:check\"]\n"
+---
+error: Included build '<dir>/missing' does not exist.
+error: Included build '<dir>/file' is not a directory.
+error: Included build <dir>/two/lib has build path :lib which is the same as included build <dir>/one/lib
+error: Included build in <dir>/lib has name 'lib' which is the same as a project of the main build.
+error: Included build <dir>/lib has build name 'buildSrc' which cannot be used as it is a reserved name.
+error: Project with path ':missing' not found in build ':lib'.

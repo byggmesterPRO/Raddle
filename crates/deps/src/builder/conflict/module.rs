@@ -25,7 +25,7 @@ impl ResolveState<'_> {
             return None;
         };
         let configurations = self.build.configurations();
-        let project = configurations.get(self.root).project();
+        let project = configurations.get(self.root).owner();
         let target = self
             .build
             .strategies()
@@ -102,7 +102,7 @@ impl ResolveState<'_> {
             .copied()
             .find(|&participant| {
                 let configurations = self.build.configurations();
-                let project = configurations.get(self.root).project();
+                let project = configurations.get(self.root).owner();
                 let ModuleKey::Module(coordinates) = self.modules[participant].key else {
                     return true;
                 };
@@ -127,7 +127,7 @@ impl ResolveState<'_> {
     }
 
     fn set_replacement_reasons(&mut self, participants: &[ModuleId], selected: ComponentId) {
-        let project = self.build.configurations().get(self.root).project();
+        let project = self.build.configurations().get(self.root).owner();
         participants.iter().for_each(|&participant| {
             let ModuleKey::Module(coordinates) = self.modules[participant].key else {
                 return;

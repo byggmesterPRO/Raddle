@@ -15,12 +15,14 @@ pub use request::requests;
 use super::{
     Catalog, CatalogPlugin, LoadError, LoadErrorKind, ModuleDependency, ReferenceError,
     config::{
-        self, ARCHIVE_NAME_SEPARATOR, BUILD_RULE_DESCRIPTION, CLEAN_RULE_DESCRIPTION, CORE_NAMESPACE, CORE_VERSION,
-        DEFAULT_STATUS, DISTS_DIRECTORY, INTEGRATION_STATUS, JAR_EXTENSION, LIBS_DIRECTORY, PLUGIN_ID_SEPARATOR,
+        self, ARCHIVE_NAME_SEPARATOR, BUILD_RULE_DESCRIPTION, CLEAN_RULE_DESCRIPTION, CORE_NAMESPACE,
+        DEFAULT_STATUS, DISTS_DIRECTORY, ID_CHARACTERS, ID_DOUBLE, ID_DOUBLE_SEPARATOR, ID_EDGE, ID_EMPTY,
+        ID_PUNCTUATION, INTEGRATION_STATUS, JAR_EXTENSION, LIBS_DIRECTORY, PLUGIN_ID_SEPARATOR,
     },
-    dependencies::{BuildscriptFile, DependencyNotation, RepositoryFile, ScriptFile},
-    dependency::{PluginError, PluginRequest},
+    dependencies::{BuildscriptFile, DependencyNotation, ExclusiveFile, RepositoryFile, ScriptFile},
+    dependency::{Exclusive, PluginError, PluginRequest, Resolution},
     error::Source,
+    publishing::PublicationKind,
 };
 
 #[derive(Debug, Default, Deserialize)]
@@ -34,7 +36,7 @@ pub struct BaseFile {
 impl BaseFile {
     pub(crate) fn archive(
         &self,
-        (name, version): (&str, Option<&str>),
+        (project, base_name, version): (&str, Option<&str>, Option<&str>),
         (extension, classifier): (&str, Option<&str>),
         java: bool,
     ) -> String {
@@ -43,7 +45,7 @@ impl BaseFile {
         } else {
             self.dists_directory.as_deref().unwrap_or(DISTS_DIRECTORY)
         };
-        let name = self.archives_name.as_deref().unwrap_or(name);
+        let name = base_name.or(self.archives_name.as_deref()).unwrap_or(project);
         let parts = [Some(name), version, classifier].into_iter().flatten();
         let parts = parts.filter(|part| !part.is_empty()).format(ARCHIVE_NAME_SEPARATOR);
         format!("{directory}/{parts}.{extension}")
@@ -69,39 +71,30 @@ type Requested = (String, Option<String>, bool);
 
 impl PluginSpec {
     fn requested(self, catalog: &Catalog) -> Result<Requested, Rejected> {
-        match self {
-            Self::Id(id) => Ok((id, None, true)),
-            Self::Request { id, version, apply } => Ok((id, version, apply.unwrap_or(true))),
+        let (id, version, apply) = match self {
+            Self::Id(id) => (id, None, true),
+            Self::Request { id, version, apply } => (id, version, apply.unwrap_or(true)),
             Self::Alias { alias, apply } => match catalog.plugin(&alias) {
-                None => Err(Rejected::Unresolved(alias)),
-                Some(CatalogPlugin { id, version }) => Ok((
+                None => return Err(Rejected::Unresolved(alias)),
+                Some(CatalogPlugin { id, version }) => (
                     id.as_str().to_owned(),
                     Some(version.as_str()).filter(|version| !version.is_empty()).map(str::to_owned),
                     apply.unwrap_or(true),
-                )),
+                ),
             },
-        }
-    }
-
-    fn id<'a>(&'a self, catalog: &'a Catalog) -> Option<&'a str> {
-        match self {
-            Self::Id(id) | Self::Request { id, .. } => Some(id.as_str()),
-            Self::Alias { alias, .. } => catalog.plugin(alias).map(|plugin| plugin.id.as_str()),
+        };
+        validated(&id).map_err(Rejected::Plugin)?;
+        match version.as_deref() {
+            Some("") => Err(Rejected::Plugin(PluginError::Version(ID_EMPTY))),
+            Some(_) | None => Ok((id, version, apply)),
         }
     }
 }
 
-pub fn requested(spec: Spanned<PluginSpec>, catalog: &Catalog) -> Result<Plugin, (Rejected, SourceSpan)> {
-    let span = spec.span().into();
-    let rejected = match spec.into_inner().requested(catalog) {
-        Ok((id, version, _)) => match (core(&id), version) {
-            (Some(plugin), None) => return Ok(plugin),
-            (Some(_), Some(_)) => PluginError::Core(id, CORE_VERSION),
-            (None, _) => PluginError::Unknown(id),
-        },
-        Err(rejected) => return Err((rejected, span)),
-    };
-    Err((Rejected::Plugin(rejected), span))
+pub fn applied(id: Spanned<String>) -> Result<Plugin, (Rejected, SourceSpan)> {
+    let span = id.span().into();
+    let id = id.into_inner();
+    core(&id).ok_or_else(|| (Rejected::Plugin(PluginError::Unknown(id)), span))
 }
 
 fn core(id: &str) -> Option<Plugin> {
@@ -110,6 +103,27 @@ fn core(id: &str) -> Option<Plugin> {
         .unwrap_or(id)
         .parse()
         .ok()
+}
+
+fn validated(id: &str) -> Result<(), PluginError> {
+    let invalid = |reason: String| Err(PluginError::Id(id.to_owned(), reason));
+    let separator = PLUGIN_ID_SEPARATOR;
+    if id.is_empty() {
+        invalid(ID_EMPTY.to_owned())
+    } else if id.starts_with(separator) || id.ends_with(separator) {
+        invalid(ID_EDGE.to_owned())
+    } else if id.contains(ID_DOUBLE_SEPARATOR) {
+        invalid(ID_DOUBLE.to_owned())
+    } else if let Some(character) = id
+        .chars()
+        .find(|character| !character.is_ascii_alphanumeric() && !ID_PUNCTUATION.contains(*character))
+    {
+        invalid(format!(
+            "Plugin id contains invalid char '{character}' (only {ID_CHARACTERS} characters are valid)"
+        ))
+    } else {
+        Ok(())
+    }
 }
 
 pub enum Rejected {
@@ -140,6 +154,16 @@ pub(crate) enum Convention {
     JavaComponent,
     Publishing,
     MavenPublications,
+    IvyPublications,
+}
+
+impl Convention {
+    pub(crate) const fn publications(kind: PublicationKind) -> Self {
+        match kind {
+            PublicationKind::Maven => Self::MavenPublications,
+            PublicationKind::Ivy => Self::IvyPublications,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,16 +178,24 @@ pub(crate) enum Plugin {
     Base,
     JvmEcosystem,
     Java,
+    Distribution,
     Application,
     Publishing,
     MavenPublish,
+    IvyPublish,
 }
 
 impl Plugin {
     pub(crate) const fn rules(self) -> &'static [&'static str] {
         match self {
             Self::Base => &[CLEAN_RULE_DESCRIPTION, BUILD_RULE_DESCRIPTION],
-            Self::JvmEcosystem | Self::Java | Self::Application | Self::Publishing | Self::MavenPublish => &[],
+            Self::JvmEcosystem
+            | Self::Java
+            | Self::Distribution
+            | Self::Application
+            | Self::Publishing
+            | Self::MavenPublish
+            | Self::IvyPublish => &[],
         }
     }
 
@@ -172,9 +204,17 @@ impl Plugin {
             Self::Base => &[Self::Base],
             Self::JvmEcosystem => &[Self::JvmEcosystem],
             Self::Java => &[Self::Base, Self::JvmEcosystem, Self::Java],
-            Self::Application => &[Self::Base, Self::JvmEcosystem, Self::Java, Self::Application],
+            Self::Distribution => &[Self::Base, Self::Distribution],
+            Self::Application => &[
+                Self::Base,
+                Self::JvmEcosystem,
+                Self::Java,
+                Self::Distribution,
+                Self::Application,
+            ],
             Self::Publishing => &[Self::Publishing],
             Self::MavenPublish => &[Self::Publishing, Self::MavenPublish],
+            Self::IvyPublish => &[Self::Publishing, Self::IvyPublish],
         }
     }
 
@@ -184,14 +224,17 @@ impl Plugin {
             | (Self::JvmEcosystem, Convention::JvmEcosystem)
             | (Self::Java, Convention::JavaComponent)
             | (Self::Publishing, Convention::Publishing)
-            | (Self::MavenPublish, Convention::MavenPublications) => true,
+            | (Self::MavenPublish, Convention::MavenPublications)
+            | (Self::IvyPublish, Convention::IvyPublications) => true,
             (
                 Self::Base
                 | Self::JvmEcosystem
                 | Self::Java
+                | Self::Distribution
                 | Self::Application
                 | Self::Publishing
-                | Self::MavenPublish,
+                | Self::MavenPublish
+                | Self::IvyPublish,
                 _,
             ) => false,
         }

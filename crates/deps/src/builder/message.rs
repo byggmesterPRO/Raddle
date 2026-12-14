@@ -1,5 +1,8 @@
 use std::fmt::{self, Write};
 
+use itertools::Itertools;
+use raddle_model::ProjectId;
+
 use super::{
     config::{
         CONSTRAINT_PATH, DEPENDENCY_PATH, MODULE_SEPARATOR, NULL_VERSION, PATH_ARROW, PLATFORM_VARIANT, RUNTIME_VARIANT,
@@ -237,6 +240,22 @@ impl<'a> ResolveState<'a> {
         self.edges[edge].failure = Some(failure);
     }
 
+    pub fn not_unique(&mut self, requested: Target<'a>, target: Target<'a>, providers: &[ProjectId]) -> usize {
+        let projects = self.build.projects();
+        let providers = providers.iter().map(|&project| projects.display(project).to_string());
+        let selector = self.target_display(target).to_string();
+        let requested = self.target_display(requested).to_string();
+        let reason = format!(
+            "Module version '{selector}' is not unique in composite: can be provided by [{}].",
+            providers.sorted_unstable().join(", ")
+        );
+        self.fail(Failure::Unresolved {
+            requested: (selector != requested).then_some(requested),
+            selector,
+            reason: Reason(reason),
+        })
+    }
+
     pub fn dependency_reason(&self, edge: EdgeId) -> Option<String> {
         let dependency = self.edges[edge].dependency;
         match dependency.options.pin {
@@ -251,11 +270,15 @@ impl<'a> ResolveState<'a> {
     fn edge_reasons(&self, edge: EdgeId) -> impl fmt::Display {
         let rules = match self.edges[edge].rule {
             Rule::Selected(becauses) => becauses,
-            Rule::Unruled => &[],
+            Rule::Unruled | Rule::Failed(_) => &[],
         };
         let main = self.dependency_reason(edge);
         fmt::from_fn(move |f| {
-            let custom = || main.as_deref().into_iter().chain(rules.iter().flatten().copied());
+            let custom = || {
+                main.as_deref()
+                    .into_iter()
+                    .chain(rules.iter().filter_map(|&(_, because)| because))
+            };
             match custom().count() {
                 0 => return Ok(()),
                 1 => f.write_str(" because of the following reason: ")?,

@@ -1,0 +1,63 @@
+---
+source: crates/help/tests/composite.rs
+description: "--- app/settings.toml\nname = \"app\"\ninclude = [\"web\"]\ninclude-build = [\"../lib\", { path = \"../tools\", name = \"build-tools\" }]\n--- app/build.toml\n[configurations.runtimeClasspath]\n[dependencies]\nruntimeClasspath = [\"org.demo:core:1.0\", { project = \":web\" }]\n--- app/web/build.toml\n[configurations.default]\n[dependencies]\ndefault = [\"org.demo:util:2.0\"]\n--- lib/settings.toml\nname = \"library\"\ninclude = [\"core\", \"util\"]\n--- lib/core/build.toml\ngroup = \"org.demo\"\n[configurations.default]\n[dependencies]\ndefault = [{ project = \":util\" }]\n--- lib/util/build.toml\ngroup = \"org.demo\"\n[configurations.default]\n--- tools/build.toml\n"
+---
+
+Projects:
+
+------------------------------------------------------------
+Root project 'app'
+------------------------------------------------------------
+
+Location: <dir>/app
+
+Project hierarchy:
+
+Root project 'app'
+/--- Project ':web'
+
+Project locations:
+
+project ':web' - /web
+
+Included builds:
+
++--- Included build ':lib'
+/--- Included build ':build-tools'
+
+To see a list of the tasks of a project, run raddle <project-path>:tasks
+For example, try running raddle :web:tasks
+
+------------------------------------------------------------
+Root project 'app'
+------------------------------------------------------------
+
+runtimeClasspath
++--- org.demo:core:1.0 -> project ':lib:core'
+|    /--- project :lib:util
+/--- project :web
+     /--- org.demo:util:2.0 -> project ':lib:util'
+
+(*) - Indicates repeated occurrences of a transitive dependency subtree. Gradle expands transitive dependency subtrees only once per project; repeat occurrences only display the root of the subtree, followed by this annotation.
+
+A web-based, searchable dependency report is available by adding the --scan option.
+project ':lib:util' (by composite build)
+  Variant default:
+
+
+project :lib:util
+/--- project ':lib:core'
+     /--- runtimeClasspath (requested org.demo:core:1.0)
+
+project ':lib:core' (by composite build)
+  Variant default:
+
+
+org.demo:core:1.0 -> project ':lib:core'
+/--- runtimeClasspath
+
+org.demo:util:2.0 -> project ':lib:util'
+/--- project ':web'
+     /--- runtimeClasspath
+
+A web-based, searchable dependency report is available by adding the --scan option.

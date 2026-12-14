@@ -50,10 +50,7 @@ impl Scope<'_> {
             span: project.span().into(),
         };
         let path = Path::parse(project.get_ref()).ok_or_else(|| unresolved(ReferenceError::Empty))?;
-        let path = self.projects.path(self.project).absolute(path);
-        self.projects
-            .find(&path)
-            .ok_or_else(|| unresolved(ReferenceError::Project(path)))
+        self.projects.find(self.project, path).map_err(unresolved)
     }
 
     pub fn resolve(&self, notation: DependencyNotation, add: &mut impl FnMut(Dependency)) -> Result<(), Unresolved> {
