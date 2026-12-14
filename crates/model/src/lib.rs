@@ -28,7 +28,7 @@ pub use dependency::{
 };
 pub use error::{CatalogError, LoadError, LoadErrorKind, MissingValue, NotationError, ReferenceError};
 pub(crate) use java::{Compatibility, JavaVersion};
-pub use java::{Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Test, TestFilter, Toolchain};
+pub use java::{Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Test, Toolchain};
 pub use load::load;
 pub use project::{
     Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties, project_property,

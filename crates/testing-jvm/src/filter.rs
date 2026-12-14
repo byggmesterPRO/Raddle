@@ -1,10 +1,9 @@
 use std::fmt::{self, Display, Formatter, Write};
 
-use raddle_model::TestFilter;
-
 use super::config::{
-    ANY_METHOD, CLASS_DOT, CLASS_WILDCARD, COMMAND_LINE_REASON, INCLUDE_REASON, METHOD_DOT, METHOD_WILDCARD,
-    NESTED_CLASSES, NESTED_SEPARATOR, PACKAGE_SEPARATOR, PARAMETERS, SIMPLE_NAME, WILDCARD,
+    ALTERNATIVE, ANY_METHOD, CLASS_DOT, CLASS_WILDCARD, COMMAND_LINE_REASON, ESCAPE, EXCLUDED, GROUP, GROUP_END,
+    INCLUDE_REASON, INCLUDED, LOOKAHEAD_END, METHOD_DOT, METHOD_WILDCARD, NESTED_CLASSES, NESTED_SEPARATOR,
+    PACKAGE_SEPARATOR, PARAMETERS, REGEX_END, REGEX_START, SIMPLE_NAME, WILDCARD,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -16,10 +15,10 @@ pub struct Filter<'a> {
 
 impl<'a> Filter<'a> {
     #[must_use]
-    pub const fn new(filter: &'a TestFilter, command_line: &'a [&'a str]) -> Self {
+    pub const fn new((includes, excludes): (&'a [String], &'a [String]), command_line: &'a [&'a str]) -> Self {
         Self {
-            includes: filter.include_tests_matching.as_slice(),
-            excludes: filter.exclude_tests_matching.as_slice(),
+            includes,
+            excludes,
             command_line,
         }
     }
@@ -78,11 +77,11 @@ impl Display for Methods<'_> {
             excludes,
             command_line,
         } = self.0;
-        f.write_char('^')?;
-        alternatives(f, "(?=", includes, true)?;
-        alternatives(f, "(?=", command_line, true)?;
-        alternatives(f, "(?!", excludes, false)?;
-        f.write_str(".*$")
+        f.write_char(REGEX_START)?;
+        alternatives(f, INCLUDED, includes, true)?;
+        alternatives(f, INCLUDED, command_line, true)?;
+        alternatives(f, EXCLUDED, excludes, false)?;
+        f.write_str(REGEX_END)
     }
 }
 
@@ -90,14 +89,14 @@ fn alternatives(f: &mut Formatter<'_>, open: &str, patterns: &[impl AsRef<str>],
     if patterns.is_empty() {
         return Ok(());
     }
-    write!(f, "{open}(?:")?;
+    write!(f, "{open}{GROUP}")?;
     patterns.iter().enumerate().try_for_each(|(index, pattern)| {
         if index > 0 {
-            f.write_char('|')?;
+            f.write_char(ALTERNATIVE)?;
         }
         Pattern(pattern.as_ref()).regex(f, nested)
     })?;
-    f.write_str(")$)")
+    f.write_str(LOOKAHEAD_END)
 }
 
 #[derive(Clone, Copy)]
@@ -149,14 +148,14 @@ impl<'p> Pattern<'p> {
         if self.simple() {
             f.write_str(SIMPLE_NAME)?;
         }
-        f.write_str("(?:")?;
+        f.write_str(GROUP)?;
         self.quoted(f, CLASS_WILDCARD, CLASS_DOT)?;
         if nested {
             f.write_str(NESTED_CLASSES)?;
         }
-        write!(f, "{ANY_METHOD}|")?;
+        write!(f, "{ANY_METHOD}{ALTERNATIVE}")?;
         self.quoted(f, METHOD_WILDCARD, METHOD_DOT)?;
-        f.write_char(')')
+        f.write_char(GROUP_END)
     }
 
     fn quoted(self, f: &mut Formatter<'_>, wildcard: &str, dot: &str) -> fmt::Result {
@@ -164,7 +163,7 @@ impl<'p> Pattern<'p> {
             WILDCARD => f.write_str(wildcard),
             PACKAGE_SEPARATOR => f.write_str(dot),
             character if character.is_alphanumeric() || character == '_' => f.write_char(character),
-            character => write!(f, "\\{character}"),
+            character => write!(f, "{ESCAPE}{character}"),
         })
     }
 }

@@ -8,8 +8,8 @@ use std::{
 use roxmltree::{Document, Node};
 
 use super::{
-    config::{FAILURES, REPORT_ENTRY, REPORT_PREFIX, SKIPPED, STDOUT, TESTCASE, XML_EXTENSION},
-    error::{TestError, Unavailable},
+    config::{DISPLAY_NAME, FAILURES, REPORT_ENTRY, REPORT_PREFIX, SKIPPED, STDERR, STDOUT, TESTCASE, XML_EXTENSION},
+    error::{Launcher, TestError, Unavailable},
 };
 
 #[derive(Debug, Default)]
@@ -19,7 +19,7 @@ pub struct Launched {
 
 impl Launched {
     pub fn read(dir: &Path) -> Result<Self, TestError> {
-        let entries = fs::read_dir(dir).map_err(|_| TestError::Worker(Unavailable))?;
+        let entries = fs::read_dir(dir).map_err(|_| TestError::Worker(Unavailable(Launcher)))?;
         let mut reports = entries
             .filter_map(|entry| entry.ok().map(|entry| entry.path()))
             .filter(|path| {
@@ -33,7 +33,7 @@ impl Launched {
             })
             .collect::<Result<Vec<_>, _>>()?;
         if reports.is_empty() {
-            return Err(TestError::Worker(Unavailable));
+            return Err(TestError::Worker(Unavailable(Launcher)));
         }
         reports.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
         Ok(Self { reports })
@@ -85,7 +85,12 @@ pub(crate) struct Case<'a, 'd>(Node<'a, 'd>);
 
 impl<'a, 'd> Case<'a, 'd> {
     pub(crate) fn name(self) -> &'a str {
-        self.0.attribute("name").unwrap_or_default()
+        self.elements(STDOUT)
+            .next()
+            .and_then(|attributes| attributes.text())
+            .and_then(|text| text.lines().find_map(|line| line.strip_prefix(DISPLAY_NAME)))
+            .or_else(|| self.0.attribute("name"))
+            .unwrap_or_default()
     }
 
     pub(crate) fn class(self) -> &'a str {
@@ -129,17 +134,41 @@ impl<'a, 'd> Case<'a, 'd> {
         testcases(Some(self.0)).take_while(move |case| case.class() == self.class())
     }
 
-    pub(crate) fn output(self, stream: &'a str) -> impl Iterator<Item = &'a str> {
-        self.0
-            .children()
-            .filter(move |child| child.has_tag_name(stream))
-            .skip(usize::from(stream == STDOUT))
+    fn elements(self, tag: &'a str) -> impl Iterator<Item = Node<'a, 'd>> {
+        self.0.children().filter(move |child| child.has_tag_name(tag))
+    }
+
+    pub(crate) fn output(self, stream: Output) -> impl Iterator<Item = &'a str> {
+        self.elements(stream.tag())
+            .skip(stream.attributes())
             .filter_map(|child| child.text())
             .map(|text| {
                 let text = text.strip_prefix('\n').unwrap_or(text);
                 text.strip_suffix('\n').unwrap_or(text)
             })
             .filter(|text| !text.is_empty() && !text.starts_with(REPORT_ENTRY))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Output {
+    Out,
+    Err,
+}
+
+impl Output {
+    pub(crate) const fn tag(self) -> &'static str {
+        match self {
+            Self::Out => STDOUT,
+            Self::Err => STDERR,
+        }
+    }
+
+    const fn attributes(self) -> usize {
+        match self {
+            Self::Out => 1,
+            Self::Err => 0,
+        }
     }
 }
 

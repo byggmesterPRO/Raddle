@@ -2,8 +2,17 @@ use serde::Deserialize;
 
 use super::{
     Action, FilePattern, FileSource, Implementation, MissingValue, Notations, Resolve, TaskFile, TaskProperty, TaskType,
-    Test, TestFilter, Unresolved, files,
+    Test, Unresolved, files,
 };
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub struct FilterFile {
+    #[serde(default)]
+    include_tests_matching: Vec<String>,
+    #[serde(default)]
+    exclude_tests_matching: Vec<String>,
+}
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
@@ -27,7 +36,7 @@ impl ReportsFile {
 pub struct Testing {
     classes: Notations,
     reports: Option<ReportsFile>,
-    filter: Option<TestFilter>,
+    filter: Option<FilterFile>,
     ignore_failures: Option<bool>,
 }
 
@@ -51,6 +60,10 @@ impl Testing {
             ignore_failures,
         } = self;
         let ReportsFile { junit_xml, html } = reports.unwrap_or_default();
+        let FilterFile {
+            include_tests_matching,
+            exclude_tests_matching,
+        } = filter.unwrap_or_default();
         let (Some(junit_xml), Some(html)) = (junit_xml, html) else {
             return Ok(Implementation::Invalid(MissingValue::new(TaskType::Test, TaskProperty::Reports)));
         };
@@ -58,7 +71,8 @@ impl Testing {
             classes: files(classes, resolver)?,
             classpath,
             reports: [junit_xml, html].map(FilePattern::path),
-            filter: filter.unwrap_or_default(),
+            includes: include_tests_matching,
+            excludes: exclude_tests_matching,
             ignore_failures: ignore_failures.unwrap_or_default(),
         })))
     }

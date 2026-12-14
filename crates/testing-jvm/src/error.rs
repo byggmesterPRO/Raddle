@@ -50,7 +50,13 @@ pub enum TestError {
 #[error(
     "Failed to load JUnit Platform.  Please ensure that all JUnit Platform dependencies are available on the test's runtime classpath, including the JUnit Platform launcher."
 )]
-pub struct Unavailable;
+pub struct Unavailable(#[source] pub Launcher);
+
+#[derive(Debug, Error)]
+#[error(
+    "Raddle runs tests with the JUnit Platform console launcher: add 'org.junit.platform:junit-platform-console' to the test runtime classpath, for example with testRuntimeOnly, and run with --info to see the launcher's output."
+)]
+pub struct Launcher;
 
 fn clickable(path: &Path) -> impl Display + '_ {
     fmt::from_fn(move |f| match Url::from_file_path(path) {

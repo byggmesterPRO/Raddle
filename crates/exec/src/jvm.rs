@@ -19,6 +19,7 @@ use raddle_model::{Build, Toolchain};
 use super::{
     ActionError, Exited, LogLevel, config,
     config::ARGUMENTS_FILE_PREFIX,
+    console::Stream,
     fingerprint,
     history::Record,
     job::{Shared, spawn},

@@ -95,7 +95,7 @@ impl Action {
             Self::Copy { from, .. } | Self::Zip { from, .. } => from,
             Self::JavaCompile(compile) => &compile.source,
             Self::Javadoc(javadoc) => &javadoc.source,
-            Self::Test(test) => &test.classes,
+            Self::Test(test) => test.classes(),
             Self::Exec(_)
             | Self::Clean(_)
             | Self::Delete(_)
@@ -112,7 +112,8 @@ impl Action {
         let (classpath, processors): (&[FileSource], &[FileSource]) = match self {
             Self::JavaCompile(compile) => (&compile.classpath, &compile.processors),
             Self::Javadoc(javadoc) => (&javadoc.classpath, &[]),
-            Self::Jar { from, .. } | Self::Test(Test { classpath: from, .. }) => (from, &[]),
+            Self::Jar { from, .. } => (from, &[]),
+            Self::Test(test) => (test.classpath(), &[]),
             Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
                 (&launch.classpath, &[])
             }
@@ -130,7 +131,7 @@ impl Action {
 
     pub(crate) const fn outputs(&self) -> &[FilePattern] {
         match self {
-            Self::Test(test) => &test.reports,
+            Self::Test(test) => test.reports(),
             Self::Copy { into: output, .. }
             | Self::Zip { archive: output, .. }
             | Self::Jar { archive: output, .. }
@@ -260,9 +261,9 @@ impl Hash for Action {
                 words(state, [&start.output]);
             }
             Self::Test(test) => {
-                sources(state, &test.classes);
-                sources(state, &test.classpath);
-                (&test.filter, test.ignore_failures).hash(state);
+                sources(state, test.classes());
+                sources(state, test.classpath());
+                (test.includes(), test.excludes(), test.ignores_failures()).hash(state);
             }
         }
     }

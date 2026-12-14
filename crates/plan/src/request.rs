@@ -16,8 +16,8 @@ use super::{
 pub struct Requested<'t> {
     invocations: FxHashMap<TaskId, Invocation<'t>>,
     reruns: FixedBitSet,
-    filters: Vec<Vec<&'t str>>,
-    tests: FxHashMap<TaskId, usize>,
+    filters: Vec<&'t str>,
+    tests: FxHashMap<TaskId, (usize, usize)>,
 }
 
 #[derive(Debug, Default)]
@@ -50,14 +50,15 @@ impl<'t> Requested<'t> {
                         cause,
                     })
             })?;
-            let tests: Vec<&str> = arguments
-                .iter()
-                .filter_map(|&(option, value)| value.filter(|_| option == TaskOption::Tests))
-                .collect();
-            if !tests.is_empty() {
-                let filter = requested.filters.len();
-                requested.tests.extend(selected.iter().map(|&task| (task, filter)));
-                requested.filters.push(tests);
+            let start = requested.filters.len();
+            requested.filters.extend(
+                arguments
+                    .iter()
+                    .filter_map(|&(option, value)| value.filter(|_| option == TaskOption::Tests)),
+            );
+            let range = (start, requested.filters.len());
+            if range.1 > start {
+                requested.tests.extend(selected.iter().map(|&task| (task, range)));
             }
             if arguments.iter().any(|(option, _)| *option == TaskOption::Rerun) {
                 selected.iter().for_each(|&task| {
@@ -135,6 +136,6 @@ impl<'t> Requested<'t> {
     pub fn tests(&self, task: TaskId) -> &[&'t str] {
         self.tests
             .get(&task)
-            .map_or_default(|&filter| self.filters[filter].as_slice())
+            .map_or_default(|&(start, end)| &self.filters[start..end])
     }
 }

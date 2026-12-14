@@ -71,8 +71,8 @@ const fn status(tally: Tally) -> &'static str {
 }
 
 fn rate(tally: Tally) -> impl Display {
-    fmt::from_fn(move |f| match tally.tests() {
+    fmt::from_fn(move |f| match tally.tests().saturating_sub(tally.skipped()) {
         0 => f.write_str("-"),
-        tests => write!(f, "{}%", (tests - tally.failed()) * 100 / tests),
+        run => write!(f, "{}%", run.saturating_sub(tally.failed()) * 100 / run),
     })
 }

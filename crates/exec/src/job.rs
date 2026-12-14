@@ -40,19 +40,15 @@ pub struct Shared<'p, 'a> {
     pub(super) session: &'p Session,
     pub(super) cache: Option<&'p Path>,
     pub(super) state: &'p Path,
-    pub(super) level: LogLevel,
 }
 
 impl Shared<'_, '_> {
-    pub(super) fn log(self, node: NodeId, level: LogLevel, text: impl Display) {
-        if !self.level.shows(level) {
-            return;
-        }
+    pub(super) fn log(self, node: NodeId, target: (Stream, LogLevel), text: impl Display) {
         let mut bytes = self.recycled.try_recv().unwrap_or_default();
         bytes.clear();
         if write!(bytes, "{text}").is_ok() && !bytes.is_empty() {
             self.messages
-                .send(Message::Output(Chunk::new(node, Stream::Out, bytes)))
+                .send(Message::Output(Chunk::new(node, target, bytes)))
                 .unwrap_or_else(drop);
         }
     }
@@ -77,7 +73,7 @@ pub struct Execution {
 pub fn spawn(
     (mut process, program): (Process, &dyn Display),
     dir: &Path,
-    (timeout, node): (Option<Duration>, NodeId),
+    (timeout, node, level): (Option<Duration>, NodeId, LogLevel),
     shared: Shared<'_, '_>,
     failed: impl FnOnce(i32) -> ActionError,
 ) -> Result<bool, ActionError> {
@@ -94,14 +90,14 @@ pub fn spawn(
         })?;
     let (stdout, stderr) = (child.inner().stdout.take(), child.inner().stderr.take());
     let status = thread::scope(|scope| {
-        let stderr = stderr.map(|reader| scope.spawn(move || pump(reader, Stream::Err, node, shared)));
+        let stderr = stderr.map(|reader| scope.spawn(move || pump(reader, (Stream::Err, level), node, shared)));
         let status = match timeout {
             None => stdout
-                .map_or(Ok(()), |reader| pump(reader, Stream::Out, node, shared))
+                .map_or(Ok(()), |reader| pump(reader, (Stream::Out, level), node, shared))
                 .and_then(|()| child.wait())
                 .map(Some),
             Some(limit) => {
-                let stdout = stdout.map(|reader| scope.spawn(move || pump(reader, Stream::Out, node, shared)));
+                let stdout = stdout.map(|reader| scope.spawn(move || pump(reader, (Stream::Out, level), node, shared)));
                 let status = match child.inner().wait_timeout(limit) {
                     Ok(None) => {
                         shared.messages.send(Message::Timeout(node)).unwrap_or_else(drop);
@@ -131,7 +127,7 @@ fn join(pump: Option<ScopedJoinHandle<'_, io::Result<()>>>) -> io::Result<()> {
     })
 }
 
-fn pump(mut reader: impl Read, stream: Stream, node: NodeId, pipes: Shared<'_, '_>) -> io::Result<()> {
+fn pump(mut reader: impl Read, target: (Stream, LogLevel), node: NodeId, pipes: Shared<'_, '_>) -> io::Result<()> {
     loop {
         let mut bytes = pipes.recycled.try_recv().unwrap_or_else(|_| Vec::with_capacity(BUFFER));
         bytes.resize(BUFFER, 0);
@@ -142,7 +138,7 @@ fn pump(mut reader: impl Read, stream: Stream, node: NodeId, pipes: Shared<'_, '
         bytes.truncate(read);
         if pipes
             .messages
-            .send(Message::Output(Chunk::new(node, stream, bytes)))
+            .send(Message::Output(Chunk::new(node, target, bytes)))
             .is_err()
         {
             return Ok(());

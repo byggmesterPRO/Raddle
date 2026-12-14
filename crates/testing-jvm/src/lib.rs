@@ -20,7 +20,7 @@ use config::{
     UNSAFE_CHARACTERS, XML_EXTENSION,
 };
 
-pub use error::{TestError, Unavailable};
+pub use error::{Launcher, TestError, Unavailable};
 pub use events::{failures, summary};
 pub use filter::Filter;
 pub use results::{Launched, Results};

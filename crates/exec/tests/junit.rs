@@ -1,6 +1,6 @@
 use std::{error::Error, fmt::Write, fs, iter, num::NonZeroUsize, path::Path};
 
-use raddle_exec::{LogLevel, Options, execute};
+use raddle_exec::{LogLevel, Options, execute, execute_to};
 use raddle_model::{StartParameter, load};
 use raddle_plan::plan;
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
@@ -63,6 +63,10 @@ const CALCULATOR: &str = indoc! {r##"
             }
         }
 
+        public void compares() {
+            throw new AssertionError("expected: <1> but was: <2>");
+        }
+
         public void divides() {
             throw new IllegalStateException("broken", new RuntimeException("root"));
         }
@@ -70,7 +74,7 @@ const CALCULATOR: &str = indoc! {r##"
         public void ignoredForNow() {
         }
     }
-    --- src/test/java/org/junit/platform/console/ConsoleLauncher.java
+    --- src/main/java/org/junit/platform/console/ConsoleLauncher.java
     package org.junit.platform.console;
 
     import java.io.ByteArrayOutputStream;
@@ -102,6 +106,7 @@ const CALCULATOR: &str = indoc! {r##"
                     classes.add(arg.substring("--select-class=".length()));
                 }
             }
+            System.err.println("WARNING: the fake launcher writes to standard error");
             StringBuilder cases = new StringBuilder();
             int failed = 0;
             for (String name : classes) {
@@ -128,9 +133,10 @@ const CALCULATOR: &str = indoc! {r##"
                     } catch (InvocationTargetException e) {
                         failed++;
                         Throwable error = e.getCause();
-                        cases.append("<error message=\"").append(error.getMessage()).append("\" type=\"")
-                            .append(error.getClass().getName()).append("\"><![CDATA[").append(trace(error, name))
-                            .append("]]></error>\n");
+                        String element = error instanceof AssertionError ? "failure" : "error";
+                        cases.append("<").append(element).append(" message=\"").append(escape(error.getMessage()))
+                            .append("\" type=\"").append(error.getClass().getName()).append("\"><![CDATA[")
+                            .append(trace(error, name)).append("]]></").append(element).append(">\n");
                     } finally {
                         System.setOut(original);
                     }
@@ -138,17 +144,23 @@ const CALCULATOR: &str = indoc! {r##"
                         .append(method.getName()).append("()\n]]></system-out>\n");
                     String out = captured.toString("UTF-8");
                     if (!out.isEmpty()) {
+                        System.out.print(out);
                         cases.append("<system-out><![CDATA[\n\n]]></system-out>\n<system-out><![CDATA[\n")
                             .append(out).append("\n]]></system-out>\n");
                     }
                     cases.append("</testcase>\n");
                 }
             }
+            System.out.println("Failures (" + failed + "):");
             Files.createDirectories(reports);
             String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                 + "<testsuite name=\"JUnit Jupiter\" hostname=\"fixture-host\" time=\"0.1\">\n" + cases + "</testsuite>\n";
             Files.write(reports.resolve("TEST-junit-jupiter.xml"), xml.getBytes(StandardCharsets.UTF_8));
             System.exit(failed > 0 ? 1 : 0);
+        }
+
+        private static String escape(String text) {
+            return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
         }
 
         private static String trace(Throwable error, String name) {
@@ -202,4 +214,20 @@ fn ignored_failures_and_filters_pass_check_like_gradle() {
     let unchanged = summary(dir.path(), &["check"]);
     let missing = summary(dir.path(), &["test", "--tests", "Missing", "--rerun"]);
     assert_fixture_snapshot!(&fixture, [checked, xml, unchanged, missing].join("\n"));
+}
+
+#[test]
+fn test_events_and_summary_reach_the_console_like_gradle() {
+    let fixture = format!("--- build.toml\nplugins = [\"java\"]\n{CALCULATOR}");
+    let dir = unpack(&fixture).expect("fixture unpacks");
+    let (build, current) = load(dir.path(), StartParameter::default()).expect("build loads");
+    let plan = plan(&build, current, &["test"], &[] as &[&str]).expect("plan builds");
+    let options = Options {
+        log_level: LogLevel::Lifecycle,
+        ..OPTIONS
+    };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    execute_to(&build, &plan, options, (&mut out, &mut err)).expect("history is writable");
+    let [out, err] = [out, err].map(|bytes| normalized(dir.path(), &String::from_utf8_lossy(&bytes)));
+    assert_fixture_snapshot!(&fixture, format!("--- stdout\n{out}\n--- stderr\n{err}"));
 }

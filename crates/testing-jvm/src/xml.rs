@@ -7,8 +7,8 @@ use std::{
 use humantime::{format_rfc3339_millis, format_rfc3339_seconds};
 
 use super::{
-    config::{LINE_SEPARATOR, STDERR, STDOUT, XML_INDENT},
-    results::{Case, Outcome, Tally},
+    config::{LINE_SEPARATOR, XML_INDENT},
+    results::{Case, Outcome, Output, Tally},
 };
 
 pub fn suite(out: &mut impl Write, first: Case<'_, '_>, started: SystemTime) -> io::Result<()> {
@@ -30,14 +30,15 @@ pub fn suite(out: &mut impl Write, first: Case<'_, '_>, started: SystemTime) -> 
         seconds(tally.millis())
     )?;
     first.class_cases().try_for_each(|case| testcase(out, case))?;
-    [STDOUT, STDERR].into_iter().try_for_each(|stream| {
-        write!(out, "{LINE_SEPARATOR}{XML_INDENT}<{stream}>")?;
+    [Output::Out, Output::Err].into_iter().try_for_each(|stream| {
+        let tag = stream.tag();
+        write!(out, "{LINE_SEPARATOR}{XML_INDENT}<{tag}>")?;
         let mut cdata = Cdata::open(out)?;
         first
             .class_cases()
             .flat_map(|case| case.output(stream))
             .try_for_each(|text| cdata.write(out, text))?;
-        write!(out, "]]></{stream}>")
+        write!(out, "]]></{tag}>")
     })?;
     write!(out, "{LINE_SEPARATOR}</testsuite>{LINE_SEPARATOR}")
 }
@@ -111,8 +112,8 @@ struct Escaped<'w, W> {
 }
 
 impl<W: Write> fmt::Write for Escaped<'_, W> {
-    fn write_str(&mut self, text: &str) -> fmt::Result {
-        self.result = text.chars().try_for_each(|character| match character {
+    fn write_str(&mut self, part: &str) -> fmt::Result {
+        self.result = part.chars().try_for_each(|character| match character {
             '\t' => self.out.write_all(b"&#9;"),
             '\n' => self.out.write_all(b"&#10;"),
             '\r' => self.out.write_all(b"&#13;"),

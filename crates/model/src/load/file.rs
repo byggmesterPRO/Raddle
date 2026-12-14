@@ -12,7 +12,7 @@ pub use split::{Invalid, UnknownProperty, split};
 use application::Launching;
 use notation::{FileNotation, Notations, files};
 use split::OptionsFile;
-use testing::{ReportsFile, Testing};
+use testing::{FilterFile, ReportsFile, Testing};
 
 use std::{collections::BTreeMap, time::Duration};
 
@@ -24,7 +24,7 @@ use toml::Spanned;
 use super::{
     Action, Command, Compatibility, Compile, ConfigurationId, Convention, FilePattern, FileSource, Javadoc, Launch,
     LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation, Repository, Scope,
-    StartScripts, TaskId, TaskSpec, Test, TestFilter, config,
+    StartScripts, TaskId, TaskSpec, Test, config,
     dependencies::{
         AttributesSchemaFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile, JavaFile,
         LockingFile, ModuleFile, RepositoryFile, TransformFile,
@@ -132,7 +132,7 @@ pub struct TaskFile {
     output_directory: Option<String>,
     test_classes_dirs: Notations,
     reports: Option<ReportsFile>,
-    filter: Option<TestFilter>,
+    filter: Option<FilterFile>,
     ignore_failures: Option<bool>,
     #[serde(default)]
     inputs: Vec<FileNotation<FilePattern>>,

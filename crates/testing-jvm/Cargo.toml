@@ -7,7 +7,6 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-raddle-model.workspace = true
 humantime.workspace = true
 roxmltree.workspace = true
 thiserror.workspace = true

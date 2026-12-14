@@ -1,6 +1,5 @@
-use std::{error::Error, fs, path::Path, time::UNIX_EPOCH};
+use std::{error::Error, fs, iter, path::Path, time::UNIX_EPOCH};
 
-use raddle_model::TestFilter;
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
 use raddle_testing_jvm::{Filter, Launched, failures, launcher, summary, verdict, write};
 
@@ -18,13 +17,10 @@ const CLASSES: &str = indoc! {"
 fn launcher_selects_classes_and_methods_like_gradle() {
     let dir = unpack(CLASSES).expect("fixture unpacks");
     let classes = [dir.path().join("classes")];
-    let filter = TestFilter {
-        exclude_tests_matching: vec!["*Slow*".to_owned()],
-        ..TestFilter::default()
-    };
+    let excludes = ["*Slow*".to_owned()];
     let runs = [&[][..], &["CalculatorTest.adds", "*divides"][..], &["other.*"][..]].map(|command_line| {
         let mut arguments = Vec::new();
-        let selected = launcher(&classes, Filter::new(&filter, command_line), Path::new("reports"), |argument| {
+        let selected = launcher(&classes, Filter::new((&[], &excludes), command_line), Path::new("reports"), |argument| {
             arguments.push(argument.to_string());
             Ok(())
         })
@@ -114,9 +110,8 @@ fn results_are_logged_and_written_like_gradle() {
         .collect::<Vec<_>>();
     written.sort_unstable();
     let read = |path: &Path| fs::read_to_string(path).expect("report reads").replace("\r\n", "\n");
-    let filter = TestFilter::default();
     let verdicts = [false, true].map(|ignore| {
-        match verdict(&results, Filter::new(&filter, &[]), &html, ignore) {
+        match verdict(&results, Filter::new((&[], &[]), &[]), &html, ignore) {
             Ok(Some(warning)) => format!("warned: {warning}"),
             Ok(None) => "passed".to_owned(),
             Err(error) => format!("failed: {error}"),
@@ -125,11 +120,14 @@ fn results_are_logged_and_written_like_gradle() {
     let empty = Launched::default();
     let nothing = empty.parse().expect("no results parse");
     let commands = ["Missing"];
-    let unmatched = [Filter::new(&filter, &[]), Filter::new(&filter, &commands)].map(|filter| {
+    let unmatched = [Filter::new((&[], &[]), &[]), Filter::new((&[], &[]), &commands)].map(|filter| {
         verdict(&nothing, filter, &html, false).map_or_else(|error| error.to_string(), |_| String::new())
     });
     let unavailable = Launched::read(&dir.path().join("missing")).map_or_else(
-        |error| format!("{error}\n> {}", error.source().map(ToString::to_string).unwrap_or_default()),
+        |error| {
+            let causes = iter::successors(error.source(), |&cause| cause.source());
+            causes.fold(error.to_string(), |text, cause| format!("{text}\n> {cause}"))
+        },
         |_| String::new(),
     );
     let root = dir.path().to_string_lossy().replace('\\', "/");

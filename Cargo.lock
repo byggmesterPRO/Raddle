@@ -2432,7 +2432,6 @@ version = "0.1.0"
 dependencies = [
  "humantime",
  "insta",
- "raddle-model",
  "raddle-testing",
  "roxmltree",
  "thiserror",

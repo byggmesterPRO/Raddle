@@ -7,7 +7,7 @@ use raddle_model::{Action, Build, Path as TaskPath, TaskSpec};
 use raddle_plan::NodeId;
 
 use super::{
-    ActionError, Exited, Outcome, TaskFailure, cache, fingerprint,
+    ActionError, Exited, LogLevel, Outcome, TaskFailure, cache, fingerprint,
     history::{Entry, Files, Record},
     job::{Done, Execution, Job, Shared, spawn},
     jvm::{javac, javadoc, launch, scripts, test},
@@ -137,7 +137,7 @@ fn stale(run: &TaskRun, inputs: Hash, rerun: bool, shared: Shared<'_, '_>) -> Re
         Action::Exec(command) => spawn(
             (Process::from(command), command),
             dir,
-            (spec.timeout(), run.node),
+            (spec.timeout(), run.node, LogLevel::Quiet),
             shared,
             |code| {
                 ActionError::Exit(Exited {
@@ -167,7 +167,7 @@ fn stale(run: &TaskRun, inputs: Hash, rerun: bool, shared: Shared<'_, '_>) -> Re
             spawn(
                 (process, &javac.display()),
                 dir,
-                (spec.timeout(), run.node),
+                (spec.timeout(), run.node, LogLevel::Quiet),
                 shared,
                 |code| ActionError::Compilation { code },
             )?
@@ -176,7 +176,7 @@ fn stale(run: &TaskRun, inputs: Hash, rerun: bool, shared: Shared<'_, '_>) -> Re
             let (process, executable, options) =
                 javadoc::command((build, session), dir, task.name().unwrap_or_default(), javadoc)?;
             let program = executable.display();
-            spawn((process, &program), dir, (spec.timeout(), run.node), shared, |code| {
+            spawn((process, &program), dir, (spec.timeout(), run.node, LogLevel::Quiet), shared, |code| {
                 ActionError::Javadoc {
                     options,
                     exit: Exited {
@@ -189,7 +189,7 @@ fn stale(run: &TaskRun, inputs: Hash, rerun: bool, shared: Shared<'_, '_>) -> Re
         Action::JavaExec(java, args) => {
             let (process, executable) = launch::command((build, session), dir, java, args)?;
             let program = executable.display();
-            spawn((process, &program), dir, (spec.timeout(), run.node), shared, |code| {
+            spawn((process, &program), dir, (spec.timeout(), run.node, LogLevel::Quiet), shared, |code| {
                 ActionError::Exit(Exited {
                     program: program.to_string(),
                     code,

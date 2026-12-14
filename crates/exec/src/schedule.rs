@@ -1,4 +1,5 @@
 use std::{
+    io::Write,
     panic::{self, AssertUnwindSafe},
     path::Path,
     thread,
@@ -29,7 +30,7 @@ pub type Records = TiVec<NodeId, Entry>;
 pub fn run<'a>(
     build: &'a Build,
     plan: &ExecutionPlan,
-    options: Options<'_>,
+    (options, (out, err)): (Options<'_>, (&mut dyn Write, &mut dyn Write)),
     history: &Tasks,
     (files, session): (&Mutex<Files>, &Session),
     state: &Path,
@@ -37,7 +38,8 @@ pub fn run<'a>(
     let (jobs, queue) = crossbeam_channel::unbounded::<Job>();
     let (messages, inbox) = crossbeam_channel::unbounded::<Message<'a>>();
     let (recycle, recycled) = crossbeam_channel::bounded::<Vec<u8>>(RECYCLED);
-    let mut scheduler = Scheduler::new(build, plan, options, history, recycle);
+    let console = Console::new((out, err), options.log_level, plan.nodes().count(), recycle);
+    let mut scheduler = Scheduler::new(build, plan, options, history, console);
     thread::scope(|scope| {
         let shared = Shared {
             messages: &messages,
@@ -46,7 +48,6 @@ pub fn run<'a>(
             session,
             cache: options.build_cache,
             state,
-            level: options.log_level,
         };
         let queue = &queue;
         (0..options.workers.get()).for_each(|_| {
@@ -74,7 +75,7 @@ pub fn run<'a>(
     scheduler.into_results()
 }
 
-struct Scheduler<'a, 'p> {
+struct Scheduler<'a, 'p, 'w> {
     build: &'a Build,
     plan: &'p ExecutionPlan<'p>,
     options: Options<'p>,
@@ -85,18 +86,17 @@ struct Scheduler<'a, 'p> {
     running: usize,
     aborted: bool,
     summary: Summary<'a>,
-    console: Console,
+    console: Console<'w>,
 }
 
-impl<'a: 'p, 'p> Scheduler<'a, 'p> {
+impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
     fn new(
         build: &'a Build,
         plan: &'p ExecutionPlan<'p>,
         options: Options<'p>,
         history: &'p Tasks<'p>,
-        recycle: Sender<Vec<u8>>,
+        console: Console<'w>,
     ) -> Self {
-        let nodes = plan.nodes().count();
         Self {
             build,
             plan,
@@ -108,7 +108,7 @@ impl<'a: 'p, 'p> Scheduler<'a, 'p> {
             running: 0,
             aborted: false,
             summary: Summary::default(),
-            console: Console::new(options.log_level, nodes, recycle),
+            console,
         }
     }
 
@@ -232,7 +232,7 @@ impl<'a: 'p, 'p> Scheduler<'a, 'p> {
     }
 
     fn output(&mut self, chunk: Chunk) {
-        let task = self.build.tasks().path(self.plan.tasks()[chunk.node]);
+        let task = self.build.tasks().path(self.plan.tasks()[chunk.node()]);
         self.console.output(chunk, task, self.running == 1);
     }
 

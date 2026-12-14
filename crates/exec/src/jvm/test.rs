@@ -2,7 +2,6 @@ use std::{
     fmt::{self, Write as _},
     fs::{self, File},
     io::{self, BufWriter, ErrorKind, Write},
-    mem,
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
@@ -13,7 +12,7 @@ use raddle_plan::NodeId;
 use raddle_testing_jvm::{self as testing, Filter, Launched};
 
 use super::{
-    ActionError, Exited, LogLevel, Shared,
+    ActionError, Exited, LogLevel, Shared, Stream,
     config::{
         CLASSPATH_FLAG, CLASSPATH_SEPARATOR, QUOTED_CHARACTER, TEMPORARY_DIRECTORY, TEST_ARGUMENTS_FILE,
         TEST_REPORTS_DIRECTORY,
@@ -28,8 +27,8 @@ pub fn run(
     (timeout, node): (Option<Duration>, NodeId),
     shared: Shared<'_, '_>,
 ) -> Result<bool, ActionError> {
-    let filter = Filter::new(&test.filter, tests);
-    let [junit, html] = test.reports.each_ref().map(|report| dir.join(report.as_ref()));
+    let filter = Filter::new((test.includes(), test.excludes()), tests);
+    let [junit, html] = test.reports().each_ref().map(|report| dir.join(report.as_ref()));
     let temporary = dir.join(TEMPORARY_DIRECTORY).join(task);
     let reports = temporary.join(TEST_REPORTS_DIRECTORY);
     if let Err(source) = fs::remove_dir_all(&reports)
@@ -37,8 +36,8 @@ pub fn run(
     {
         return Err(ActionError::Delete { path: reports, source });
     }
-    let classes = entries(fingerprint::roots((build, session), dir, &test.classes)?)?;
-    let classpath = entries(fingerprint::roots((build, session), dir, &test.classpath)?)?;
+    let classes = entries(fingerprint::roots((build, session), dir, test.classes())?)?;
+    let classpath = entries(fingerprint::roots((build, session), dir, test.classpath())?)?;
     let file = temporary.join(TEST_ARGUMENTS_FILE);
     let started = SystemTime::now();
     let selected = match arguments(&file, (&classes, &classpath), filter, &reports) {
@@ -50,7 +49,7 @@ pub fn run(
     } else {
         let java = toolchain(build)?.tool(JavaTool::Java);
         let program = java.display();
-        let exit = spawn((launched(&java, &file), &program), dir, (timeout, node), shared, |code| {
+        let exit = spawn((launched(&java, &file), &program), dir, (timeout, node, LogLevel::Info), shared, |code| {
             ActionError::Exit(Exited {
                 program: program.to_string(),
                 code,
@@ -65,10 +64,10 @@ pub fn run(
     };
     let results = reported.parse()?;
     testing::write(&results, (&junit, &html), started)?;
-    shared.log(node, LogLevel::Lifecycle, testing::failures(&results));
-    shared.log(node, LogLevel::Quiet, testing::summary(&results));
-    if let Some(warning) = testing::verdict(&results, filter, &html, test.ignore_failures)? {
-        shared.log(node, LogLevel::Warn, format_args!("{warning}\n"));
+    shared.log(node, (Stream::Out, LogLevel::Lifecycle), testing::failures(&results));
+    shared.log(node, (Stream::Err, LogLevel::Quiet), testing::summary(&results));
+    if let Some(warning) = testing::verdict(&results, filter, &html, test.ignores_failures())? {
+        shared.log(node, (Stream::Out, LogLevel::Warn), format_args!("{warning}\n"));
     }
     Ok(true)
 }
@@ -80,38 +79,23 @@ fn arguments(
     reports: &Path,
 ) -> io::Result<usize> {
     file.parent().map_or(Ok(()), fs::create_dir_all)?;
-    let mut written = Arguments {
-        out: BufWriter::new(File::create(file)?),
-        text: String::new(),
-    };
-    written.write(format_args!("{CLASSPATH_FLAG}"))?;
-    written.write(format_args!("{}", Joined(classpath)))?;
-    let selected = testing::launcher(classes, filter, reports, |argument| written.write(argument))?;
-    written.out.flush().map(|()| selected)
+    let (mut out, mut text) = (BufWriter::new(File::create(file)?), String::new());
+    argument(&mut out, &mut text, format_args!("{CLASSPATH_FLAG}"))?;
+    argument(&mut out, &mut text, format_args!("{}", Joined(classpath)))?;
+    let selected = testing::launcher(classes, filter, reports, |next| argument(&mut out, &mut text, next))?;
+    out.flush().map(|()| selected)
 }
 
-struct Arguments<W> {
-    out: W,
-    text: String,
-}
-
-impl<W: Write> Arguments<W> {
-    fn write(&mut self, argument: fmt::Arguments<'_>) -> io::Result<()> {
-        let mut text = mem::take(&mut self.text);
-        text.clear();
-        text.write_fmt(argument).map_err(io::Error::other)?;
-        let quoted = text.is_empty()
-            || text.contains(|character: char| character.is_whitespace() || character == QUOTED_CHARACTER);
-        let quote: &[u8] = if quoted { b"\"" } else { b"" };
-        let written = self
-            .out
-            .write_all(quote)
-            .and_then(|()| escaped(&mut self.out, &text))
-            .and_then(|()| self.out.write_all(quote))
-            .and_then(|()| self.out.write_all(b"\n"));
-        self.text = text;
-        written
-    }
+fn argument(out: &mut impl Write, text: &mut String, value: fmt::Arguments<'_>) -> io::Result<()> {
+    text.clear();
+    text.write_fmt(value).map_err(io::Error::other)?;
+    let quoted =
+        text.is_empty() || text.contains(|character: char| character.is_whitespace() || character == QUOTED_CHARACTER);
+    let quote: &[u8] = if quoted { b"\"" } else { b"" };
+    out.write_all(quote)?;
+    escaped(out, text)?;
+    out.write_all(quote)?;
+    out.write_all(b"\n")
 }
 
 struct Joined<'p>(&'p [PathBuf]);

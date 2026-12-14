@@ -2,9 +2,9 @@ use std::fmt::{self, Display, Formatter};
 
 use super::{
     config::{
-        CAUSE_PREFIX, CAUSE_SEPARATOR, EVENT_INDENT, FRAME_PREFIX, MODULE_SEPARATOR, NATIVE_LINE, NATIVE_METHOD,
-        NESTED_SEPARATOR, NO_FILE, PACKAGE_SEPARATOR, PATH_SEPARATOR, SHARED_PREFIX, SHARED_SUFFIX, UNKNOWN_LINE,
-        UNKNOWN_SOURCE,
+        CAUSE_PREFIX, CAUSE_SEPARATOR, EVENT_INDENT, FAILED, FRAME_PREFIX, LOCATION_PREFIX, MODULE_SEPARATOR,
+        NATIVE_LINE, NATIVE_METHOD, NESTED_SEPARATOR, NO_FILE, PACKAGE_SEPARATOR, PATH_SEPARATOR, SHARED_PREFIX,
+        SHARED_SUFFIX, UNKNOWN_LINE, UNKNOWN_SOURCE,
     },
     results::{Outcome, Results},
 };
@@ -16,13 +16,14 @@ pub fn failures<'r>(results: &'r Results<'_>) -> impl Display + 'r {
             let Outcome::Failed(failure) = case.outcome() else {
                 return Ok(());
             };
-            let class = case.class();
-            writeln!(f, "\n{} > {} FAILED", Nested(class), case.name())?;
-            failure
-                .trace()
+            let (class, trace) = (case.class(), failure.trace());
+            writeln!(f, "\n{}{PATH_SEPARATOR}{} {FAILED}", Nested(class), case.name())?;
+            let mut end = 0;
+            trace
                 .split(CAUSE_SEPARATOR)
                 .enumerate()
                 .try_for_each(|(index, section)| {
+                    end += section.len() + if index == 0 { 0 } else { CAUSE_SEPARATOR.len() };
                     let header = section.lines().next().unwrap_or_default();
                     let kind = if index == 0 {
                         failure.kind()
@@ -32,7 +33,7 @@ pub fn failures<'r>(results: &'r Results<'_>) -> impl Display + 'r {
                     let cause = if index == 0 { "" } else { CAUSE_PREFIX };
                     let width = EVENT_INDENT * (index + 1);
                     write!(f, "{:width$}{cause}{kind}", "")?;
-                    location(failure.trace(), index, class).map_or(Ok(()), |frame| write!(f, " at {frame}"))?;
+                    location(&trace[..end], class).map_or(Ok(()), |frame| write!(f, "{LOCATION_PREFIX}{frame}"))?;
                     writeln!(f)
                 })
         })
@@ -110,10 +111,9 @@ impl<'t> Frame<'t> {
     }
 }
 
-fn location<'t>(trace: &'t str, section: usize, class: &str) -> Option<Frame<'t>> {
+fn location<'t>(sections: &'t str, class: &str) -> Option<Frame<'t>> {
     let (mut first, mut window) = (None, None);
-    for index in (0..=section).rev() {
-        let piece = trace.split(CAUSE_SEPARATOR).nth(index)?;
+    for piece in sections.rsplit(CAUSE_SEPARATOR) {
         let shared = piece
             .lines()
             .find_map(|line| line.strip_prefix(SHARED_PREFIX)?.trim_end().strip_suffix(SHARED_SUFFIX))

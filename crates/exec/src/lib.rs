@@ -12,7 +12,12 @@ mod outcome;
 mod readiness;
 mod schedule;
 
-use std::{borrow::Cow, num::NonZeroUsize, path::Path};
+use std::{
+    borrow::Cow,
+    io::{self, Write},
+    num::NonZeroUsize,
+    path::Path,
+};
 
 use parking_lot::Mutex;
 use raddle_model::{Build, Projects};
@@ -40,12 +45,21 @@ pub fn execute<'a>(
     plan: &ExecutionPlan<'_>,
     options: Options<'_>,
 ) -> Result<Summary<'a>, HistoryError> {
+    execute_to(build, plan, options, (&mut io::stdout(), &mut io::stderr()))
+}
+
+pub fn execute_to<'a>(
+    build: &'a Build,
+    plan: &ExecutionPlan<'_>,
+    options: Options<'_>,
+    streams: (&mut dyn Write, &mut dyn Write),
+) -> Result<Summary<'a>, HistoryError> {
     let root = build.projects().dir(Projects::ROOT);
     let (History { mut tasks, files }, reset) = history::load(root)?;
     let files = Mutex::new(files);
     let session = raddle_deps::Session::default();
     let state = root.join(STATE_DIR);
-    let (summary, records) = schedule::run(build, plan, options, &tasks, (&files, &session), &state);
+    let (summary, records) = schedule::run(build, plan, (options, streams), &tasks, (&files, &session), &state);
     let path = |task| AsRef::<str>::as_ref(build.tasks().path(task));
     let mut saved = build
         .tasks()
@@ -76,7 +90,8 @@ pub fn execute<'a>(
 }
 
 pub fn dry_run(build: &Build, plan: &ExecutionPlan<'_>, level: LogLevel) {
-    let mut console = Console::new(level, 0, crossbeam_channel::bounded(0).0);
+    let (mut out, mut err) = (io::stdout(), io::stderr());
+    let mut console = Console::new((&mut out, &mut err), level, 0, crossbeam_channel::bounded(0).0);
     plan.tasks()
         .iter()
         .for_each(|&task| console.skipped(build.tasks().path(task)));

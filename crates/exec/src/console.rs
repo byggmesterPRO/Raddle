@@ -37,14 +37,24 @@ pub enum Stream {
 }
 
 pub struct Chunk {
-    pub(super) node: NodeId,
+    node: NodeId,
     stream: Stream,
+    level: LogLevel,
     bytes: Vec<u8>,
 }
 
 impl Chunk {
-    pub(super) const fn new(node: NodeId, stream: Stream, bytes: Vec<u8>) -> Self {
-        Self { node, stream, bytes }
+    pub(super) const fn new(node: NodeId, (stream, level): (Stream, LogLevel), bytes: Vec<u8>) -> Self {
+        Self {
+            node,
+            stream,
+            level,
+            bytes,
+        }
+    }
+
+    pub(super) const fn node(&self) -> NodeId {
+        self.node
     }
 }
 
@@ -77,7 +87,9 @@ impl fmt::Display for Skipping<'_> {
     }
 }
 
-pub struct Console {
+pub struct Console<'w> {
+    out: &'w mut dyn Write,
+    err: &'w mut dyn Write,
     level: LogLevel,
     closed: bool,
     separate: bool,
@@ -87,9 +99,16 @@ pub struct Console {
     recycle: Sender<Vec<u8>>,
 }
 
-impl Console {
-    pub fn new(level: LogLevel, nodes: usize, recycle: Sender<Vec<u8>>) -> Self {
+impl<'w> Console<'w> {
+    pub fn new(
+        (out, err): (&'w mut dyn Write, &'w mut dyn Write),
+        level: LogLevel,
+        nodes: usize,
+        recycle: Sender<Vec<u8>>,
+    ) -> Self {
         Self {
+            out,
+            err,
             level,
             closed: false,
             separate: false,
@@ -101,6 +120,10 @@ impl Console {
     }
 
     pub fn output(&mut self, chunk: Chunk, task: &Path, solo: bool) {
+        if !self.level.shows(chunk.level) {
+            self.recycle.try_send(chunk.bytes).unwrap_or_else(drop);
+            return;
+        }
         let node = chunk.node;
         if self.owner == Some(node) || (self.owner.is_none() && solo) {
             self.owner = Some(node);
@@ -124,13 +147,13 @@ impl Console {
 
     pub fn warn(&mut self, message: fmt::Arguments<'_>) {
         if self.level.shows(LogLevel::Lifecycle) {
-            self.attempt(|| writeln!(io::stdout().lock(), "{message}"));
+            self.attempt(Stream::Out, |out| writeln!(out, "{message}"));
         }
     }
 
     pub fn skipped(&mut self, task: &Path) {
         if self.level.shows(LogLevel::Lifecycle) {
-            self.attempt(|| writeln!(io::stdout().lock(), "{task} {}", Outcome::Skipped));
+            self.attempt(Stream::Out, |out| writeln!(out, "{task} {}", Outcome::Skipped));
         }
     }
 
@@ -144,7 +167,7 @@ impl Console {
         }
         self.flush(node);
         if let Some(report) = report {
-            self.attempt(|| write!(io::stdout().lock(), "{report}"));
+            self.attempt(Stream::Out, |out| write!(out, "{report}"));
         }
     }
 
@@ -153,7 +176,7 @@ impl Console {
             return false;
         }
         let spacer = if self.separate || content { "\n" } else { "" };
-        self.attempt(|| writeln!(io::stdout().lock(), "{spacer}{}", Header { task, outcome }));
+        self.attempt(Stream::Out, |out| writeln!(out, "{spacer}{}", Header { task, outcome }));
         true
     }
 
@@ -164,16 +187,17 @@ impl Console {
     }
 
     fn write(&mut self, chunk: Chunk) {
-        self.attempt(|| match chunk.stream {
-            Stream::Out => io::stdout().lock().write_all(&chunk.bytes),
-            Stream::Err => io::stderr().lock().write_all(&chunk.bytes),
-        });
+        self.attempt(chunk.stream, |out| out.write_all(&chunk.bytes));
         self.recycle.try_send(chunk.bytes).unwrap_or_else(drop);
     }
 
-    fn attempt(&mut self, write: impl FnOnce() -> io::Result<()>) {
+    fn attempt(&mut self, stream: Stream, write: impl FnOnce(&mut dyn Write) -> io::Result<()>) {
         if !self.closed {
-            self.closed = write().is_err();
+            let target: &mut dyn Write = match stream {
+                Stream::Out => &mut *self.out,
+                Stream::Err => &mut *self.err,
+            };
+            self.closed = write(target).is_err();
         }
     }
 }
