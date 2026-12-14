@@ -1,18 +1,16 @@
 use std::{
     fmt,
     io::{self, Write},
+    mem,
 };
 
 use super::{
+    config::{CURSOR_UP, ERASE_AREA},
+    event::{Event, Line, Target},
     logging::{ConsoleOutput, LogLevel},
+    progress::Progress,
     style::{Painted, Palette, Style},
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Target {
-    Out,
-    Err,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status<S> {
@@ -24,6 +22,7 @@ pub enum Status<S> {
 pub struct Sink<'s> {
     writer: &'s mut dyn Write,
     palette: Palette,
+    debug: Option<(Event, &'s mut Line)>,
 }
 
 impl Sink<'_> {
@@ -35,7 +34,17 @@ impl Sink<'_> {
 
 impl Write for Sink<'_> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.writer.write(bytes)
+        let Self { writer, debug, .. } = self;
+        let Some((event, line)) = debug else {
+            return writer.write(bytes);
+        };
+        bytes.split_inclusive(|&byte| byte == b'\n').try_for_each(|text| {
+            event.start(line, &mut **writer)?;
+            writer.write_all(text)?;
+            line.ended(text.ends_with(b"\n"));
+            Ok::<_, io::Error>(())
+        })?;
+        Ok(bytes.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -43,14 +52,21 @@ impl Write for Sink<'_> {
     }
 }
 
+struct Stream<'w> {
+    writer: &'w mut dyn Write,
+    palette: Palette,
+    line: Line,
+}
+
 pub struct Output<'w> {
     level: LogLevel,
     verbose: bool,
+    area: usize,
     separate: bool,
     terminals: (bool, bool),
     colors: bool,
-    out: Sink<'w>,
-    err: Option<Sink<'w>>,
+    out: Stream<'w>,
+    err: Option<Stream<'w>>,
 }
 
 impl<'w> Output<'w> {
@@ -60,13 +76,15 @@ impl<'w> Output<'w> {
         terminals: (bool, bool),
         colors: bool,
     ) -> Self {
-        let sink = |writer| Sink {
+        let sink = |writer| Stream {
             writer,
             palette: Palette::Plain,
+            line: Line::FRESH,
         };
         let mut output = Self {
             level,
             verbose: true,
+            area: 0,
             separate: false,
             terminals,
             colors,
@@ -108,19 +126,47 @@ impl<'w> Output<'w> {
         self.verbose
     }
 
-    pub fn sink(&mut self, target: Target) -> Sink<'_> {
-        let sink = match (target, &mut self.err) {
+    pub fn draw<L: fmt::Display + Copy + PartialEq>(&mut self, progress: &Progress<L>) -> io::Result<()> {
+        let live = self.terminals.0 && !self.verbose && self.out.palette != Palette::Plain;
+        if !live {
+            return Ok(());
+        }
+        self.erase()?;
+        if progress.rows() == 0 {
+            return self.out.writer.flush();
+        }
+        let area = progress.render(self.out.palette, cfg!(not(windows)));
+        write!(self.out.writer, "{area}")?;
+        self.area = progress.rows();
+        self.out.writer.flush()
+    }
+
+    fn erase(&mut self) -> io::Result<()> {
+        let rows = mem::take(&mut self.area);
+        if rows == 0 {
+            return Ok(());
+        }
+        let (up, lines) = CURSOR_UP;
+        write!(self.out.writer, "{up}{rows}{lines}{ERASE_AREA}")
+    }
+
+    pub fn sink(&mut self, event: Event) -> Sink<'_> {
+        self.erase().unwrap_or_else(drop);
+        let debug = self.level == LogLevel::Debug;
+        let stream = match (event.target(), &mut self.err) {
             (Target::Err, Some(err)) => err,
             _ => &mut self.out,
         };
         Sink {
-            writer: &mut *sink.writer,
-            palette: sink.palette,
+            writer: &mut *stream.writer,
+            palette: stream.palette,
+            debug: debug.then_some((event, &mut stream.line)),
         }
     }
 
     pub fn header(
         &mut self,
+        event: Event,
         description: impl fmt::Display,
         status: Status<impl fmt::Display>,
         content: bool,
@@ -132,7 +178,7 @@ impl<'w> Output<'w> {
             Status::Outcome(status) => (Style::Header, Style::Info, Some(status)),
             Status::Failed(status) => (Style::FailureHeader, Style::Failure, Some(status)),
         };
-        let mut out = self.sink(Target::Out);
+        let mut out = self.sink(event);
         write!(out, "{spacer}{}", out.paint(title, format_args!("> {description}")))?;
         if let Some(status) = status {
             write!(out, "{}", out.paint(state, format_args!(" {status}")))?;
@@ -140,9 +186,9 @@ impl<'w> Output<'w> {
         writeln!(out)
     }
 
-    pub fn emit(&mut self, target: Target, bytes: &[u8]) -> io::Result<()> {
+    pub fn emit(&mut self, event: Event, bytes: &[u8]) -> io::Result<()> {
         self.separate = true;
-        self.sink(target).write_all(bytes)
+        self.sink(event).write_all(bytes)
     }
 }
 
@@ -150,16 +196,16 @@ impl<'w> Output<'w> {
 mod tests {
     use std::io::Write;
 
-    use super::{ConsoleOutput, LogLevel, Output, Status, Target};
+    use super::{ConsoleOutput, Event, LogLevel, Output, Status};
 
     fn render(console: ConsoleOutput, terminals: (bool, bool), colors: bool) -> (String, String, bool) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let mut output = Output::new((LogLevel::Lifecycle, console), (&mut out, &mut err), terminals, colors);
         let verbose = output.is_verbose();
         output
-            .header("Task :a", Status::Failed("FAILED"), false)
-            .and_then(|()| writeln!(output.sink(Target::Err), "error"))
-            .and_then(|()| output.header("Task :b", Status::<&str>::Plain, true))
+            .header(Event::HEADER, "Task :a", Status::Failed("FAILED"), false)
+            .and_then(|()| writeln!(output.sink(Event::STDERR), "error"))
+            .and_then(|()| output.header(Event::HEADER, "Task :b", Status::<&str>::Plain, true))
             .expect("output is writable");
         let text = |bytes: Vec<u8>| String::from_utf8_lossy(&bytes).into_owned();
         (text(out), text(err), verbose)
@@ -191,5 +237,51 @@ mod tests {
         assert_eq!((terminal.0 == rich.0, terminal.2), (true, false));
         assert_eq!((stderr.0 == plain.0, stderr.2), (true, true));
         assert_eq!(uncolored.0, "\x1b[1m> Task :a\x1b[m FAILED\n\n\x1b[1m> Task :b\x1b[m\n");
+    }
+
+    #[test]
+    fn debug_lines_are_stamped_like_gradles_renderer() {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let mut output = Output::new(
+            (LogLevel::Debug, ConsoleOutput::Plain),
+            (&mut out, &mut err),
+            (false, false),
+            true,
+        );
+        write!(output.sink(Event::BUILD), "Starting Build\nIncluded")
+            .and_then(|()| writeln!(output.sink(Event::BUILD), " projects"))
+            .and_then(|()| write!(output.sink(Event::EVALUATION), "Evaluating"))
+            .and_then(|()| output.header(Event::HEADER, "Task :a", Status::<&str>::Plain, false))
+            .expect("output is writable");
+        let text = String::from_utf8_lossy(&out);
+        let stamps = text
+            .lines()
+            .filter_map(|line| line.split_once(' '))
+            .map(|(stamp, rest)| (stamp.len(), stamp.ends_with("+0000"), rest));
+        assert_eq!(
+            stamps.collect::<Vec<_>>(),
+            [
+                (
+                    28,
+                    true,
+                    "[INFO] [org.gradle.internal.buildevents.BuildLogger] Starting Build"
+                ),
+                (
+                    28,
+                    true,
+                    "[INFO] [org.gradle.internal.buildevents.BuildLogger] Included projects"
+                ),
+                (
+                    28,
+                    true,
+                    "[INFO] [org.gradle.configuration.project.BuildScriptProcessor] Evaluating"
+                ),
+                (
+                    28,
+                    true,
+                    "[LIFECYCLE] [class org.gradle.internal.buildevents.TaskExecutionLogger] > Task :a"
+                ),
+            ]
+        );
     }
 }

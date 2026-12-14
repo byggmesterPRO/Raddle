@@ -5,6 +5,7 @@ description: "--- build.toml\n[tasks.clean]\ntype = \"Delete\"\ninto = \"out\"\n
 error: Could not set unknown property 'into' for task ':clean' of type raddle.Delete.
 current: :
 : (root project 'demo')
+:buildEnvironment
 :copy
 :dependencies
 :dependencyInsight

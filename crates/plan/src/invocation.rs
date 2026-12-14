@@ -8,6 +8,7 @@ use super::{
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Invocation<'a> {
+    BuildEnvironment,
     Dependencies {
         #[serde(borrow)]
         configuration: Option<&'a str>,
@@ -53,6 +54,7 @@ impl Invocation<'_> {
     #[must_use]
     pub const fn default_for(builtin: Builtin) -> Self {
         match builtin {
+            Builtin::BuildEnvironment => Self::BuildEnvironment,
             Builtin::Dependencies => Self::Dependencies { configuration: None },
             Builtin::DependencyInsight => Self::DependencyInsight {
                 configuration: None,
@@ -80,6 +82,7 @@ pub fn invocation<'t>(
             .map(|(_, value)| *value)
     };
     match builtin {
+        Builtin::BuildEnvironment => Ok(Invocation::BuildEnvironment),
         Builtin::Dependencies => Ok(Invocation::Dependencies {
             configuration: value(TaskOption::Configuration).flatten(),
         }),

@@ -6,12 +6,14 @@ current: :lib
 : (root project 'app')
 :lib (project ':lib')
 :lib:util (project ':lib:util')
+:buildEnvironment
 :dependencies
 :dependencyInsight
 :help
 :projects
 :properties
 :tasks
+:lib:buildEnvironment
 :lib:check
 :lib:compile DependsOn=:lib:check DependsOn=:lib:util:check DependsOn=:lib:util:compile
 :lib:dependencies
@@ -20,6 +22,7 @@ current: :lib
 :lib:projects
 :lib:properties
 :lib:tasks
+:lib:util:buildEnvironment
 :lib:util:check
 :lib:util:compile
 :lib:util:dependencies

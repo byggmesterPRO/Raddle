@@ -8,6 +8,7 @@ current: :
 :assembleDist DependsOn=:distTar DependsOn=:distZip
 :build DependsOn=:assemble DependsOn=:check
 :buildDependents DependsOn=:build
+:buildEnvironment
 :buildNeeded DependsOn=:build
 :check DependsOn=:test
 :classes DependsOn=:compileJava DependsOn=:processResources
@@ -16,6 +17,7 @@ current: :
 :cleanAssembleDist
 :cleanBuild
 :cleanBuildDependents
+:cleanBuildEnvironment
 :cleanBuildNeeded
 :cleanCheck
 :cleanClasses

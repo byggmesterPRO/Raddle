@@ -13,7 +13,7 @@ use std::{
 };
 
 use itertools::Itertools;
-use raddle_console::{LogLevel, Output, Target};
+use raddle_console::{Event, LogLevel, Output};
 use raddle_model::{Build, ProjectId, Projects, STATE_DIR};
 use raddle_plan::{ExecutionPlan, PlanError};
 use raddle_text::capitalized;
@@ -83,7 +83,7 @@ pub fn probe<'w>(
     let shown = output.shows(LogLevel::Lifecycle);
     let mut console = |message: fmt::Arguments<'_>| {
         if shown {
-            writeln!(output.sink(Target::Out), "{message}").map_err(CacheError::Console)
+            writeln!(output.sink(Event::CACHE), "{message}").map_err(CacheError::Console)
         } else {
             Ok(())
         }

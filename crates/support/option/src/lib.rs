@@ -194,6 +194,7 @@ fn argument<'t>(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, EnumIter)]
 pub enum Builtin {
+    BuildEnvironment,
     Dependencies,
     DependencyInsight,
     Help,
@@ -206,6 +207,7 @@ impl Builtin {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
+            Self::BuildEnvironment => "buildEnvironment",
             Self::Dependencies => "dependencies",
             Self::DependencyInsight => "dependencyInsight",
             Self::Help => "help",
@@ -218,6 +220,7 @@ impl Builtin {
     #[must_use]
     pub const fn options(self) -> &'static [TaskOption] {
         match self {
+            Self::BuildEnvironment | Self::Projects => &[TaskOption::Rerun],
             Self::Dependencies => &[TaskOption::Configuration, TaskOption::Rerun],
             Self::DependencyInsight => &[
                 TaskOption::AllVariants,
@@ -227,7 +230,6 @@ impl Builtin {
                 TaskOption::SinglePath,
             ],
             Self::Help => &[TaskOption::Task, TaskOption::Rerun],
-            Self::Projects => &[TaskOption::Rerun],
             Self::Properties => &[TaskOption::Property, TaskOption::Rerun],
             Self::Tasks => &[TaskOption::All, TaskOption::Rerun],
         }
@@ -236,7 +238,9 @@ impl Builtin {
     #[must_use]
     pub const fn caching_disabled(self) -> &'static str {
         match self {
-            Self::DependencyInsight | Self::Help => "Produces only non-cacheable console output",
+            Self::BuildEnvironment | Self::DependencyInsight | Self::Help => {
+                "Produces only non-cacheable console output"
+            }
             Self::Dependencies | Self::Projects | Self::Properties | Self::Tasks => "Not worth caching",
         }
     }
@@ -244,16 +248,17 @@ impl Builtin {
     #[must_use]
     pub const fn untracked(self) -> Option<&'static str> {
         match self {
-            Self::DependencyInsight | Self::Help => None,
             Self::Dependencies | Self::Projects | Self::Properties | Self::Tasks => {
                 Some("Uses the whole project state as an input")
             }
+            Self::BuildEnvironment | Self::DependencyInsight | Self::Help => None,
         }
     }
 
     #[must_use]
     pub const fn type_name(self) -> (&'static str, &'static str) {
         match self {
+            Self::BuildEnvironment => ("BuildEnvironmentReportTask", "raddle.BuildEnvironmentReportTask"),
             Self::Dependencies => ("DependencyReportTask", "raddle.DependencyReportTask"),
             Self::DependencyInsight => ("DependencyInsightReportTask", "raddle.DependencyInsightReportTask"),
             Self::Help => ("Help", "raddle.Help"),
@@ -266,6 +271,9 @@ impl Builtin {
     #[must_use]
     pub fn description(self, project: impl fmt::Display, has_children: bool) -> Cow<'static, str> {
         match (self, has_children) {
+            (Self::BuildEnvironment, _) => {
+                Cow::Owned(format!("Displays all buildscript dependencies declared in {project}."))
+            }
             (Self::Dependencies, _) => Cow::Owned(format!("Displays all dependencies declared in {project}.")),
             (Self::DependencyInsight, _) => {
                 Cow::Owned(format!("Displays the insight into a specific dependency in {project}."))

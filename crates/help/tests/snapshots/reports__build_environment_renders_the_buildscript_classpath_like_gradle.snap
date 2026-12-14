@@ -1,0 +1,25 @@
+---
+source: crates/help/tests/reports.rs
+description: "--- settings.toml\nname = \"demo\"\ninclude = [\"app\"]\n--- build.toml\n[buildscript]\nrepositories = [{ maven = \"tools\" }]\n[buildscript.dependencies]\nclasspath = [\"org.example:tool:2.0\", \"org.example:missing:1.0\"]\n--- app/build.toml\n--- tools/org/example/tool/2.0/tool-2.0.pom\n<project>\n  <groupId>org.example</groupId><artifactId>tool</artifactId><version>2.0</version>\n  <dependencies><dependency><groupId>org.example</groupId><artifactId>helper</artifactId><version>1.0</version></dependency></dependencies>\n</project>\n--- tools/org/example/tool/2.0/tool-2.0.jar\ntool\n--- tools/org/example/helper/1.0/helper-1.0.pom\n<project>\n  <groupId>org.example</groupId><artifactId>helper</artifactId><version>1.0</version>\n</project>\n--- tools/org/example/helper/1.0/helper-1.0.jar\nhelper\n"
+---
+
+------------------------------------------------------------
+Root project 'demo'
+------------------------------------------------------------
+
+classpath
++--- org.example:tool:2.0
+|    \--- org.example:helper:1.0
+\--- org.example:missing:1.0 FAILED
+
+A web-based, searchable dependency report is available by adding the --scan option.
+
+
+------------------------------------------------------------
+Project ':app'
+------------------------------------------------------------
+
+classpath
+No dependencies
+
+A web-based, searchable dependency report is available by adding the --scan option.

@@ -6,7 +6,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use raddle_console::{LogLevel, Target};
+use raddle_console::{Event, LogLevel};
 use raddle_deps::Session;
 use raddle_model::{Build, JavaTool, TaskId, Test};
 use raddle_plan::NodeId;
@@ -71,10 +71,18 @@ pub fn run(
     };
     let results = reported.parse()?;
     testing::write(&results, (&junit, &html), started)?;
-    shared.print(node, (Target::Out, LogLevel::Lifecycle), testing::failures(&results));
-    shared.print(node, (Target::Err, LogLevel::Quiet), testing::summary(&results));
+    shared.print(
+        node,
+        (Event::TEST_EVENT, LogLevel::Lifecycle),
+        testing::failures(&results),
+    );
+    shared.print(node, (Event::TEST_COUNT, LogLevel::Quiet), testing::summary(&results));
     if let Some(warning) = testing::verdict(&results, filter, &html, test.ignores_failures())? {
-        shared.print(node, (Target::Out, LogLevel::Warn), format_args!("{warning}\n"));
+        shared.print(
+            node,
+            (Event::task(LogLevel::Warn), LogLevel::Warn),
+            format_args!("{warning}\n"),
+        );
     }
     Ok(true)
 }

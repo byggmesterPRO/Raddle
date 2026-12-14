@@ -2279,6 +2279,8 @@ dependencies = [
 name = "raddle-console"
 version = "0.1.0"
 dependencies = [
+ "humantime",
+ "raddle-text",
  "strum",
 ]
 

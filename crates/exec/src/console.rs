@@ -8,7 +8,7 @@ use blake3::Hash;
 use crossbeam_channel::Sender;
 use fixedbitset::FixedBitSet;
 use itertools::Either;
-use raddle_console::{LogLevel, Output, Status, Target};
+use raddle_console::{Event, LogLevel, Output, Progress, Status};
 use raddle_model::{Path, Work};
 use raddle_plan::NodeId;
 use typed_index_collections::TiVec;
@@ -116,10 +116,15 @@ pub struct Console<'c, 'w> {
     announced: FixedBitSet,
     buffered: TiVec<NodeId, Vec<Chunk>>,
     recycle: Sender<Vec<u8>>,
+    progress: Progress<&'c Path>,
 }
 
 impl<'c, 'w> Console<'c, 'w> {
-    pub fn new(output: &'c mut Output<'w>, nodes: usize, recycle: Sender<Vec<u8>>) -> Self {
+    pub fn new(
+        output: &'c mut Output<'w>,
+        (nodes, tasks, workers): (usize, usize, usize),
+        recycle: Sender<Vec<u8>>,
+    ) -> Self {
         Self {
             output,
             closed: false,
@@ -127,7 +132,30 @@ impl<'c, 'w> Console<'c, 'w> {
             announced: FixedBitSet::with_capacity(nodes),
             buffered: (0..nodes).map(|_| Vec::new()).collect(),
             recycle,
+            progress: Progress::new(tasks, workers),
         }
+    }
+
+    pub fn start(&mut self, task: &'c Path) {
+        self.progress.start(task);
+        self.redraw();
+    }
+
+    pub fn redraw(&mut self) {
+        let Self {
+            output,
+            closed,
+            progress,
+            ..
+        } = self;
+        if !*closed {
+            *closed = output.draw(progress).is_err();
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.progress.close();
+        self.redraw();
     }
 
     pub fn output(&mut self, chunk: Chunk, task: &Path, solo: bool) {
@@ -137,6 +165,7 @@ impl<'c, 'w> Console<'c, 'w> {
             self.announce(node, task, Outcome::Executed, true);
             self.flush(node);
             self.write(chunk);
+            self.redraw();
         } else {
             self.buffered[node].push(chunk);
         }
@@ -145,12 +174,13 @@ impl<'c, 'w> Console<'c, 'w> {
     pub fn log(&mut self, chunk: Chunk) {
         if self.owner == Some(chunk.node) {
             self.write(chunk);
+            self.redraw();
         } else {
             self.buffered[chunk.node].push(chunk);
         }
     }
 
-    pub fn finish(&mut self, node: NodeId, task: &Path, outcome: Outcome, report: Option<impl fmt::Display>) {
+    pub fn finish(&mut self, node: NodeId, task: &'c Path, outcome: Outcome, report: Option<impl fmt::Display>) {
         if self.owner == Some(node) {
             self.owner = None;
         }
@@ -158,11 +188,13 @@ impl<'c, 'w> Console<'c, 'w> {
         self.announce(node, task, outcome, content);
         self.flush(node);
         if let Some(report) = report {
-            self.attempt(|output| write!(output.sink(Target::Out), "{report}"));
+            self.attempt(|output| write!(output.sink(Event::task(LogLevel::Quiet)), "{report}"));
         }
+        self.progress.finish(task, outcome == Outcome::Failed);
+        self.redraw();
     }
 
-    pub fn skip(&mut self, node: NodeId, task: &Path, reason: &str) {
+    pub fn skip(&mut self, node: NodeId, task: &'c Path, reason: &str) {
         let skipping = self
             .output
             .shows(LogLevel::Info)
@@ -172,7 +204,8 @@ impl<'c, 'w> Console<'c, 'w> {
 
     pub fn warn(&mut self, message: fmt::Arguments<'_>) {
         if self.output.shows(LogLevel::Lifecycle) {
-            self.attempt(|output| writeln!(output.sink(Target::Out), "{message}"));
+            self.attempt(|output| writeln!(output.sink(Event::TIMEOUT), "{message}"));
+            self.redraw();
         }
     }
 
@@ -189,7 +222,7 @@ impl<'c, 'w> Console<'c, 'w> {
             status != Status::Plain
         };
         if shown && self.output.shows(LogLevel::Lifecycle) {
-            self.attempt(|output| output.header(format_args!("Task {task}"), status, content));
+            self.attempt(|output| output.header(Event::HEADER, format_args!("Task {task}"), status, content));
         }
     }
 
@@ -200,7 +233,7 @@ impl<'c, 'w> Console<'c, 'w> {
     }
 
     fn write(&mut self, chunk: Chunk) {
-        self.attempt(|output| output.emit(chunk.stream, &chunk.bytes));
+        self.attempt(|output| output.emit(chunk.event, &chunk.bytes));
         self.recycle.try_send(chunk.bytes).unwrap_or_else(drop);
     }
 

@@ -20,7 +20,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use raddle_console::{LogLevel, Output, Style, Target};
+use raddle_console::{Event, LogLevel, Output, Style};
 use raddle_model::{Build, Projects, STATE_DIR};
 use raddle_plan::ExecutionPlan;
 
@@ -87,7 +87,7 @@ pub fn dry_run(build: &Build, plan: &ExecutionPlan<'_>, output: &mut Output<'_>)
     if !output.shows(LogLevel::Lifecycle) {
         return Ok(());
     }
-    let mut out = output.sink(Target::Out);
+    let mut out = output.sink(Event::DRY_RUN);
     plan.tasks().iter().try_for_each(|&task| {
         let skipped = out.paint(Style::ProgressStatus, Outcome::Skipped);
         writeln!(out, "{} {skipped}", build.tasks().path(task))

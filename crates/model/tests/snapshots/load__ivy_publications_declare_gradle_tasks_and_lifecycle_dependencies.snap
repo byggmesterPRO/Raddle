@@ -7,6 +7,7 @@ current: :
 :assemble DependsOn=:jar
 :build DependsOn=:assemble DependsOn=:check
 :buildDependents DependsOn=:build
+:buildEnvironment
 :buildNeeded DependsOn=:build
 :check DependsOn=:test
 :classes DependsOn=:compileJava DependsOn=:processResources
@@ -14,6 +15,7 @@ current: :
 :cleanAssemble
 :cleanBuild
 :cleanBuildDependents
+:cleanBuildEnvironment
 :cleanBuildNeeded
 :cleanCheck
 :cleanClasses

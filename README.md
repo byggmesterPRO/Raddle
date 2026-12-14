@@ -93,7 +93,7 @@ raddle build -x test --parallel --continue
 - [x] log levels `-q`, `-w`, `-i`, `-d` with the last one winning, and `org.gradle.logging.level`
 - [x] console output: `--console` with `plain`, `auto`, `rich`, `verbose` and `colored` and `org.gradle.console`, task headers for every task or only for tasks with output as gradle chooses per mode, gradle's ansi styling of headers, outcomes, failures and the build result with `NO_COLOR` keeping only bold, errors on standard output when both streams are terminals, `--warning-mode` and `org.gradle.warning.mode`
 - [x] info logging: settings, project loading and project evaluation messages, `Tasks to be executed` and `Tasks that were excluded`, the caching state and build cache keys, cache loads and stores, up-to-date, no-source and no-action skips and the reasons a task is not up-to-date from its input, source and output fingerprints
-- [ ] rich console status bar and progress area, `--debug` messages
+- [x] rich console status bar and progress area (gradle's progress bar with unicode eighth blocks or ascii, percentage, `EXECUTING` and elapsed time, and a `> :task` or `> IDLE` line per worker for up to four workers, redrawn each second below the output on a terminal), `--debug` lines stamped with gradle's timestamp, level and logger category, and the `buildEnvironment` report of the buildscript `classpath`
 - [ ] wrapper and tooling api
 - [x] `onlyIf` with declarative `only-if` specs on project properties and files, `because` reasons, `SKIPPED` outcomes and the `--info` skip reason
 - [ ] kotlin dsl (opt-in)

@@ -11,7 +11,7 @@ use super::{
 };
 
 #[derive(Default)]
-struct Legend {
+pub(super) struct Legend {
     constraints: bool,
     repeated: bool,
     unresolvable: bool,
@@ -51,6 +51,10 @@ pub fn report(
         }
         section(out, build, id, &mut legend)
     })?;
+    Ok(complete(out, &legend)?)
+}
+
+pub(super) fn complete(out: &mut impl Write, legend: &Legend) -> fmt::Result {
     if legend.constraints {
         write!(
             out,
@@ -64,10 +68,10 @@ pub fn report(
     if legend.unresolvable {
         writeln!(out, "\n{UNRESOLVABLE_LEGEND}")?;
     }
-    Ok(writeln!(out, "\n{SCAN_HINT}")?)
+    writeln!(out, "\n{SCAN_HINT}")
 }
 
-fn section(out: &mut impl Write, build: &Build, id: ConfigurationId, legend: &mut Legend) -> fmt::Result {
+pub(super) fn section(out: &mut impl Write, build: &Build, id: ConfigurationId, legend: &mut Legend) -> fmt::Result {
     let configuration = &build.configurations()[id];
     out.write_str(configuration.name())?;
     if let Some(description) = configuration

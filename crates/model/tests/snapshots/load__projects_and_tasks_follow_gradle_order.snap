@@ -10,6 +10,7 @@ current: :
 :a:c (project ':a:c')
 :a-b:c (project ':a-b:c')
 :Alpha
+:buildEnvironment
 :dependencies
 :dependencyInsight
 :help
@@ -17,6 +18,7 @@ current: :
 :properties
 :tasks
 :zeta
+:a:buildEnvironment
 :a:dependencies
 :a:dependencyInsight
 :a:help
@@ -24,18 +26,21 @@ current: :
 :a:properties
 :a:tasks
 :a:x
+:a-b:buildEnvironment
 :a-b:dependencies
 :a-b:dependencyInsight
 :a-b:help
 :a-b:projects
 :a-b:properties
 :a-b:tasks
+:B:buildEnvironment
 :B:dependencies
 :B:dependencyInsight
 :B:help
 :B:projects
 :B:properties
 :B:tasks
+:a:c:buildEnvironment
 :a:c:dependencies
 :a:c:dependencyInsight
 :a:c:help
@@ -43,6 +48,7 @@ current: :
 :a:c:properties
 :a:c:tasks
 :a:c:x MustRunAfter=:a:x FinalizedBy=:zeta
+:a-b:c:buildEnvironment
 :a-b:c:dependencies
 :a-b:c:dependencyInsight
 :a-b:c:help

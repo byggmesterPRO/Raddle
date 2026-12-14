@@ -1,5 +1,6 @@
 mod config;
 mod dependencies;
+mod environment;
 mod general;
 mod insight;
 mod projects;
@@ -9,7 +10,7 @@ mod tasks;
 
 use std::fmt;
 
-use raddle_model::{Build, ProjectId};
+use raddle_model::{Build, PluginError, ProjectId};
 use raddle_plan::Invocation;
 
 pub use general::missing_build;
@@ -25,6 +26,12 @@ impl From<fmt::Error> for Problem {
     }
 }
 
+impl From<PluginError> for Problem {
+    fn from(error: PluginError) -> Self {
+        Self::Invalid(error.to_string())
+    }
+}
+
 #[must_use]
 pub fn render(build: &Build, project: ProjectId, invocation: &Invocation) -> String {
     run(build, project, invocation).unwrap_or_else(|message| format!("{message}\n"))
@@ -33,6 +40,7 @@ pub fn render(build: &Build, project: ProjectId, invocation: &Invocation) -> Str
 pub fn run(build: &Build, project: ProjectId, invocation: &Invocation) -> Result<String, String> {
     let mut out = String::new();
     let written = match invocation {
+        Invocation::BuildEnvironment => environment::report(&mut out, build, project),
         Invocation::Dependencies { configuration } => dependencies::report(&mut out, build, project, *configuration),
         Invocation::DependencyInsight {
             configuration,

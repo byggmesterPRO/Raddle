@@ -1,11 +1,6 @@
-use std::{
-    fmt,
-    panic::{self, AssertUnwindSafe},
-    path::Path,
-    thread,
-};
+use std::{fmt, path::Path, thread};
 
-use crossbeam_channel::Sender;
+use crossbeam_channel::{RecvTimeoutError, Sender};
 use fixedbitset::FixedBitSet;
 use parking_lot::Mutex;
 use raddle_console::{LogLevel, Output};
@@ -18,7 +13,7 @@ use typed_index_collections::TiVec;
 
 use super::{
     Options, Outcome, Summary, action,
-    config::RECYCLED,
+    config::{RECYCLED, TICK},
     console::{self, Console},
     error::{ActionError, Invalid, Predicate, Stalled, TaskFailure},
     history::{Entry, Files, Tasks},
@@ -42,7 +37,11 @@ pub fn run<'a>(
     let (recycle, recycled) = crossbeam_channel::bounded::<Vec<u8>>(RECYCLED);
     let level = console::level(output);
     let info = level <= LogLevel::Info;
-    let console = Console::new(output, plan.nodes().count(), recycle);
+    let console = Console::new(
+        output,
+        (plan.nodes().count(), plan.tasks().len(), options.workers.get()),
+        recycle,
+    );
     let mut scheduler = Scheduler::new(build, plan, (options, info), history, console);
     thread::scope(|scope| {
         let shared = Shared {
@@ -56,25 +55,15 @@ pub fn run<'a>(
             level,
         };
         let queue = &queue;
-        (0..options.workers.get()).for_each(|_| {
-            scope.spawn(move || {
-                queue.iter().try_for_each(|job| {
-                    let done = panic::catch_unwind(AssertUnwindSafe(|| action::run(build, job, shared)));
-                    shared
-                        .messages
-                        .send(Message::Done(done.unwrap_or_else(|_| action::panicked(build, job))))
-                        .map_err(drop)
-                })
-            });
-        });
-        while scheduler.dispatch(&jobs)
-            && let Ok(message) = inbox.recv()
-        {
-            match message {
-                Message::Output(chunk) => scheduler.output(chunk),
-                Message::Log(chunk) => scheduler.log(chunk),
-                Message::Timeout(node) => scheduler.timeout(node),
-                Message::Done(done) => scheduler.finish(done),
+        (0..options.workers.get()).for_each(|_| drop(scope.spawn(move || action::work(build, queue, shared))));
+        while scheduler.dispatch(&jobs) {
+            match inbox.recv_timeout(TICK) {
+                Ok(Message::Output(chunk)) => scheduler.output(chunk),
+                Ok(Message::Log(chunk)) => scheduler.log(chunk),
+                Ok(Message::Timeout(node)) => scheduler.timeout(node),
+                Ok(Message::Done(done)) => scheduler.finish(done),
+                Err(RecvTimeoutError::Timeout) => scheduler.tick(),
+                Err(RecvTimeoutError::Disconnected) => break,
             }
         }
         drop(jobs);
@@ -149,6 +138,7 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
         self.readiness.start(self.plan, node);
         let task = self.plan.tasks()[node];
         let tasks = self.build.tasks();
+        self.console.start(tasks.path(task));
         let project = tasks.project(task);
         let unsatisfied =
             tasks
@@ -290,7 +280,12 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
         self.readiness.settle(self.plan, done.node, outcome.into());
     }
 
+    fn tick(&mut self) {
+        self.console.redraw();
+    }
+
     fn into_results(mut self) -> (Summary<'a>, Records) {
+        self.console.clear();
         if self.readiness.is_stalled() {
             self.summary.fail(Stalled);
         }

@@ -8,6 +8,7 @@ current: :
 :lib (project ':lib') name=library group= root=project ':lib'
 :web (project ':web') name=web group=app root=root project 'app'
 :lib:core (project ':lib:core') name=core group=org.demo root=project ':lib'
+:buildEnvironment
 :dependencies
 :dependencyInsight
 :dist DependsOn=:lib:core:jar
@@ -15,6 +16,7 @@ current: :
 :projects
 :properties
 :tasks
+:build-tools:buildEnvironment
 :build-tools:dependencies
 :build-tools:dependencyInsight
 :build-tools:format
@@ -23,6 +25,7 @@ current: :
 :build-tools:projects
 :build-tools:properties
 :build-tools:tasks
+:lib:buildEnvironment
 :lib:check DependsOn=:lib:core:check DependsOn=:lib:core:jar
 :lib:dependencies
 :lib:dependencyInsight
@@ -30,12 +33,14 @@ current: :
 :lib:projects
 :lib:properties
 :lib:tasks
+:web:buildEnvironment
 :web:dependencies
 :web:dependencyInsight
 :web:help
 :web:projects
 :web:properties
 :web:tasks
+:lib:core:buildEnvironment
 :lib:core:check
 :lib:core:dependencies
 :lib:core:dependencyInsight

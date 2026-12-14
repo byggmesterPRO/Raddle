@@ -24,6 +24,7 @@ javadoc - Generates Javadoc API documentation for the 'main' feature.
 
 Help tasks
 ----------
+buildEnvironment - Displays all buildscript dependencies declared in root project 'demo'.
 dependencies - Displays all dependencies declared in root project 'demo'.
 dependencyInsight - Displays the insight into a specific dependency in root project 'demo'.
 help - Displays a help message.

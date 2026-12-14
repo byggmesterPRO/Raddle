@@ -1,6 +1,11 @@
-use std::{path::Path, process::Command as Process};
+use std::{
+    panic::{self, AssertUnwindSafe},
+    path::Path,
+    process::Command as Process,
+};
 
 use blake3::Hash;
+use crossbeam_channel::Receiver;
 use raddle_console::LogLevel;
 use raddle_deps::Session;
 use raddle_model::{Action, Build, Path as TaskPath, TaskId, TaskSpec};
@@ -11,7 +16,7 @@ use super::{
     console::{self, Log, Skip},
     fingerprint,
     history::{Change, Changes, Entry, Record, Snapshot},
-    job::{self, Done, Execution, Job, Shared},
+    job::{self, Done, Execution, Job, Message, Shared},
     jvm::{compile, javadoc, launch, scripts, test},
     operations,
 };
@@ -36,7 +41,7 @@ struct TaskRun<'a> {
     tests: &'a [&'a str],
 }
 
-pub fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
+fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
     let Job {
         node,
         task,
@@ -83,7 +88,18 @@ pub fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
     Done { node, result }
 }
 
-pub fn panicked<'a>(build: &'a Build, job: Job) -> Done<'a> {
+pub fn work<'a>(build: &'a Build, queue: &Receiver<Job<'_>>, shared: Shared<'_, 'a>) {
+    queue
+        .iter()
+        .try_for_each(|job| {
+            let done = panic::catch_unwind(AssertUnwindSafe(|| run(build, job, shared)));
+            let done = done.unwrap_or_else(|_| panicked(build, job));
+            shared.messages.send(Message::Done(done)).map_err(drop)
+        })
+        .unwrap_or_default();
+}
+
+fn panicked<'a>(build: &'a Build, job: Job) -> Done<'a> {
     Done {
         node: job.node,
         result: Err(TaskFailure {

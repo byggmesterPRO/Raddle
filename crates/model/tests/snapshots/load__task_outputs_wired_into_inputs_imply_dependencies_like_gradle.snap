@@ -5,6 +5,7 @@ description: "--- settings.toml\nname = \"demo\"\ninclude = [\"core\"]\n--- core
 current: :
 : (root project 'demo')
 :core (project ':core')
+:buildEnvironment
 :check DependsOn=:pack
 :dependencies
 :dependencyInsight
@@ -13,6 +14,7 @@ current: :
 :projects
 :properties
 :tasks
+:core:buildEnvironment
 :core:dependencies
 :core:dependencyInsight
 :core:gen

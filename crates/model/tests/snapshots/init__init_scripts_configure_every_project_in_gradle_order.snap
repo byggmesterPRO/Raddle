@@ -7,10 +7,12 @@ description: "--- settings.toml\nname = 'demo'\ninclude = ['lib']\n--- build.tom
 :lib: repositories ["maven"] [Remote("https://home.example/", None)], version b, fromFirst null, fromBuild root, fromDot dot, gradle version Some("root")
 :assemble
 :build
+:buildEnvironment
 :check
 :clean
 :cleanAssemble
 :cleanBuild
+:cleanBuildEnvironment
 :cleanCheck
 :cleanClean
 :cleanDependencies
@@ -27,10 +29,12 @@ description: "--- settings.toml\nname = 'demo'\ninclude = ['lib']\n--- build.tom
 :tasks
 :lib:assemble
 :lib:build
+:lib:buildEnvironment
 :lib:check
 :lib:clean
 :lib:cleanAssemble
 :lib:cleanBuild
+:lib:cleanBuildEnvironment
 :lib:cleanCheck
 :lib:cleanClean
 :lib:cleanDependencies
@@ -50,10 +54,12 @@ description: "--- settings.toml\nname = 'demo'\ninclude = ['lib']\n--- build.tom
 :lib: repositories ["MavenRepo", "maven", "maven2"] [Remote("https://repo.maven.apache.org/maven2/", None), Remote("https://first.example/", None), Remote("https://home.example/", None)], version b, fromFirst first, fromBuild root, fromDot dot, gradle version Some("root")
 :assemble
 :build
+:buildEnvironment
 :check
 :clean
 :cleanAssemble
 :cleanBuild
+:cleanBuildEnvironment
 :cleanCheck
 :cleanClean
 :cleanDependencies
@@ -70,10 +76,12 @@ description: "--- settings.toml\nname = 'demo'\ninclude = ['lib']\n--- build.tom
 :tasks
 :lib:assemble
 :lib:build
+:lib:buildEnvironment
 :lib:check
 :lib:clean
 :lib:cleanAssemble
 :lib:cleanBuild
+:lib:cleanBuildEnvironment
 :lib:cleanCheck
 :lib:cleanClean
 :lib:cleanDependencies

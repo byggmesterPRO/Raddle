@@ -1057,3 +1057,39 @@ fn dynamic_candidate_failures_name_the_selector_like_gradle() {
         format!("{}\n", error.replace(root.as_ref(), "<dir>").replace('\\', "/"))
     );
 }
+
+const BUILDSCRIPT: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    include = ["app"]
+    --- build.toml
+    [buildscript]
+    repositories = [{ maven = "tools" }]
+    [buildscript.dependencies]
+    classpath = ["org.example:tool:2.0", "org.example:missing:1.0"]
+    --- app/build.toml
+    --- tools/org/example/tool/2.0/tool-2.0.pom
+    <project>
+      <groupId>org.example</groupId><artifactId>tool</artifactId><version>2.0</version>
+      <dependencies><dependency><groupId>org.example</groupId><artifactId>helper</artifactId><version>1.0</version></dependency></dependencies>
+    </project>
+    --- tools/org/example/tool/2.0/tool-2.0.jar
+    tool
+    --- tools/org/example/helper/1.0/helper-1.0.pom
+    <project>
+      <groupId>org.example</groupId><artifactId>helper</artifactId><version>1.0</version>
+    </project>
+    --- tools/org/example/helper/1.0/helper-1.0.jar
+    helper
+"#};
+
+#[test]
+fn build_environment_renders_the_buildscript_classpath_like_gradle() {
+    let dir = unpack(BUILDSCRIPT).expect("fixture unpacks");
+    let (build, _) = load(dir.path(), StartParameter::default()).expect("build loads");
+    let app = build.projects().children(Projects::ROOT)[0];
+    let out = [Projects::ROOT, app]
+        .map(|project| raddle_help::render(&build, project, &Invocation::BuildEnvironment))
+        .join("\n");
+    assert_fixture_snapshot!(BUILDSCRIPT, out);
+}

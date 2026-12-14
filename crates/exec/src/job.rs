@@ -10,7 +10,7 @@ use std::{
 use command_group::CommandGroup;
 use crossbeam_channel::{Receiver, Sender};
 use parking_lot::Mutex;
-use raddle_console::{LogLevel, Target};
+use raddle_console::{Event, LogLevel};
 use raddle_deps::Session;
 use raddle_model::{Action, TaskId};
 use raddle_plan::NodeId;
@@ -46,15 +46,15 @@ pub struct Shared<'p, 'a> {
 
 impl Shared<'_, '_> {
     pub fn log(&self, node: NodeId, message: impl fmt::Display) {
-        self.print(node, (Target::Out, LogLevel::Info), message);
+        self.print(node, (Event::task(LogLevel::Info), LogLevel::Info), message);
     }
 
-    pub fn print(&self, node: NodeId, (stream, level): (Target, LogLevel), message: impl fmt::Display) {
+    pub fn print(&self, node: NodeId, (event, level): (Event, LogLevel), message: impl fmt::Display) {
         if self.level <= level {
             let mut bytes = self.recycled.try_recv().unwrap_or_default();
             bytes.clear();
             write!(bytes, "{message}").unwrap_or_else(drop);
-            let chunk = Chunk { node, stream, bytes };
+            let chunk = Chunk { node, event, bytes };
             self.messages.send(routed(level, chunk)).unwrap_or_else(drop);
         }
     }
@@ -77,7 +77,7 @@ pub enum Message<'a> {
 
 pub struct Chunk {
     pub(super) node: NodeId,
-    pub(super) stream: Target,
+    pub(super) event: Event,
     pub(super) bytes: Vec<u8>,
 }
 
@@ -111,14 +111,15 @@ pub fn spawn(
         })?;
     let (stdout, stderr) = (child.inner().stdout.take(), child.inner().stderr.take());
     let status = thread::scope(|scope| {
-        let stderr = stderr.map(|reader| scope.spawn(move || pump(reader, (Target::Err, level), node, shared)));
+        let stderr = stderr.map(|reader| scope.spawn(move || pump(reader, (Event::STDERR, level), node, shared)));
         let status = match timeout {
             None => stdout
-                .map_or(Ok(()), |reader| pump(reader, (Target::Out, level), node, shared))
+                .map_or(Ok(()), |reader| pump(reader, (Event::STDOUT, level), node, shared))
                 .and_then(|()| child.wait())
                 .map(Some),
             Some(limit) => {
-                let stdout = stdout.map(|reader| scope.spawn(move || pump(reader, (Target::Out, level), node, shared)));
+                let stdout =
+                    stdout.map(|reader| scope.spawn(move || pump(reader, (Event::STDOUT, level), node, shared)));
                 let status = match child.inner().wait_timeout(limit) {
                     Ok(None) => {
                         shared.messages.send(Message::Timeout(node)).unwrap_or_else(drop);
@@ -150,7 +151,7 @@ fn join(pump: Option<ScopedJoinHandle<'_, io::Result<()>>>) -> io::Result<()> {
 
 fn pump(
     mut reader: impl Read,
-    (stream, level): (Target, LogLevel),
+    (event, level): (Event, LogLevel),
     node: NodeId,
     pipes: Shared<'_, '_>,
 ) -> io::Result<()> {
@@ -165,7 +166,7 @@ fn pump(
         if pipes.level <= level
             && pipes
                 .messages
-                .send(routed(level, Chunk { node, stream, bytes }))
+                .send(routed(level, Chunk { node, event, bytes }))
                 .is_err()
         {
             return Ok(());

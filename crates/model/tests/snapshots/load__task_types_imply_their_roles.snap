@@ -2,6 +2,7 @@
 source: crates/model/tests/load.rs
 description: "--- build.toml\n[tasks.clean]\ntype = \"Delete\"\ndelete = [\"out\"]\n[tasks.copy]\ntype = \"Copy\"\nfrom = [\"src\"]\ninto = \"out/copy\"\n[tasks.dist]\ntype = \"Zip\"\nfrom = [\"out/copy\"]\narchive = \"out/dist.zip\"\n[tasks.run]\ncommand = [\"rustc\", \"--version\"]\n"
 ---
+:buildEnvironment ("BuildEnvironmentReportTask", "raddle.BuildEnvironmentReportTask") None
 :clean ("Delete", "raddle.Delete") Some(Destroyer)
 :copy ("Copy", "raddle.Copy") Some(Producer)
 :dependencies ("DependencyReportTask", "raddle.DependencyReportTask") None
