@@ -112,17 +112,18 @@ fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, Act
     let up_to_date_when = rerun || !action.can_be_up_to_date();
     let reason = (!outputs && !up_to_date_when)
         .then_some(Change::NoOutputs)
-        .or(shared.rerun_tasks.then_some(Change::RerunTasks))
-        .or(up_to_date_when.then_some(Change::UpToDateWhen))
-        .or(previous.is_none().then_some(Change::NoHistory));
+        .or_else(|| shared.rerun_tasks.then_some(Change::RerunTasks))
+        .or_else(|| up_to_date_when.then_some(Change::UpToDateWhen))
+        .or_else(|| previous.is_none().then_some(Change::NoHistory));
     let previous = previous.filter(|_| reason.is_none());
     let current = previous
         .map(|_| fingerprint::outputs(dir, spec, shared.files))
         .transpose()?
         .unwrap_or_default();
-    let changed = previous.map_or(reason.map(Changes::from), |previous| {
-        snapshot.changes(task, previous, &current)
-    });
+    let changed = previous.map_or_else(
+        || reason.map(Changes::from),
+        |previous| snapshot.changes(task, previous, &current),
+    );
     let Some(changes) = changed else {
         shared.log(node, Log::Skipping(task, Skip::UpToDate));
         return Ok(Check::UpToDate);
@@ -138,11 +139,7 @@ fn stale(
     shared: Shared<'_, '_>,
 ) -> Result<Execution, ActionError> {
     let TaskRun {
-        node,
-        task,
-        dir,
-        spec,
-        ..
+        node, task, dir, spec, ..
     } = run;
     let cache = shared
         .cache
@@ -154,7 +151,11 @@ fn stale(
         shared.log(node, Log::Loaded(task, key));
         return fingerprint::record((dir, spec), snapshot, Outcome::FromCache, shared.files);
     }
-    let outcome = if act(run, shared)? { Outcome::Executed } else { Outcome::UpToDate };
+    let outcome = if act(run, shared)? {
+        Outcome::Executed
+    } else {
+        Outcome::UpToDate
+    };
     let execution = fingerprint::record((dir, spec), snapshot, outcome, shared.files)?;
     if let (Some(cache), Entry::Stored(record)) = (cache, &execution.entry) {
         cache::store(cache, key, dir, record, task)?;

@@ -55,7 +55,12 @@ pub fn finish(outcome: Result<Option<Summary<'_>>>, output: &mut Output<'_>, ela
         Ok(())
     } else {
         let mut sink = output.sink(target);
-        writeln!(sink, "\n{} in {}", sink.paint(style, format_args!("BUILD {status}")), terse(elapsed))
+        writeln!(
+            sink,
+            "\n{} in {}",
+            sink.paint(style, format_args!("BUILD {status}")),
+            terse(elapsed)
+        )
     };
     written
         .and_then(|()| statistics.map_or(Ok(()), |line| writeln!(output.sink(Target::Out), "{line}")))
@@ -70,7 +75,11 @@ pub fn finish(outcome: Result<Option<Summary<'_>>>, output: &mut Output<'_>, ela
 pub fn missing_build(dir: &Path, output: &mut Output<'_>) -> io::Result<()> {
     if output.shows(LogLevel::Lifecycle) {
         let help = Builtin::Help.name();
-        output.header(format_args!("Task {}{help}", TaskPath::ROOT), Status::<&str>::Plain, false)?;
+        output.header(
+            format_args!("Task {}{help}", TaskPath::ROOT),
+            Status::<&str>::Plain,
+            false,
+        )?;
     }
     write!(output.sink(Target::Out), "{}", raddle_help::missing_build(dir))
 }
@@ -91,12 +100,19 @@ fn failures_report(out: &mut Sink<'_>, failures: &[BuildFailure]) -> io::Result<
             writeln!(
                 out,
                 "\n{}",
-                out.paint(Style::Failure, format_args!("FAILURE: Build completed with {count} failures."))
+                out.paint(
+                    Style::Failure,
+                    format_args!("FAILURE: Build completed with {count} failures.")
+                )
             )?;
             failures.iter().enumerate().try_for_each(|(index, each)| {
                 let title = out.paint(Style::Failure, "Task failed with an exception.");
                 let number = index + 1;
-                write!(out, "\n{}{title}\n-----------", out.paint(Style::Failure, format_args!("{number}: ")))?;
+                write!(
+                    out,
+                    "\n{}{title}\n-----------",
+                    out.paint(Style::Failure, format_args!("{number}: "))
+                )?;
                 details(out, each)?;
                 writeln!(out, "{DIVIDER}")
             })

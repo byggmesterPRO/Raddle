@@ -19,15 +19,26 @@ pub fn evaluated(build: &Build, output: &mut Output<'_>) -> io::Result<()> {
     };
     let mut out = output.sink(Target::Out);
     writeln!(out, "Starting Build")?;
-    writeln!(out, "Settings evaluated using settings file '{}'.", file(Projects::ROOT, SETTINGS_FILE))?;
-    writeln!(out, "Projects loaded. Root project using build file '{}'.", file(Projects::ROOT, BUILD_FILE))?;
+    writeln!(
+        out,
+        "Settings evaluated using settings file '{}'.",
+        file(Projects::ROOT, SETTINGS_FILE)
+    )?;
+    writeln!(
+        out,
+        "Projects loaded. Root project using build file '{}'.",
+        file(Projects::ROOT, BUILD_FILE)
+    )?;
     let included = projects.ids().map(|project| projects.display(project)).format(", ");
     writeln!(out, "Included projects: [{included}]")?;
     projects.ids().try_for_each(|project| {
         let path = projects.path(project);
         output.header(format_args!("Configure project {path}"), Status::<&str>::Plain, true)?;
         let (display, script) = (projects.display(project), file(project, BUILD_FILE));
-        writeln!(output.sink(Target::Out), "Evaluating {display} using build file '{script}'.")
+        writeln!(
+            output.sink(Target::Out),
+            "Evaluating {display} using build file '{script}'."
+        )
     })?;
     writeln!(output.sink(Target::Out), "All projects evaluated.")
 }
@@ -37,7 +48,11 @@ pub fn prepared(build: &Build, plan: &ExecutionPlan<'_>, output: &mut Output<'_>
         return Ok(());
     }
     let mut out = output.sink(Target::Out);
-    writeln!(out, "Tasks to be executed: [{}]", listed(build, plan.tasks().iter().copied()))?;
+    writeln!(
+        out,
+        "Tasks to be executed: [{}]",
+        listed(build, plan.tasks().iter().copied())
+    )?;
     writeln!(out, "Tasks that were excluded: [{}]", listed(build, plan.excluded()))
 }
 

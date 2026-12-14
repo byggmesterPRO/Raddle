@@ -180,7 +180,13 @@ impl<'s> Slots<'s> {
 
     fn gather(&mut self, changes: impl Iterator<Item = (Change<'s>, bool)>) {
         let mut later = Self::default();
-        changes.for_each(|(change, deferred)| if deferred { later.push(change) } else { self.push(change) });
+        changes.for_each(|(change, deferred)| {
+            if deferred {
+                later.push(change);
+            } else {
+                self.push(change);
+            }
+        });
         later.0.into_iter().flatten().for_each(|change| self.push(change));
     }
 
@@ -194,10 +200,7 @@ impl<'s> Slots<'s> {
     }
 }
 
-fn diff<'s>(
-    previous: &'s [Fingerprint],
-    current: &'s [Fingerprint],
-) -> impl Iterator<Item = (&'s Path, Kind)> {
+fn diff<'s>(previous: &'s [Fingerprint], current: &'s [Fingerprint]) -> impl Iterator<Item = (&'s Path, Kind)> {
     previous
         .iter()
         .merge_join_by(current, |(old, _), (new, _)| old.cmp(new))
@@ -270,7 +273,10 @@ mod tests {
         let task = TaskPath::parse(":x").expect("task path parses");
         let file = |name: &str, hash: u8| (PathBuf::from(name), [hash; 32]);
         let files = |names: &[(&str, u8)]| {
-            names.iter().map(|&(name, hash)| file(name, hash)).collect::<Vec<Fingerprint>>()
+            names
+                .iter()
+                .map(|&(name, hash)| file(name, hash))
+                .collect::<Vec<Fingerprint>>()
         };
         let snapshot = |inputs: &[(&str, u8)]| Snapshot::new([0; 32], files(inputs), Vec::new());
         let previous = snapshot(&[("a", 0), ("b", 0), ("c", 0)]).record(files(&[("o", 0), ("p", 0)]));

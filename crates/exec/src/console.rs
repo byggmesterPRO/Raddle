@@ -1,4 +1,8 @@
-use std::{fmt, io, mem};
+use std::{
+    fmt,
+    io::{self, Write},
+    mem,
+};
 
 use blake3::Hash;
 use crossbeam_channel::Sender;
@@ -68,9 +72,9 @@ impl fmt::Display for Log<'_> {
     }
 }
 
-pub fn caching(task: &Path, enabled: bool, disabled: Option<&'static str>, outputs: bool) -> Option<Log<'_>> {
+pub fn caching<'a>(task: &'a Path, enabled: bool, disabled: Option<&'static str>, outputs: bool) -> Option<Log<'a>> {
     let reason = disabled
-        .or((!outputs).then_some("No outputs declared"))
+        .or_else(|| (!outputs).then_some("No outputs declared"))
         .filter(|_| enabled || outputs);
     let disabled = match (enabled, reason) {
         (true, None) => return None,
@@ -216,8 +220,8 @@ mod tests {
         let out = [
             Log::Skipping(&task, Skip::OnlyIf("Task is enabled")).to_string(),
             Log::Skipping(&task, Skip::UpToDate).to_string(),
-            caching(&task, false, Some("Not worth caching"), true).map(|log| log.to_string()).unwrap_or_default(),
-            caching(&task, true, None, false).map(|log| log.to_string()).unwrap_or_default(),
+            caching(&task, false, Some("Not worth caching"), true).map_or_else(String::new, |log| log.to_string()),
+            caching(&task, true, None, false).map_or_else(String::new, |log| log.to_string()),
             stale(&task, &actions).to_string(),
             stale(&task, &untracked).to_string(),
         ];

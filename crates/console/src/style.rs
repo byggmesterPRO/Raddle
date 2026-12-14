@@ -30,8 +30,7 @@ impl Style {
 
     const fn codes(self, palette: Palette) -> (&'static str, &'static str) {
         match (palette, self) {
-            (Palette::Plain, _)
-            | (Palette::Bold, Self::Info | Self::ProgressStatus | Self::Failure) => ("", ""),
+            (Palette::Plain, _) | (Palette::Bold, Self::Info | Self::ProgressStatus | Self::Failure) => ("", ""),
             (Palette::Bold, Self::Header | Self::SuccessHeader | Self::FailureHeader)
             | (Palette::Colored, Self::Header) => (BOLD, RESET),
             (Palette::Colored, Self::Info | Self::ProgressStatus) => (YELLOW, DEFAULT_COLOR),

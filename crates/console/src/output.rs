@@ -175,7 +175,10 @@ mod tests {
         let stderr = render(ConsoleOutput::Auto, (false, true), true);
         let uncolored = render(ConsoleOutput::Rich, (false, false), false);
         assert_eq!(plain, auto);
-        assert_eq!(plain, ("> Task :a FAILED\n\n> Task :b\n".to_owned(), "error\n".to_owned(), true));
+        assert_eq!(
+            plain,
+            ("> Task :a FAILED\n\n> Task :b\n".to_owned(), "error\n".to_owned(), true)
+        );
         assert_eq!(merged.0, "> Task :a FAILED\nerror\n\n> Task :b\n");
         assert_eq!(
             rich,

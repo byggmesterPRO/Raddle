@@ -71,7 +71,7 @@ pub fn run<'a>(
         {
             match message {
                 Message::Output(chunk) => scheduler.output(chunk),
-                Message::Log(chunk) => scheduler.console.log(chunk),
+                Message::Log(chunk) => scheduler.log(chunk),
                 Message::Timeout(node) => scheduler.timeout(node),
                 Message::Done(done) => scheduler.finish(done),
             }
@@ -165,7 +165,8 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
                     source,
                 });
                 self.aborted = !self.options.keep_going;
-                self.console.finish(node, tasks.path(task), Outcome::Failed, None::<&str>);
+                self.console
+                    .finish(node, tasks.path(task), Outcome::Failed, None::<&str>);
                 Outcome::Failed
             }
         };
@@ -206,7 +207,8 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
                 });
                 self.aborted = !self.options.keep_going;
                 self.summary.count(Outcome::Failed);
-                self.console.finish(node, tasks.path(task), Outcome::Failed, None::<&str>);
+                self.console
+                    .finish(node, tasks.path(task), Outcome::Failed, None::<&str>);
                 self.readiness.settle(self.plan, node, Outcome::Failed.into());
                 return;
             }
@@ -241,6 +243,10 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
         } else {
             self.readiness.settle(self.plan, node, Progress::Blocked);
         }
+    }
+
+    fn log(&mut self, chunk: Chunk) {
+        self.console.log(chunk);
     }
 
     fn output(&mut self, chunk: Chunk) {

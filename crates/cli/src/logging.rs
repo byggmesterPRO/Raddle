@@ -171,9 +171,18 @@ mod tests {
             let dir = unpack(fixture).expect("fixture unpacks");
             let (build, _) = load(dir.path(), StartParameter::default()).expect("build loads");
             let logging = parse(arguments).expect("arguments parse");
-            format!("{arguments:?} => {:?}", logging.configured(build.properties()).map_err(|error| error.to_string()))
+            format!(
+                "{arguments:?} => {:?}",
+                logging
+                    .configured(build.properties())
+                    .map_err(|error| error.to_string())
+            )
         };
-        let rejected = |arguments: &[&str]| parse(arguments).err().map(|error| error.to_string()).unwrap_or_default();
+        let rejected = |arguments: &[&str]| {
+            parse(arguments)
+                .err()
+                .map_or_else(String::new, |error| error.to_string())
+        };
         let out = [
             configured(fixture, &[]),
             configured(fixture, &["--console", "PLAIN", "-q"]),
@@ -182,7 +191,10 @@ mod tests {
             rejected(&["--console", "fancy"]),
             rejected(&["--warning-mode", "loud"]),
         ];
-        assert_eq!(parse(&[]).map(|logging| logging.initial().1).ok(), Some(ConsoleOutput::Auto));
+        assert_eq!(
+            parse(&[]).map(|logging| logging.initial().1).ok(),
+            Some(ConsoleOutput::Auto)
+        );
         assert_fixture_snapshot!(fixture, out.join("\n"));
     }
 }

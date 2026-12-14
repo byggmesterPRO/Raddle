@@ -1,0 +1,18 @@
+---
+source: crates/exec/tests/console.rs
+description: "--- src/a.txt\na\n--- build.toml\n[tasks.copy]\ntype = \"Copy\"\nfrom = [\"src\"]\ninto = \"out\"\ncacheable = true\n[tasks.empty]\ntype = \"Copy\"\nfrom = [\"missing\"]\ninto = \"none\"\n[tasks.assemble]\ndepends-on = [\"copy\", \"empty\"]\n"
+---
+Rich
+1 actionable task: 1 executed
+---
+Verbose
+<esc>[1m> Task :copy<esc>[m<esc>[33m UP-TO-DATE<esc>[39m
+<esc>[1m> Task :empty<esc>[m<esc>[33m NO-SOURCE<esc>[39m
+<esc>[1m> Task :assemble<esc>[m<esc>[33m UP-TO-DATE<esc>[39m
+1 actionable task: 1 up-to-date
+---
+Plain
+> Task :copy UP-TO-DATE
+> Task :empty NO-SOURCE
+> Task :assemble UP-TO-DATE
+1 actionable task: 1 up-to-date

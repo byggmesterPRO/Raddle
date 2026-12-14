@@ -86,10 +86,13 @@ impl Launch {
         let user_home = start.user_home();
         match self.load(start.into_parameter(user_home.as_deref()), &mut output) {
             Ok(Some((build, current))) => {
-                let summary = self.logging.configured(build.properties()).and_then(|(level, console)| {
-                    output.configure(level, console);
-                    self.run(&build, current, user_home.as_deref(), &mut output)
-                });
+                let summary = self
+                    .logging
+                    .configured(build.properties())
+                    .and_then(|(level, console)| {
+                        output.configure(level, console);
+                        self.run(&build, current, user_home.as_deref(), &mut output)
+                    });
                 report::finish(summary.map(Some), &mut output, elapsed())
             }
             other => report::finish(other.map(|_| None), &mut output, elapsed()),
