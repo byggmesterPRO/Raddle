@@ -28,7 +28,7 @@ use super::{
     },
     dependency::{
         ArtifactSelection, AttributeRule, AttributeSchema, Content, ContentMatch, ContentSpec, Exclusive, MavenContent,
-        MetadataSource, Patterns, Pick, PlatformCategory, PluginRequest, Transform, TransformAction, Usage,
+        MetadataSource, Patterns, Pick, PlatformCategory, Transform, TransformAction, Usage,
     },
     name::{Configuration as ConfigurationNoun, Name},
     resolution::{FailOn, LockMode},
@@ -46,7 +46,7 @@ pub use repository::RepositoryFile;
 pub use rules::{
     CapabilityChoice, CapabilityRuleFile, EachDependencyFile, SelectorFile, StrategyFile, SubstitutionFile,
 };
-pub use script::{BuildscriptFile, ScriptFile};
+pub use script::{BuildscriptFile, Requested, ScriptFile};
 pub use transform::TransformFile;
 
 #[derive(Debug, Default)]

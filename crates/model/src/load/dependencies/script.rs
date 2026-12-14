@@ -1,4 +1,6 @@
-use super::{DependencyNotation, Deserialize, PluginRequest, RepositoryFile};
+use super::{DependencyNotation, Deserialize, RepositoryFile};
+
+pub type Requested = (String, (Option<String>, Option<String>, Option<String>), (bool, bool, Option<&'static str>));
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,6 +21,6 @@ pub struct ClasspathFile {
 #[derive(Debug, Default)]
 pub struct ScriptFile {
     pub buildscript: BuildscriptFile,
-    pub requests: Vec<(PluginRequest, Option<DependencyNotation>)>,
+    pub requests: Vec<(Requested, Option<DependencyNotation>)>,
     pub requested: bool,
 }

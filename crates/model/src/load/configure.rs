@@ -14,18 +14,15 @@ use scope::Scope;
 use script::{Buildscripts, Classpaths};
 
 use super::{
-    AttributeValue, Catalog, Configuration, ConfigurationId, Configurations, Dependency, FilePattern, LoadError,
-    LoadErrorKind, Module, Options, Path, ProjectId, Projects, ReferenceError, Repository, TaskId,
-    config,
+    Catalog, Configuration, ConfigurationId, Configurations, Dependency, FilePattern, LoadError, LoadErrorKind,
+    Module, Options, Path, ProjectId, Projects, ReferenceError, Repository, TaskId, VersionConstraint, config,
     dependencies::StrategyFile,
     dependencies::{
         AttributesSchemaFile, BuildscriptFile, CatalogEntry, ComponentFile, ConfigurationFile, DependencyFile,
-        DependencyNotation, ExclusiveFile, ModuleFile, RepositoryFile, ScriptFile, TransformFile,
+        DependencyNotation, ExclusiveFile, ModuleFile, Requested, RepositoryFile, ScriptFile, TransformFile,
     },
-    dependency::{assembled, banned, position, scripts},
-    dependency::{
-        AttributeSchema, ComponentRule, Content, Exclusive, PluginRequest, Script, Scripts, Transform, Usage,
-    },
+    dependency::position,
+    dependency::{AttributeSchema, ComponentRule, Content, Exclusive, Transform},
     error::Source,
     file::{Reference, Unresolved},
     resolution::{Locking, Replacement, ResolutionStrategy, Strategies},
@@ -63,7 +60,6 @@ pub fn configurations(
                 .map_err(|error| (project, error))
         })
         .collect::<Result<Vec<_>, Failure>>();
-    let built = built.map(|built| scripts.extended(built));
     let dependencies = built.and_then(|built| {
         let mut pairs = Vec::new();
         declare(projects, (&configurations, &catalog), declarations, &mut pairs)?;
@@ -103,12 +99,10 @@ pub fn configurations(
         &configurations,
         links.iter().map(|(parents, _)| parents.as_slice()),
     )?;
-    let configurations = assembled(
+    let configurations = Configurations::new(
         configurations,
-        (
-            links.iter().map(|(parents, _)| parents.iter().copied()).collect(),
-            links.iter().map(|(_, tasks)| tasks.iter().copied()).collect(),
-        ),
+        links.iter().map(|(parents, _)| parents.iter().copied()).collect(),
+        links.iter().map(|(_, tasks)| tasks.iter().copied()).collect(),
         Rows::grouped(count, pairs),
         (repositories.into_iter().collect(), names.into_iter().collect()),
         (catalog, scripts),

@@ -2,7 +2,10 @@ use std::fmt;
 
 use typed_index_collections::TiSlice;
 
-use super::{AttributeValue, ConfigurationId, Exclude, ProjectId, Projects, Script, TaskId};
+use super::{
+    AttributeValue, ConfigurationId, Exclude, ProjectId, Projects, Script, TaskId,
+    config::{CLASSPATH_ATTRIBUTES, CLASSPATH_CONFIGURATION, DETACHED_CONFIGURATION},
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Usage {
@@ -26,6 +29,41 @@ pub struct Configuration {
 }
 
 impl Configuration {
+    pub(crate) fn classpath(project: ProjectId) -> Self {
+        let attributes = CLASSPATH_ATTRIBUTES
+            .iter()
+            .map(|&(name, value)| (name.to_owned(), AttributeValue::Text(value.to_owned())))
+            .collect();
+        Self::scripted((project, CLASSPATH_CONFIGURATION.to_owned()), attributes, Script::Classpath)
+    }
+
+    pub(crate) fn detached(project: ProjectId, index: usize) -> Self {
+        Self::scripted((project, format!("{DETACHED_CONFIGURATION}{index}")), Vec::new(), Script::Marker)
+    }
+
+    fn scripted(
+        (project, name): (ProjectId, String),
+        attributes: Vec<(String, AttributeValue)>,
+        script: Script,
+    ) -> Self {
+        Self {
+            project,
+            name,
+            description: None,
+            transitive: script == Script::Classpath,
+            usage: Usage {
+                resolvable: true,
+                consumable: false,
+                declarable: true,
+            },
+            attributes,
+            consistent: None,
+            excludes: Vec::new(),
+            target_jvm: None,
+            script: Some(script),
+        }
+    }
+
     #[must_use]
     pub fn display<'a>(&'a self, projects: &'a Projects) -> impl fmt::Display {
         fmt::from_fn(move |f| write!(f, "configuration '{}'", projects.path(self.project).child(&self.name)))

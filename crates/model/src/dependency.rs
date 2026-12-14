@@ -13,7 +13,7 @@ use serde::Deserialize;
 
 use fixedbitset::FixedBitSet;
 use raddle_rows::Rows;
-use typed_index_collections::TiVec;
+use typed_index_collections::{TiSlice, TiVec};
 
 pub(crate) use catalog::normalized;
 pub(crate) use catalog::{Catalog, CatalogPlugin, CatalogVersion, Library};
@@ -31,8 +31,7 @@ pub use rules::{
 };
 pub use script::PluginError;
 pub use script::Resolving;
-pub(crate) use script::{PluginRequest, Script, Scripts, request, scripts};
-pub(crate) use version::banned;
+use script::{Declared as Buildscripts, Script, Scripts, declare};
 pub use version::{RichVersion, VersionConstraint};
 
 use super::{ConfigurationId, FilePattern, NotationError, ProjectId, Projects, TaskId, config};
@@ -101,26 +100,33 @@ pub struct Configurations {
     scripts: Scripts,
 }
 
-pub(crate) fn assembled(
-    declared: TiVec<ConfigurationId, Configuration>,
-    (extends_from, artifacts): (Rows<ConfigurationId, ConfigurationId>, Rows<ConfigurationId, TaskId>),
-    dependencies: Rows<ConfigurationId, Dependency>,
-    (repositories, repository_names): (Rows<ProjectId, Repository>, Rows<ProjectId, String>),
-    (catalog, scripts): (Catalog, Scripts),
-) -> Configurations {
-    Configurations {
-        declared,
-        extends_from,
-        artifacts,
-        dependencies,
-        repositories,
-        repository_names,
-        catalog,
-        scripts,
-    }
-}
-
 impl Configurations {
+    pub(crate) fn new(
+        declared: TiVec<ConfigurationId, Configuration>,
+        extends_from: Rows<ConfigurationId, ConfigurationId>,
+        artifacts: Rows<ConfigurationId, TaskId>,
+        dependencies: Rows<ConfigurationId, Dependency>,
+        (repositories, repository_names): (Rows<ProjectId, Repository>, Rows<ProjectId, String>),
+        (catalog, buildscripts): (Catalog, Buildscripts),
+    ) -> Self {
+        let (scripts, markers) = declare(buildscripts, |project| classpath(&declared, project));
+        let parents = declared
+            .keys()
+            .flat_map(|id| extends_from.get(id).iter().map(move |&parent| (id, parent)))
+            .chain(markers);
+        let extends_from = Rows::grouped(declared.len(), parents);
+        Self {
+            declared,
+            extends_from,
+            artifacts,
+            dependencies,
+            repositories,
+            repository_names,
+            catalog,
+            scripts,
+        }
+    }
+
     pub fn of(&self, project: ProjectId) -> impl Iterator<Item = ConfigurationId> {
         let start: usize = self
             .declared
@@ -256,10 +262,8 @@ impl Configurations {
         project: ProjectId,
         (found, resolve): (impl FnMut(ConfigurationId) -> bool, impl FnOnce(ConfigurationId) -> Result<(), E>),
     ) -> Result<(), E> {
-        let classpath = self
-            .declared
-            .partition_point(|configuration| (configuration.is_script(), configuration.project) < (true, project));
-        self.scripts.resolve((project, classpath), found)?;
+        let classpath = classpath(&self.declared, project);
+        self.scripts.resolve(project, found)?;
         if self
             .dependencies(classpath)
             .any(|dependency| !matches!(dependency, Declared::Constraint { .. }))
@@ -268,4 +272,8 @@ impl Configurations {
         }
         Ok(self.scripts.apply(project)?)
     }
+}
+
+fn classpath(declared: &TiSlice<ConfigurationId, Configuration>, project: ProjectId) -> ConfigurationId {
+    declared.partition_point(|configuration| (configuration.is_script(), configuration.project) < (true, project))
 }

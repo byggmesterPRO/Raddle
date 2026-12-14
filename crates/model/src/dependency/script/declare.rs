@@ -4,18 +4,26 @@ use raddle_rows::Rows;
 use typed_index_collections::TiVec;
 
 use super::{
-    Content, Exclusive, PluginRequest, ProjectId, Repository, Resolution, Scripts,
+    ConfigurationId, Content, Exclusive, PluginRequest, ProjectId, Repository, Resolution, Scripts,
     config::{CORE_APPLY, CORE_ARTIFACT, CORE_VERSION},
 };
 
 pub type Resolving<'a> = (&'a [Repository], &'a [String], Option<(&'a [Content], &'a [Exclusive])>);
 
-pub type Located = (Rows<ProjectId, Repository>, Rows<ProjectId, String>, Rows<ProjectId, Content>);
+type Requested = (String, (Option<String>, Option<String>, Option<String>), (bool, bool, Option<&'static str>));
 
-pub(crate) fn request(
-    id: String,
-    (original, version, artifact): (Option<String>, Option<String>, Option<String>),
-    (apply, core, problem): (bool, bool, Option<&'static str>),
+pub(crate) type Declared = (
+    Vec<Vec<(Repository, Content)>>,
+    Vec<Vec<String>>,
+    Vec<usize>,
+    Vec<Vec<(Requested, bool)>>,
+    TiVec<ProjectId, Option<ProjectId>>,
+    Vec<Exclusive>,
+);
+
+fn request(
+    (id, (original, version, artifact), (apply, core, problem)): Requested,
+    marker: Option<ConfigurationId>,
 ) -> PluginRequest {
     let resolution = match (problem, core, (&version, &artifact, apply)) {
         (Some(problem), _, _) => Resolution::Module(problem),
@@ -23,8 +31,8 @@ pub(crate) fn request(
         (None, true, (None, Some(_), _)) => Resolution::Clarified(CORE_ARTIFACT),
         (None, true, (None, None, false)) => Resolution::Clarified(CORE_APPLY),
         (None, true, (None, None, true)) => Resolution::Core,
-        (None, false, (None, None, _)) => Resolution::Unversioned,
-        (None, false, _) => Resolution::Marker,
+        (None, false, _) if marker.is_some() => Resolution::Marker,
+        (None, false, _) => Resolution::Unversioned,
     };
     PluginRequest {
         id,
@@ -33,15 +41,25 @@ pub(crate) fn request(
         artifact,
         apply,
         resolution,
+        marker,
     }
 }
 
-pub(crate) fn scripts(
-    (repositories, names, contents): Located,
-    plugins: TiVec<ProjectId, usize>,
-    (mut requests, parents): (Vec<Vec<PluginRequest>>, TiVec<ProjectId, Option<ProjectId>>),
-    exclusive: Vec<Exclusive>,
-) -> (Scripts, Vec<bool>) {
+pub(crate) fn declare(
+    (located, names, counts, requests, parents, exclusive): Declared,
+    classpath: impl Fn(ProjectId) -> ConfigurationId,
+) -> (Scripts, Vec<(ConfigurationId, ConfigurationId)>) {
+    let mut requests = requests
+        .into_iter()
+        .enumerate()
+        .map(|(index, requested)| {
+            let mut markers = (usize::from(classpath(ProjectId::from(index))) + 1..).map(ConfigurationId::from);
+            requested
+                .into_iter()
+                .map(|(requested, marker)| request(requested, marker.then(|| markers.next()).flatten()))
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
     (0..requests.len()).for_each(|index| {
         let (declared, rest) = requests.split_at_mut(index);
         rest[0].iter_mut().for_each(|request| {
@@ -56,14 +74,28 @@ pub(crate) fn scripts(
             request.on_classpath(ancestor);
         });
     });
-    let markers = requests.iter().flatten().map(PluginRequest::is_marker).collect();
+    let edges = requests
+        .iter()
+        .enumerate()
+        .flat_map(|(index, requested)| {
+            let owner = classpath(ProjectId::from(index));
+            requested
+                .iter()
+                .filter(|request| request.is_marker())
+                .filter_map(move |request| Some((owner, request.marker?)))
+        })
+        .collect();
+    let (repositories, contents): (Vec<Vec<_>>, Vec<Vec<_>>) = located
+        .into_iter()
+        .map(|located| located.into_iter().unzip())
+        .unzip();
     let scripts = Scripts {
-        repositories,
-        names,
-        contents,
-        plugins,
+        repositories: repositories.into_iter().collect::<Rows<_, _>>(),
+        names: names.into_iter().collect(),
+        contents: contents.into_iter().collect(),
+        plugins: TiVec::from(counts),
         requests: requests.into_iter().collect(),
         exclusive,
     };
-    (scripts, markers)
+    (scripts, edges)
 }

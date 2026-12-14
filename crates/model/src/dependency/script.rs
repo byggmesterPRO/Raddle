@@ -9,7 +9,7 @@ use typed_index_collections::TiVec;
 
 pub use error::PluginError;
 use error::{InvalidRequest, Unrunnable};
-pub(crate) use declare::{request, scripts};
+pub(crate) use declare::{Declared, declare};
 pub use declare::Resolving;
 use repository::described;
 
@@ -47,6 +47,7 @@ pub(crate) struct PluginRequest {
     artifact: Option<String>,
     apply: bool,
     resolution: Resolution,
+    marker: Option<ConfigurationId>,
 }
 
 impl PluginRequest {
@@ -200,7 +201,7 @@ impl Scripts {
 
     pub(crate) fn resolve(
         &self,
-        (project, classpath): (ProjectId, ConfigurationId),
+        project: ProjectId,
         mut found: impl FnMut(ConfigurationId) -> bool,
     ) -> Result<(), PluginError> {
         let plugins = self.plugins[project];
@@ -209,14 +210,13 @@ impl Scripts {
         }
         let (repositories, names, _) = self.resolving(project, Script::Marker);
         let searched = (repositories, names);
-        let mut markers = (usize::from(classpath) + 1..).map(ConfigurationId::from);
         self.requests.get(project).iter().try_for_each(|request| {
             if let Some(rejection) = request.rejection() {
                 return Err(rejection);
             }
             let missing = match request.resolution {
                 Resolution::Unversioned => true,
-                Resolution::Marker => markers.next().is_some_and(|marker| !found(marker)),
+                Resolution::Marker => request.marker.is_some_and(|marker| !found(marker)),
                 Resolution::Core
                 | Resolution::Classpath(_)
                 | Resolution::Clarified(_)

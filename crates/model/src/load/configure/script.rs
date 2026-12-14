@@ -1,17 +1,20 @@
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
-    AttributeValue, BuildscriptFile, Catalog, Configuration, ConfigurationId, Content, Dependency, DependencyNotation,
-    Exclusive, Failure, Link, Module, PluginRequest, ProjectId, Projects, Repository, RepositoryFile,
-    ResolutionStrategy, Scope,
-    Script, ScriptFile, Scripts, StrategyFile, TaskId, Usage, banned,
-    config::{BANNED_LOG4J, CLASSPATH_ATTRIBUTES, CLASSPATH_CONFIGURATION, DETACHED_CONFIGURATION},
-    scripts,
+    BuildscriptFile, Catalog, Configuration, ConfigurationId, Content, Dependency, DependencyNotation, Exclusive,
+    Failure, Link, Module, ProjectId, Projects, Repository, RepositoryFile, Requested, Scope, ScriptFile, StrategyFile,
+    VersionConstraint,
+    config::BANNED_LOG4J,
 };
 
-type Built = (Vec<ConfigurationId>, Vec<TaskId>, ResolutionStrategy);
-
-type Declared = (ProjectId, Vec<DependencyNotation>, Vec<Option<DependencyNotation>>);
+pub type Declared = (
+    Vec<Vec<(Repository, Content)>>,
+    Vec<Vec<String>>,
+    Vec<usize>,
+    Vec<Vec<(Requested, bool)>>,
+    TiVec<ProjectId, Option<ProjectId>>,
+    Vec<Exclusive>,
+);
 
 pub struct Buildscripts<'a> {
     projects: &'a Projects,
@@ -20,14 +23,14 @@ pub struct Buildscripts<'a> {
     repositories: Vec<Vec<(Repository, Content)>>,
     names: Vec<Vec<String>>,
     counts: Vec<usize>,
-    requests: Vec<Vec<PluginRequest>>,
-    declared: Vec<Declared>,
+    requests: Vec<Vec<(Requested, bool)>>,
+    declared: Vec<(ProjectId, Vec<DependencyNotation>, Vec<DependencyNotation>)>,
 }
 
 pub struct Classpaths<'a> {
     projects: &'a Projects,
-    scripts: Scripts,
-    classpaths: Vec<(ConfigurationId, usize)>,
+    declared: Declared,
+    ids: Vec<ConfigurationId>,
     notations: Vec<(ProjectId, ConfigurationId, DependencyNotation)>,
 }
 
@@ -69,9 +72,13 @@ impl<'a> Buildscripts<'a> {
         self.repositories.push(located);
         self.names.push(names);
         self.counts.push(plugins.len());
-        let (requests, markers) = requests.into_iter().unzip();
+        let (requests, markers): (Vec<_>, Vec<_>) = requests
+            .into_iter()
+            .map(|(request, marker)| ((request, marker.is_some()), marker))
+            .unzip();
         self.requests.push(requests);
-        self.declared.push((project, dependencies.classpath, markers));
+        self.declared
+            .push((project, dependencies.classpath, markers.into_iter().flatten().collect()));
     }
 
     pub fn configure(
@@ -83,77 +90,53 @@ impl<'a> Buildscripts<'a> {
             .ids()
             .map(|project| projects.ids().find(|&known| projects.children(known).contains(&project)))
             .collect();
-        let (repositories, contents): (Vec<Vec<_>>, Vec<Vec<_>>) = self
-            .repositories
-            .into_iter()
-            .map(|located| located.into_iter().unzip())
-            .unzip();
-        let located = (
-            repositories.into_iter().collect(),
-            self.names.into_iter().collect(),
-            contents.into_iter().collect(),
-        );
-        let (scripts, markers) = scripts(located, TiVec::from(self.counts), (self.requests, parents), self.exclusive);
-        let mut markers = markers.into_iter();
-        let mut classpaths = Vec::with_capacity(self.declared.len());
+        let mut ids = Vec::with_capacity(self.declared.len());
         let mut notations = Vec::new();
-        self.declared.into_iter().for_each(|(project, classpath, requested)| {
-            let configuration = scripted(project, CLASSPATH_CONFIGURATION.to_owned(), Script::Classpath);
-            let configuration = configurations.push_and_get_key(configuration);
+        self.declared.into_iter().for_each(|(project, classpath, markers)| {
+            let configuration = configurations.push_and_get_key(Configuration::classpath(project));
             links.push(unlocked());
             notations.extend(classpath.into_iter().map(|notation| (project, configuration, notation)));
-            let detached = requested
-                .into_iter()
-                .filter_map(|marker| {
-                    let detached = markers.next().unwrap_or(false);
-                    marker.filter(|_| detached)
-                })
-                .zip(1..)
-                .map(|(marker, index)| {
-                    links.push(unlocked());
-                    let name = format!("{DETACHED_CONFIGURATION}{index}");
-                    let detached = configurations.push_and_get_key(scripted(project, name, Script::Marker));
-                    (project, detached, marker)
-                });
+            let detached = markers.into_iter().zip(1..).map(|(marker, index)| {
+                links.push(unlocked());
+                (project, configurations.push_and_get_key(Configuration::detached(project, index)), marker)
+            });
             notations.extend(detached);
-            classpaths.push((configuration, configurations.len() - usize::from(configuration) - 1));
+            ids.push(configuration);
         });
+        let declared = (
+            self.repositories,
+            self.names,
+            self.counts,
+            self.requests,
+            parents,
+            self.exclusive,
+        );
         Classpaths {
             projects,
-            scripts,
-            classpaths,
+            declared,
+            ids,
             notations,
         }
     }
 }
 
 impl Classpaths<'_> {
-    pub fn extended(&self, mut built: Vec<Built>) -> Vec<Built> {
-        self.classpaths.iter().for_each(|&(classpath, markers)| {
-            let first = usize::from(classpath) + 1;
-            built[usize::from(classpath)]
-                .0
-                .extend((first..first + markers).map(ConfigurationId::from));
-        });
-        built
-    }
-
     pub fn resolve(
         self,
         (configurations, catalog): (&TiSlice<ConfigurationId, Configuration>, &Catalog),
         pairs: &mut Vec<(ConfigurationId, Dependency)>,
-    ) -> Result<Scripts, Failure> {
-        let (group, name, required, rejected) = BANNED_LOG4J;
-        pairs.extend(self.classpaths.iter().map(|&(classpath, _)| {
-            let module = Module::new(group.to_owned(), name.to_owned());
-            (classpath, Dependency::Constraint(module, banned(required, rejected), None))
-        }));
+    ) -> Result<Declared, Failure> {
         let Self {
             projects,
-            scripts,
+            declared,
+            ids,
             notations,
-            ..
         } = self;
+        let (group, name, required, rejected) = BANNED_LOG4J;
+        pairs.extend(ids.into_iter().map(|classpath| {
+            let module = Module::new(group.to_owned(), name.to_owned());
+            (classpath, Dependency::Constraint(module, VersionConstraint::banned(required, rejected), None))
+        }));
         notations
             .into_iter()
             .try_for_each(|(project, configuration, notation)| {
@@ -167,33 +150,7 @@ impl Classpaths<'_> {
                     .resolve(notation, &mut |dependency| pairs.push((configuration, dependency)))
                     .map_err(|error| (project, error))
             })?;
-        Ok(scripts)
-    }
-}
-
-fn scripted(project: ProjectId, name: String, script: Script) -> Configuration {
-    let attributes = match script {
-        Script::Classpath => CLASSPATH_ATTRIBUTES
-            .iter()
-            .map(|&(name, value)| (name.to_owned(), AttributeValue::Text(value.to_owned())))
-            .collect(),
-        Script::Marker => Vec::new(),
-    };
-    Configuration {
-        project,
-        name,
-        description: None,
-        transitive: script == Script::Classpath,
-        usage: Usage {
-            resolvable: true,
-            consumable: false,
-            declarable: true,
-        },
-        attributes,
-        consistent: None,
-        excludes: Vec::new(),
-        target_jvm: None,
-        script: Some(script),
+        Ok(declared)
     }
 }
 

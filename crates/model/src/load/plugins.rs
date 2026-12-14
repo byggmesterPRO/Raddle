@@ -20,7 +20,7 @@ use super::{
         INTEGRATION_STATUS, JAR_EXTENSION, LIBS_DIRECTORY, PLUGIN_ID_SEPARATOR,
     },
     dependencies::{BuildscriptFile, DependencyNotation, ExclusiveFile, RepositoryFile, ScriptFile},
-    dependency::{Exclusive, PluginError, request},
+    dependency::{Exclusive, PluginError},
     error::Source,
     publishing::PublicationKind,
 };

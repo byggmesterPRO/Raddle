@@ -88,6 +88,14 @@ impl VersionConstraint {
         }
     }
 
+    pub(crate) fn banned(required: &str, rejected: &str) -> Self {
+        Self {
+            required: required.to_owned(),
+            rejected: vec![rejected.to_owned()],
+            ..Self::default()
+        }
+    }
+
     #[must_use]
     pub(crate) fn overridden(&self, rich: &RichVersion) -> Self {
         Self {
@@ -185,13 +193,5 @@ impl VersionConstraint {
 impl fmt::Display for VersionConstraint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", Self::describe(self.parts()))
-    }
-}
-
-pub(crate) fn banned(required: &str, rejected: &str) -> VersionConstraint {
-    VersionConstraint {
-        required: required.to_owned(),
-        rejected: vec![rejected.to_owned()],
-        ..VersionConstraint::default()
     }
 }
