@@ -91,6 +91,18 @@ pub(crate) const EXECUTABLE_DIR: &str = "bin";
 pub const IDENTIFIER_PATTERN: &str = r"[A-Za-z0-9_\-.]+";
 pub(crate) const IDENTIFIER_CHARACTERS: &str = "_-.";
 pub(crate) const JAVA_COMPONENT: &str = "java";
+pub(crate) const GET: &str = "get";
+pub(crate) const SET: &str = "set";
+pub(crate) const COMPONENT_CONTAINER: &str =
+    "SoftwareComponent container of type org.gradle.api.internal.component.DefaultSoftwareComponentContainer";
+pub(crate) const MAVEN_PUBLICATION: (&str, [&str; 3]) = (
+    "object of type org.gradle.api.publish.maven.internal.publication.DefaultMavenPublication",
+    ["groupId", "artifactId", "version"],
+);
+pub(crate) const IVY_PUBLICATION: (&str, [&str; 3]) = (
+    "object of type org.gradle.api.publish.ivy.internal.publication.DefaultIvyPublication",
+    ["organisation", "module", "revision"],
+);
 pub(crate) const JAVA_VARIANTS: [&str; 4] = ["apiElements", "runtimeElements", "javadocElements", "sourcesElements"];
 pub(crate) const PUBLISH_GROUP: &str = "publishing";
 pub(crate) const PUBLISHING_EXTENSION: &str = "publishing";

@@ -10,7 +10,8 @@ use super::{
     name::TaskType,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Display)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Display, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum PublicationKind {
     Maven,
     Ivy,
@@ -198,14 +199,6 @@ impl Publications {
     }
 
     #[must_use]
-    pub fn is_identifier(text: &str) -> bool {
-        !text.is_empty()
-            && text
-                .chars()
-                .all(|character| character.is_ascii_alphanumeric() || IDENTIFIER_CHARACTERS.contains(character))
-    }
-
-    #[must_use]
     pub fn get(&self, id: PublicationId) -> &Publication {
         &self.declared[id]
     }
@@ -238,6 +231,14 @@ impl Publications {
     pub(crate) fn repositories_of(&self, project: ProjectId) -> impl Iterator<Item = RepositoryId> {
         owned_by(&self.repositories, project, PublishingRepository::project)
     }
+}
+
+#[must_use]
+pub fn is_identifier(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || IDENTIFIER_CHARACTERS.contains(character))
 }
 
 fn owned_by<K: From<usize> + Into<usize>, T>(

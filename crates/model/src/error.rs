@@ -152,11 +152,9 @@ pub enum LoadErrorKind {
     )]
     #[diagnostic(code(raddle::publishing))]
     PublicationType(PublicationKind, &'static str),
-    #[error(
-        "Could not get unknown property '{0}' for SoftwareComponent container of type org.gradle.api.internal.component.DefaultSoftwareComponentContainer."
-    )]
+    #[error("Could not {0} unknown property '{1}' for {2}.")]
     #[diagnostic(code(raddle::publishing))]
-    UnknownComponent(&'static str),
+    UnknownProperty(&'static str, &'static str, &'static str),
     #[error("Publication name '{0}' is not valid for publication. Must match regex {IDENTIFIER_PATTERN}.")]
     #[diagnostic(code(raddle::publishing))]
     PublicationName(String),

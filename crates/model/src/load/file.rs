@@ -30,7 +30,10 @@ use super::{
     error::MissingValue,
     name::{Configuration as ConfigurationNoun, Include, Name, Project, Task, TaskProperty, TaskType, implicit_group},
     plugin::{BaseFile, PluginRequest},
-    publishing::{Component, Identity, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot},
+    publishing::{
+        Component, Identity, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
+        is_identifier,
+    },
     task::{Implementation, OnlyIf},
 };
 

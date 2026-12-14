@@ -7,8 +7,11 @@ use super::{
     Component, Convention, Identity, IvyRoot, LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties,
     Publication, PublicationKind, Publications, PublishingRepository, Repository, RepositoryFile, RepositoryRoot,
     Scope,
-    config::{DEFAULT_VERSION, GROUP, JAVA_COMPONENT, PUBLICATION_TYPES, VERSION},
-    implicit_group,
+    config::{
+        COMPONENT_CONTAINER, DEFAULT_VERSION, GET, GROUP, IVY_PUBLICATION, JAVA_COMPONENT, MAVEN_PUBLICATION,
+        PUBLICATION_TYPES, SET, VERSION,
+    },
+    implicit_group, is_identifier,
 };
 
 pub type Publishing<'a> = (
@@ -27,57 +30,54 @@ pub struct PublishingFile {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(untagged)]
-enum PublicationFile {
-    Ivy(IvyPublicationFile),
-    Maven(MavenPublicationFile),
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-enum IvyType {
-    Ivy,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct IvyPublicationFile {
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+struct PublicationFile {
     #[serde(rename = "type")]
-    kind: IvyType,
+    kind: Option<PublicationKind>,
     from: Option<Component>,
+    group_id: Option<String>,
+    artifact_id: Option<String>,
+    version: Option<String>,
     organisation: Option<String>,
     module: Option<String>,
     revision: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "kebab-case")]
-struct MavenPublicationFile {
-    from: Option<Component>,
-    group_id: Option<String>,
-    artifact_id: Option<String>,
-    version: Option<String>,
-}
-
 type Overrides = (Option<String>, Option<String>, Option<String>);
 
 impl PublicationFile {
-    fn into_parts(self) -> (PublicationKind, Option<Component>, Overrides) {
-        match self {
-            Self::Ivy(IvyPublicationFile {
-                kind: IvyType::Ivy,
-                from,
-                organisation,
-                module,
-                revision,
-            }) => (PublicationKind::Ivy, from, (organisation, module, revision)),
-            Self::Maven(MavenPublicationFile {
-                from,
-                group_id,
-                artifact_id,
-                version,
-            }) => (PublicationKind::Maven, from, (group_id, artifact_id, version)),
-        }
+    fn into_parts(self) -> Result<(PublicationKind, Option<Component>, Overrides), LoadErrorKind> {
+        let Self {
+            kind,
+            from,
+            group_id,
+            artifact_id,
+            version,
+            organisation,
+            module,
+            revision,
+        } = self;
+        let kind = kind.unwrap_or(PublicationKind::Maven);
+        let ((owner, _), (_, stray), own, others) = match kind {
+            PublicationKind::Maven => (
+                MAVEN_PUBLICATION,
+                IVY_PUBLICATION,
+                (group_id, artifact_id, version),
+                [organisation, module, revision],
+            ),
+            PublicationKind::Ivy => (
+                IVY_PUBLICATION,
+                MAVEN_PUBLICATION,
+                (organisation, module, revision),
+                [group_id, artifact_id, version],
+            ),
+        };
+        others
+            .iter()
+            .position(Option::is_some)
+            .map_or(Ok((kind, from, own)), |index| {
+                Err(LoadErrorKind::UnknownProperty(SET, stray[index], owner))
+            })
     }
 }
 
@@ -116,16 +116,17 @@ pub fn publications(
         let applies = |convention| plugins[project].iter().any(|plugin| plugin.applies(convention));
         let typed = |kind| applies(Convention::publications(kind));
         declared.into_iter().try_for_each(|(name, file)| {
-            let (kind, from, overrides) = file.into_parts();
+            let kind = file.kind.unwrap_or(PublicationKind::Maven);
             if !typed(kind) {
                 let known = PUBLICATION_TYPES[usize::from(typed(PublicationKind::Ivy))]
                     [usize::from(typed(PublicationKind::Maven))];
-                return Err(LoadErrorKind::PublicationType(kind, known).into());
+                return Err(LoadError::from(LoadErrorKind::PublicationType(kind, known)));
             }
+            let (kind, from, overrides) = file.into_parts()?;
             if from.is_some() && !applies(Convention::JavaComponent) {
-                return Err(LoadErrorKind::UnknownComponent(JAVA_COMPONENT).into());
+                return Err(LoadErrorKind::UnknownProperty(GET, JAVA_COMPONENT, COMPONENT_CONTAINER).into());
             }
-            if !Publications::is_identifier(&name) {
+            if !is_identifier(&name) {
                 return Err(LoadError::from(LoadErrorKind::PublicationName(name)));
             }
             let identity = identity((projects, properties), project, overrides);
@@ -138,15 +139,20 @@ pub fn publications(
             .map(|target| target.located(projects.dir(project), &mut names).0)
             .collect();
         names.into_iter().zip(located).try_for_each(|(name, repository)| {
-            if !Publications::is_identifier(&name) {
+            if !is_identifier(&name) {
                 return Err(LoadError::from(LoadErrorKind::RepositoryName(name)));
             }
             let root = match repository {
                 Repository::Maven(dir) => RepositoryRoot::Directory(dir),
                 Repository::MavenLocal => RepositoryRoot::MavenLocal,
                 Repository::Ivy(ivy) if matches!(ivy.root, IvyRoot::Path(_)) => RepositoryRoot::Ivy(ivy),
-                Repository::Remote(..) | Repository::Ivy(_) => return Err(LoadErrorKind::RemoteRepository(name).into()),
-                Repository::FlatDir(_) => return Ok(()),
+                Repository::Remote(..) if typed(PublicationKind::Maven) => {
+                    return Err(LoadErrorKind::RemoteRepository(name).into());
+                }
+                Repository::Ivy(_) if typed(PublicationKind::Ivy) => {
+                    return Err(LoadErrorKind::RemoteRepository(name).into());
+                }
+                Repository::Remote(..) | Repository::Ivy(_) | Repository::FlatDir(_) => return Ok(()),
             };
             repositories.push(PublishingRepository::new(project, name, root));
             Ok(())

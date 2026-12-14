@@ -320,3 +320,85 @@ fn ivy_layouts_skip_module_metadata_and_invalid_publications_fail_like_gradle() 
     .chain(failed);
     assert_fixture_snapshot!(IVY_LAYOUT, out.collect::<Vec<_>>().join("\n---\n"));
 }
+
+const IVY_PATTERNLESS: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    --- gradle.properties
+    group=org.example
+    version=1.0
+    --- build.toml
+    plugins = ["java", "ivy-publish"]
+    [publishing]
+    repositories = [{ ivy = { name = "patternless", url = "build/ivy", layout = "pattern" } }]
+    [publishing.publications.ivy]
+    type = "ivy"
+    from = "java"
+    --- src/main/resources/demo.properties
+    name=demo
+"#};
+
+const IVY_DUPLICATED: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    --- gradle.properties
+    group=org.example
+    version=1.0
+    --- build.toml
+    plugins = ["java", "ivy-publish"]
+    [tasks.extraJar]
+    type = "Jar"
+    from = ["src/main/resources"]
+    archive = "build/extra.jar"
+    [configurations.runtimeElements]
+    artifacts = ["extraJar"]
+    [publishing]
+    repositories = [{ ivy = "build/ivy" }]
+    [publishing.publications.ivy]
+    type = "ivy"
+    from = "java"
+    --- src/main/resources/demo.properties
+    name=demo
+"#};
+
+const IVY_DIRECTORY: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    --- gradle.properties
+    group=org.example
+    version=1.0
+    --- build.toml
+    plugins = ["java", "ivy-publish"]
+    [tasks.docs]
+    type = "Copy"
+    from = ["src/main/resources"]
+    into = "build/docs.dir"
+    [configurations.runtimeElements]
+    artifacts = ["docs"]
+    [publishing]
+    repositories = [{ ivy = { url = "build/ivy", layout = "ivy" } }]
+    [publishing.publications.ivy]
+    type = "ivy"
+    from = "java"
+    --- src/main/resources/demo.properties
+    name=demo
+"#};
+
+#[test]
+fn ivy_publisher_rejects_patternless_duplicated_and_directory_artifacts_like_gradle() {
+    let fixtures = [
+        (IVY_PATTERNLESS, "publishIvyPublicationToPatternlessRepository"),
+        (IVY_DUPLICATED, "publishIvyPublicationToIvyRepository"),
+        (IVY_DIRECTORY, "publishIvyPublicationToIvyRepository"),
+    ];
+    let out = fixtures.map(|(fixture, task)| {
+        let dir = unpack(fixture).expect("fixture unpacks");
+        let root = dunce::canonicalize(dir.path()).expect("fixture dir resolves");
+        summary(dir.path(), &[task])
+            .replace(&*root.to_string_lossy(), "<dir>")
+            .replace(&*dir.path().to_string_lossy(), "<dir>")
+            .replace('\\', "/")
+    });
+    let fixtures = fixtures.map(|(fixture, _)| fixture);
+    assert_fixture_snapshot!(fixtures.join("\n"), out.join("\n---\n"));
+}

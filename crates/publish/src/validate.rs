@@ -1,4 +1,4 @@
-use raddle_model::{Coordinates, Publications};
+use raddle_model::{Coordinates, is_identifier};
 
 use super::{
     component::Artifact,
@@ -80,7 +80,7 @@ const fn optional_not_empty(field: Field, value: &str) -> Result<(), Reason> {
 
 fn identifier(field: Field, value: &str) -> Result<(), Reason> {
     not_empty(field, value)?;
-    if Publications::is_identifier(value) {
+    if is_identifier(value) {
         Ok(())
     } else {
         Err(Reason::Identifier {

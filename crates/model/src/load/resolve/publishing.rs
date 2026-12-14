@@ -153,6 +153,23 @@ impl PublishingTask {
         }
     }
 
+    fn publish(
+        publication: PublicationId,
+        (publications, configurations): (&Publications, &Configurations),
+        task: impl Fn(Self) -> Option<TaskId>,
+    ) -> (Publish, Vec<TaskId>) {
+        let generator = |kind: Self| task(kind).expect("publication tasks are declared together");
+        let published = publications.get(publication).component().map(|_| generator(Self::Metadata(publication)));
+        let publish = Publish {
+            publication,
+            descriptor: generator(Self::Descriptor(publication)),
+            metadata: published.filter(|_| publications.publishes_metadata(publication)),
+        };
+        let generators = [Some(publish.descriptor), published].into_iter().flatten();
+        let depends_on = generators.chain(artifacts((publications, configurations), publication));
+        (publish, depends_on.collect())
+    }
+
     pub fn spec(
         self,
         publications: &Publications,
@@ -165,31 +182,7 @@ impl PublishingTask {
                 .ok()
                 .map(|index| declared[index].1)
         };
-        let file = |id: PublicationId, name: &str| {
-            FilePattern::path(format!(
-                "{PUBLICATIONS_DIRECTORY}/{}/{name}",
-                publications.get(id).name()
-            ))
-        };
-        let artifacts = move |id: PublicationId| {
-            let publication = publications.get(id);
-            publication
-                .component()
-                .into_iter()
-                .flat_map(move |component| component.variants(configurations, publication.project()))
-                .flat_map(move |variant| configurations.artifacts(variant))
-        };
-        let generator = |kind: Self| task(kind).expect("publication tasks are declared together");
-        let publish = |publication: PublicationId| {
-            let published = publications.get(publication).component().map(|_| generator(Self::Metadata(publication)));
-            let publish = Publish {
-                publication,
-                descriptor: generator(Self::Descriptor(publication)),
-                metadata: published.filter(|_| publications.publishes_metadata(publication)),
-            };
-            let generators = [Some(publish.descriptor), published].into_iter().flatten();
-            (publish, generators.chain(artifacts(publication)).collect::<Vec<_>>())
-        };
+        let publish = |publication| Self::publish(publication, (publications, configurations), &task);
         let (action, enabled, depends_on) = match self {
             Self::Lifecycle(project) => (
                 None,
@@ -220,8 +213,10 @@ impl PublishingTask {
             ),
             Self::Descriptor(id) => (
                 Some(match publications.get(id).kind() {
-                    PublicationKind::Maven => PublishingAction::GenerateMavenPom(id, file(id, POM_FILE)),
-                    PublicationKind::Ivy => PublishingAction::GenerateIvyDescriptor(id, file(id, IVY_FILE)),
+                    PublicationKind::Maven => PublishingAction::GenerateMavenPom(id, file(publications, id, POM_FILE)),
+                    PublicationKind::Ivy => {
+                        PublishingAction::GenerateIvyDescriptor(id, file(publications, id, IVY_FILE))
+                    }
                 }),
                 true,
                 Vec::new(),
@@ -229,10 +224,10 @@ impl PublishingTask {
             Self::Metadata(publication) => (
                 Some(PublishingAction::GenerateModuleMetadata(
                     publication,
-                    file(publication, MODULE_FILE),
+                    file(publications, publication, MODULE_FILE),
                 )),
                 publications.publishes_metadata(publication),
-                artifacts(publication).collect(),
+                artifacts((publications, configurations), publication).collect(),
             ),
             Self::Local(publication) => {
                 let (publish, depends_on) = publish(publication);
@@ -256,4 +251,23 @@ impl PublishingTask {
         relations[Relation::DependsOn] = depends_on;
         (spec, relations)
     }
+}
+
+fn file(publications: &Publications, id: PublicationId, name: &str) -> FilePattern {
+    FilePattern::path(format!(
+        "{PUBLICATIONS_DIRECTORY}/{}/{name}",
+        publications.get(id).name()
+    ))
+}
+
+fn artifacts<'a>(
+    (publications, configurations): (&'a Publications, &'a Configurations),
+    id: PublicationId,
+) -> impl Iterator<Item = TaskId> + 'a {
+    let publication = publications.get(id);
+    publication
+        .component()
+        .into_iter()
+        .flat_map(move |component| component.variants(configurations, publication.project()))
+        .flat_map(move |variant| configurations.artifacts(variant))
 }

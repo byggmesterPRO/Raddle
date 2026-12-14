@@ -69,6 +69,4 @@ pub(crate) const OPTIONAL_VARIANTS: [&str; 2] = ["javadocElements", "sourcesElem
 pub(crate) const CONF_MAPPING: &str = "->";
 pub(crate) const LIST_SEPARATOR: &str = ",";
 pub(crate) const NON_TRANSITIVE: &str = "false";
-pub(crate) const IVY_DESCRIPTOR: &str = "ivy";
-pub(crate) const IVY_EXTENSION: &str = "xml";
 pub(crate) const MODULE_TYPE: &str = "json";

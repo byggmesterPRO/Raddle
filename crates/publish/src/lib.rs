@@ -2,6 +2,7 @@ mod component;
 mod config;
 mod error;
 mod ivy;
+mod ivy_artifact;
 mod ivy_repository;
 mod json;
 mod metadata;

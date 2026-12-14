@@ -5,7 +5,7 @@ use std::{
 
 use itertools::Itertools;
 use raddle_deps::Selector;
-use raddle_model::{Build, Configuration, Coordinates, Declared, Exclude, Publication, PublicationId};
+use raddle_model::{Build, Configuration, Coordinates, Declared, Exclude, Publication, PublicationId, TaskId};
 
 use super::{
     component::{self, Variant},
@@ -15,7 +15,7 @@ use super::{
         OPTIONAL_VARIANTS, PUBLIC_VISIBILITY, RUNTIME_CONF, RUNTIME_VARIANTS, XML_DECLARATION,
     },
     error::Failure,
-    ivy_repository::artifacts,
+    ivy_artifact::artifacts,
     metadata::Stamp,
     xml::{attribute, close, comment, end, start},
 };
@@ -28,6 +28,14 @@ fn conf(variant: &str) -> &str {
     } else {
         variant
     }
+}
+
+fn exclude(f: &mut Formatter<'_>, depth: usize, exclude: &Exclude, conf: Option<&str>) -> fmt::Result {
+    start(f, depth, "exclude")?;
+    exclude.group().map_or(Ok(()), |group| attribute(f, "org", group))?;
+    exclude.module().map_or(Ok(()), |module| attribute(f, "module", module))?;
+    conf.map_or(Ok(()), |conf| attribute(f, "conf", conf))?;
+    end(f)
 }
 
 #[derive(Debug)]
@@ -63,12 +71,9 @@ impl Dependency<'_> {
                 classifier.map_or(Ok(()), |classifier| attribute(f, "m:classifier", classifier))?;
                 end(f)
             })?;
-            self.excludes.iter().try_for_each(|exclude| {
-                start(f, depth + 1, "exclude")?;
-                exclude.group().map_or(Ok(()), |group| attribute(f, "org", group))?;
-                exclude.module().map_or(Ok(()), |module| attribute(f, "module", module))?;
-                end(f)
-            })
+            self.excludes
+                .iter()
+                .try_for_each(|excluded| exclude(f, depth + 1, excluded, None))
         });
         close(f, (depth, "dependency"), children)
     }
@@ -122,6 +127,7 @@ pub struct IvyDescriptor<'a> {
     build: &'a Build,
     publication: &'a Publication,
     marker: bool,
+    tasks: Vec<TaskId>,
     configurations: Vec<&'a str>,
     dependencies: Vec<Dependency<'a>>,
     published: SystemTime,
@@ -152,6 +158,7 @@ impl<'a> IvyDescriptor<'a> {
             build,
             publication,
             marker: build.publications().publishes_metadata(id),
+            tasks: component::component_tasks(build, publication),
             configurations,
             dependencies,
             published: SystemTime::now(),
@@ -176,10 +183,16 @@ impl<'a> IvyDescriptor<'a> {
     }
 
     fn write_configurations(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        let extended = || {
+        let extending = || {
             self.variants()
                 .filter(|variant| !OPTIONAL_VARIANTS.contains(&variant.name) && !API_VARIANTS.contains(&variant.name))
                 .map(|variant| conf(variant.name))
+        };
+        let extended = || {
+            extending()
+                .enumerate()
+                .filter(move |&(index, name)| !extending().take(index).any(|known| known == name))
+                .map(|(_, name)| name)
         };
         self.configurations.iter().try_for_each(|&name| {
             start(f, 2, "conf")?;
@@ -194,7 +207,7 @@ impl<'a> IvyDescriptor<'a> {
 
     fn write_publications(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let configurations = self.build.configurations();
-        artifacts(self.build, self.publication).try_for_each(|(task, published)| {
+        artifacts(self.build, self.publication, &self.tasks).try_for_each(|(task, published)| {
             let confs = self
                 .variants()
                 .filter(|variant| configurations.artifacts(variant.configuration).any(|known| known == task))
@@ -206,13 +219,8 @@ impl<'a> IvyDescriptor<'a> {
     fn write_dependencies(&self, f: &mut Formatter<'_>) -> fmt::Result {
         self.dependencies.iter().try_for_each(|dependency| dependency.write(f, 2))?;
         self.variants().try_for_each(|variant| {
-            self.excludes(variant).try_for_each(|exclude| {
-                start(f, 2, "exclude")?;
-                exclude.group().map_or(Ok(()), |group| attribute(f, "org", group))?;
-                exclude.module().map_or(Ok(()), |module| attribute(f, "module", module))?;
-                attribute(f, "conf", conf(variant.name))?;
-                end(f)
-            })
+            self.excludes(variant)
+                .try_for_each(|excluded| exclude(f, 2, excluded, Some(conf(variant.name))))
         })
     }
 }
@@ -220,8 +228,8 @@ impl<'a> IvyDescriptor<'a> {
 impl Display for IvyDescriptor<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let coordinates = self.publication.coordinates();
-        let classified = artifacts(self.build, self.publication)
-            .any(|(_, published)| published.classifier().is_some())
+        let classified = artifacts(self.build, self.publication, &self.tasks)
+            .any(|(_, published)| published.key().3.is_some())
             || self
                 .dependencies
                 .iter()
@@ -254,7 +262,7 @@ impl Display for IvyDescriptor<'_> {
                     configured.then_some(|f: &mut Formatter<'_>| self.write_configurations(f)),
                 )?;
                 start(f, 1, "publications")?;
-                let published = artifacts(self.build, self.publication).next().is_some();
+                let published = artifacts(self.build, self.publication, &self.tasks).next().is_some();
                 close(
                     f,
                     (1, "publications"),

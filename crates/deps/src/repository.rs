@@ -30,7 +30,8 @@ use super::{
 pub use local::location as maven_local;
 
 use content::Filters;
-pub use pattern::{Tokens, destination as ivy_destination};
+pub use pattern::destination as ivy_destination;
+use pattern::Tokens;
 use remote::Remote;
 
 #[derive(Debug, Clone, Copy)]

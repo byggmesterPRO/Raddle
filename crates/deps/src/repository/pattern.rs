@@ -13,13 +13,13 @@ use super::{
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Tokens<'t> {
-    pub organisation: &'t str,
-    pub module: &'t str,
-    pub revision: Option<&'t str>,
-    pub artifact: &'t str,
-    pub kind: &'t str,
-    pub ext: &'t str,
-    pub classifier: Option<&'t str>,
+    pub(crate) organisation: &'t str,
+    pub(crate) module: &'t str,
+    pub(crate) revision: Option<&'t str>,
+    pub(crate) artifact: &'t str,
+    pub(crate) kind: &'t str,
+    pub(crate) ext: &'t str,
+    pub(crate) classifier: Option<&'t str>,
 }
 
 impl<'t> Tokens<'t> {
@@ -145,8 +145,21 @@ pub fn location(repository: &IvyRepository, relative: &str) -> Location {
     }
 }
 
-pub fn destination(repository: &IvyRepository, tokens: &Tokens<'_>) -> Option<PathBuf> {
-    let patterns = if tokens.kind == IVY_DESCRIPTOR {
+pub fn destination(
+    repository: &IvyRepository,
+    (organisation, module, revision): (&str, &str, &str),
+    (artifact, kind, ext, classifier): (&str, &str, &str, Option<&str>),
+) -> Option<PathBuf> {
+    let tokens = &Tokens {
+        organisation,
+        module,
+        revision: Some(revision),
+        artifact,
+        kind,
+        ext,
+        classifier,
+    };
+    let patterns = if kind == IVY_DESCRIPTOR {
         descriptor_patterns(repository)
     } else {
         &repository.artifact_patterns

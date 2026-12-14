@@ -647,9 +647,31 @@ fn invalid_ivy_publishing_declarations_fail_like_gradle() {
         indoc! {r#"
             --- build.toml
             plugins = ["ivy-publish"]
+            [publishing]
+            repositories = [{ maven = "https://repo.example.org/releases" }]
             [publishing.publications.ivy]
             type = "ivy"
             [tasks.generateDescriptorFileForIvyPublication]
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing.publications.ivy]
+            type = "ivy"
+            group-id = "org.example"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["maven-publish"]
+            [publishing.publications.maven]
+            module = "renamed"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing.publications.ivy]
+            type = "ivy"
+            organization = "org.example"
         "#},
     ];
     let out = fixtures.map(|fixture| render(fixture, "")).join("\n");

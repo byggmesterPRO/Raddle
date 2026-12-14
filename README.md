@@ -41,7 +41,7 @@ raddle build -x test --parallel --continue
 | `text`    | report headings and tree rendering                                                    |
 | `option`  | built-in task options and their command line parsing                                  |
 | `rows`    | compact row tables keyed by typed ids                                                 |
-| `publish` | `MavenPublishPlugin`, `IvyPublishPlugin`, pom, ivy and module metadata files, publishers |
+| `publish` | `MavenPublishPlugin`, `IvyPublishPlugin`, poms, ivy and module metadata, publishers   |
 | `cli`     | command line, build result and failure reporting                                      |
 | `testing` | fixture and snapshot helpers                                                          |
 
