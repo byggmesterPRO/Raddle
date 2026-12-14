@@ -195,10 +195,9 @@ impl Toolchains {
         let (tool, property, spec) = request.unwrap_or((JavaTool::Java, TaskProperty::JavaLauncher, None));
         self.registry
             .find(spec.unwrap_or(&self.specs[project]), tool)
-            .map_err(|source| Calculation {
-                task: task.to_owned(),
-                property,
-                source,
+            .map_err(|source| {
+                let task = task.to_owned();
+                Calculation { task, property, source }
             })
     }
 }

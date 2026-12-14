@@ -47,7 +47,7 @@ pub(crate) enum Capability {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Capabilities(EnumMap<Capability, bool>);
+pub(crate) struct Capabilities(EnumMap<Capability, bool>);
 
 impl Capabilities {
     pub(crate) fn of(capabilities: impl IntoIterator<Item = Capability>) -> Self {

@@ -99,6 +99,7 @@ fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, Act
         build,
         session,
         previous,
+        ..
     } = run;
     if spec.sources().next().is_some()
         && fingerprint::is_empty(fingerprint::roots((build, session), dir, spec.sources())?)?

@@ -71,4 +71,4 @@ pub(crate) const X86_ARCH: &str = "x86";
 pub(crate) const AMD64_ARCH: &str = "amd64";
 pub(crate) const I386_ARCH: &str = "i386";
 pub(crate) const VERSION_SEPARATORS: [&[u8]; 3] = [b".", b".", b"._"];
-pub(crate) const QUALIFIER_SEPARATORS: [u8; 2] = [b'.', b'-'];
+pub(crate) const QUALIFIER_SEPARATORS: &[u8] = b".-";

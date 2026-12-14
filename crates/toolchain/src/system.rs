@@ -20,7 +20,7 @@ const MAC: bool = cfg!(target_os = "macos");
 const WINDOWS: bool = cfg!(windows);
 
 #[derive(Debug)]
-pub struct Os {
+pub(crate) struct Os {
     name: &'static str,
     version: Option<String>,
     arch: &'static str,
@@ -122,14 +122,13 @@ fn java_homes() -> Vec<PathBuf> {
         .output()
         .ok()
         .filter(|output| output.status.success())
-        .map(|output| {
+        .map_or_default(|output| {
             String::from_utf8_lossy(&output.stderr)
                 .lines()
                 .filter_map(listed)
                 .map(PathBuf::from)
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 fn listed(line: &str) -> Option<&str> {
@@ -152,7 +151,7 @@ fn registry((key, suffix, value): (&str, &str, &str)) -> Vec<PathBuf> {
         .arg(value)
         .output()
         .ok()
-        .map(|output| {
+        .map_or_default(|output| {
             String::from_utf8_lossy(&output.stdout)
                 .lines()
                 .scan(false, |under, line| {
@@ -177,7 +176,6 @@ fn registry((key, suffix, value): (&str, &str, &str)) -> Vec<PathBuf> {
                 .flatten()
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 fn stripped<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {

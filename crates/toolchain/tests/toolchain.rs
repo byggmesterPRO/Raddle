@@ -1,6 +1,7 @@
 use std::{
     collections::BTreeMap,
     ffi::OsString,
+    fmt::Write,
     iter,
     path::{Path, PathBuf},
 };
@@ -35,7 +36,7 @@ impl Environment for Machine {
     }
 
     fn user_home(&self) -> Option<PathBuf> {
-        Some(self.home.to_path_buf())
+        Some(self.home.as_path().to_owned())
     }
 
     fn system_homes(&self) -> impl Iterator<Item = PathBuf> {
@@ -116,7 +117,7 @@ const DETECTED: &str = indoc! {r#"
     --- jabba/jdk/jabba-46/bin/java
 "#};
 
-const DETECTED_SPECS: &str = indoc! {r#"
+const DETECTED_SPECS: &str = indoc! {r"
     provisioned = { language-version = 41 }
     from-env = { language-version = 42 }
     sdkman = { language-version = 43 }
@@ -124,7 +125,7 @@ const DETECTED_SPECS: &str = indoc! {r#"
     intellij = { language-version = 45 }
     jabba = { language-version = 46 }
     unmatched = { language-version = 47 }
-"#};
+"};
 
 fn render(root: &Path, machine: &Machine, specs: &str, tools: &[JavaTool]) -> String {
     let specs: BTreeMap<String, Spec> = toml::from_str(specs).expect("specs parse");
@@ -133,15 +134,15 @@ fn render(root: &Path, machine: &Machine, specs: &str, tools: &[JavaTool]) -> St
     specs
         .iter()
         .flat_map(|(name, spec)| tools.iter().map(move |&tool| (name, spec, tool)))
-        .map(|(name, spec, tool)| {
+        .fold(String::new(), |mut out, (name, spec, tool)| {
             let found = registry.find(spec, tool).map_or_else(
                 |unavailable| without_os(&unavailable.to_string()),
                 |toolchain| toolchain.tool(tool).with_extension("").to_string_lossy().into_owned(),
             );
             let found = found.replace(&*root, "<root>").replace('\\', "/");
-            format!("{name} {}: {found}\n", <&str>::from(tool))
+            writeln!(out, "{name} {}: {found}", <&str>::from(tool)).expect("string writes");
+            out
         })
-        .collect()
 }
 
 fn listed(root: &Path, dirs: &[&str]) -> String {

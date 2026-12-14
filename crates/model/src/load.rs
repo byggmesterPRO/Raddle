@@ -43,7 +43,7 @@ use super::{
     },
     error::{self, Source},
     name::{self, Name, Project},
-    project, publishing, resolution,
+    project, publishing, resolution, task,
 };
 
 pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, ProjectId), LoadError> {

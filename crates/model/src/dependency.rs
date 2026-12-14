@@ -7,6 +7,7 @@ mod version;
 
 use std::{iter, path::PathBuf, slice};
 
+use derive_more::{From, Into};
 use itertools::Either;
 use serde::Deserialize;
 
@@ -30,7 +31,10 @@ pub use rules::{
 };
 pub use version::{RichVersion, VersionConstraint};
 
-use super::{ConfigurationId, FilePattern, NotationError, ProjectId, Projects, TaskId, config};
+use super::{FilePattern, NotationError, ProjectId, Projects, TaskId, config};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+pub struct ConfigurationId(usize);
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct Options {
