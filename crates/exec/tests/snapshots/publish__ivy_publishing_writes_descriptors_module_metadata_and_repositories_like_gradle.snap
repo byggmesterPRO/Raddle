@@ -1,0 +1,277 @@
+---
+source: crates/exec/tests/publish.rs
+description: "--- settings.toml\nname = \"demo\"\ninclude = [\"lib\"]\n--- gradle.properties\ngroup=org.example\nversion=1.0\n--- build.toml\nplugins = [\"java\", \"ivy-publish\"]\n[java]\nwith-sources-jar = true\n[dependencies]\nimplementation = [\n    \"org.slf4j:slf4j-api:2.0.9\",\n    { module = \"org.example:excluded:1.0\", exclude = [{ group = \"org.unwanted\" }, { module = \"noise\" }] },\n    { module = \"org.example:direct:1.0\", transitive = false },\n    \"org.example:range:[1.0,2.0)\",\n    \"org.example:classified:1.0:tests\",\n    \"org.example:zipped:1.0@zip\",\n    { module = \"org.example:bom:1.0\", attributes = { \"org.gradle.category\" = \"platform\" } },\n    { project = \":lib\" },\n]\nruntimeOnly = [\"org.example:runtime:latest.release\"]\n[constraints]\nimplementation = [\"org.example:constrained:2.0\"]\n[configurations.implementation]\nexclude = [{ group = \"org.banned\" }]\n[publishing]\nrepositories = [\n    { ivy = { name = \"local\", url = \"build/ivy\" } },\n    { ivy = { name = \"m2style\", url = \"build/m2\", layout = \"maven\" } },\n]\n[publishing.publications.ivy]\ntype = \"ivy\"\nfrom = \"java\"\n--- src/main/resources/demo.properties\nname=demo\n--- lib/build.toml\nplugins = [\"java\", \"ivy-publish\"]\n[publishing.publications.library]\ntype = \"ivy\"\nfrom = \"java\"\nmodule = \"core\"\nrevision = \"2.0\"\n--- lib/src/main/resources/lib.properties\nname=lib\n"
+---
+9 actionable tasks: 9 executed
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<ivy-module version="2.0" xmlns:m="http://ant.apache.org/ivy/maven">
+  <!-- This module was also published with a richer model, Gradle metadata,  -->
+  <!-- which should be used instead. Do not delete the following line which  -->
+  <!-- is to indicate to Gradle or any Gradle module metadata file consumer  -->
+  <!-- that they should prefer consuming it instead. -->
+  <!-- do_not_remove: published-with-gradle-metadata -->
+  <info organisation="org.example" module="demo" revision="1.0" status="integration" publication="<stamp>"/>
+  <configurations>
+    <conf name="compile" visibility="public"/>
+    <conf name="default" visibility="public" extends="runtime"/>
+    <conf name="runtime" visibility="public"/>
+    <conf name="sourcesElements" visibility="public"/>
+  </configurations>
+  <publications>
+    <artifact name="demo" type="jar" ext="jar" conf="compile,runtime"/>
+    <artifact name="demo" type="jar" ext="jar" conf="sourcesElements" m:classifier="sources"/>
+  </publications>
+  <dependencies>
+    <dependency org="org.slf4j" name="slf4j-api" rev="2.0.9" conf="runtime-&gt;default"/>
+    <dependency org="org.example" name="excluded" rev="1.0" conf="runtime-&gt;default">
+      <exclude org="org.unwanted"/>
+      <exclude module="noise"/>
+    </dependency>
+    <dependency org="org.example" name="direct" rev="1.0" conf="runtime-&gt;default" transitive="false"/>
+    <dependency org="org.example" name="range" rev="[1.0,2.0)" conf="runtime-&gt;default" revConstraint="[1.0,2.0)"/>
+    <dependency org="org.example" name="classified" rev="1.0" conf="runtime-&gt;default">
+      <artifact name="classified" type="jar" ext="jar" m:classifier="tests"/>
+    </dependency>
+    <dependency org="org.example" name="zipped" rev="1.0" conf="runtime-&gt;default" transitive="false">
+      <artifact name="zipped" type="zip" ext="zip"/>
+    </dependency>
+    <dependency org="org.example" name="bom" rev="1.0" conf="runtime-&gt;default"/>
+    <dependency org="org.example" name="core" rev="2.0" conf="runtime-&gt;default"/>
+    <dependency org="org.example" name="runtime" rev="latest.release" conf="runtime-&gt;default" revConstraint="latest.release"/>
+    <exclude org="org.banned" conf="runtime"/>
+  </dependencies>
+</ivy-module>
+
+---
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "org.example",
+    "module": "demo",
+    "version": "1.0",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "0.1.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "demo-1.0.jar",
+          "url": "demo-1.0.jar",
+          "size": 376,
+          "sha512": "d4fc6326416f06c4cc8e8ab1412e7fa452986732b58b5c0d1fe72d788468ac35ad631409f2458e37ff4dd2b9af6b1428a6f99c6458a8662b8101f937a41a6765",
+          "sha256": "45ddff91eb961fcbd6220d209d6439031eacaaddc521f3804881bb6ae5fe9530",
+          "sha1": "5f8511b9b5ea6a800d4c5f24a5976ca25a5989b6",
+          "md5": "f1886ded61f2e5f9d07c4982aebd1b03"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-api",
+          "version": {
+            "requires": "2.0.9"
+          }
+        },
+        {
+          "group": "org.example",
+          "module": "excluded",
+          "version": {
+            "requires": "1.0"
+          },
+          "excludes": [
+            {
+              "group": "org.unwanted",
+              "module": "*"
+            },
+            {
+              "group": "*",
+              "module": "noise"
+            }
+          ]
+        },
+        {
+          "group": "org.example",
+          "module": "direct",
+          "version": {
+            "requires": "1.0"
+          },
+          "excludes": [
+            {
+              "group": "*",
+              "module": "*"
+            }
+          ]
+        },
+        {
+          "group": "org.example",
+          "module": "range",
+          "version": {
+            "requires": "[1.0,2.0)"
+          }
+        },
+        {
+          "group": "org.example",
+          "module": "classified",
+          "version": {
+            "requires": "1.0"
+          },
+          "thirdPartyCompatibility": {
+            "artifactSelector": {
+              "name": "classified",
+              "type": "jar",
+              "extension": "jar",
+              "classifier": "tests"
+            }
+          }
+        },
+        {
+          "group": "org.example",
+          "module": "zipped",
+          "version": {
+            "requires": "1.0"
+          },
+          "excludes": [
+            {
+              "group": "*",
+              "module": "*"
+            }
+          ],
+          "thirdPartyCompatibility": {
+            "artifactSelector": {
+              "name": "zipped",
+              "type": "zip",
+              "extension": "zip"
+            }
+          }
+        },
+        {
+          "group": "org.example",
+          "module": "bom",
+          "version": {
+            "requires": "1.0"
+          },
+          "attributes": {
+            "org.gradle.category": "platform"
+          }
+        },
+        {
+          "group": "org.example",
+          "module": "core",
+          "version": {
+            "requires": "2.0"
+          }
+        },
+        {
+          "group": "org.example",
+          "module": "runtime",
+          "version": {
+            "requires": "latest.release"
+          }
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "org.example",
+          "module": "constrained",
+          "version": {
+            "requires": "2.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "demo-1.0.jar",
+          "url": "demo-1.0.jar",
+          "size": 376,
+          "sha512": "d4fc6326416f06c4cc8e8ab1412e7fa452986732b58b5c0d1fe72d788468ac35ad631409f2458e37ff4dd2b9af6b1428a6f99c6458a8662b8101f937a41a6765",
+          "sha256": "45ddff91eb961fcbd6220d209d6439031eacaaddc521f3804881bb6ae5fe9530",
+          "sha1": "5f8511b9b5ea6a800d4c5f24a5976ca25a5989b6",
+          "md5": "f1886ded61f2e5f9d07c4982aebd1b03"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "demo-1.0-sources.jar",
+          "url": "demo-1.0-sources.jar",
+          "size": 376,
+          "sha512": "d4fc6326416f06c4cc8e8ab1412e7fa452986732b58b5c0d1fe72d788468ac35ad631409f2458e37ff4dd2b9af6b1428a6f99c6458a8662b8101f937a41a6765",
+          "sha256": "45ddff91eb961fcbd6220d209d6439031eacaaddc521f3804881bb6ae5fe9530",
+          "sha1": "5f8511b9b5ea6a800d4c5f24a5976ca25a5989b6",
+          "md5": "f1886ded61f2e5f9d07c4982aebd1b03"
+        }
+      ]
+    }
+  ]
+}
+
+---
+org.example/demo/1.0/demo-1.0-sources.jar
+org.example/demo/1.0/demo-1.0-sources.jar.sha1
+org.example/demo/1.0/demo-1.0-sources.jar.sha256
+org.example/demo/1.0/demo-1.0-sources.jar.sha512
+org.example/demo/1.0/demo-1.0.jar
+org.example/demo/1.0/demo-1.0.jar.sha1
+org.example/demo/1.0/demo-1.0.jar.sha256
+org.example/demo/1.0/demo-1.0.jar.sha512
+org.example/demo/1.0/demo-1.0.module
+org.example/demo/1.0/demo-1.0.module.sha1
+org.example/demo/1.0/demo-1.0.module.sha256
+org.example/demo/1.0/demo-1.0.module.sha512
+org.example/demo/1.0/ivy-1.0.xml
+org.example/demo/1.0/ivy-1.0.xml.sha1
+org.example/demo/1.0/ivy-1.0.xml.sha256
+org.example/demo/1.0/ivy-1.0.xml.sha512
+---
+org/example/demo/1.0/demo-1.0-sources.jar
+org/example/demo/1.0/demo-1.0-sources.jar.sha1
+org/example/demo/1.0/demo-1.0-sources.jar.sha256
+org/example/demo/1.0/demo-1.0-sources.jar.sha512
+org/example/demo/1.0/demo-1.0.jar
+org/example/demo/1.0/demo-1.0.jar.sha1
+org/example/demo/1.0/demo-1.0.jar.sha256
+org/example/demo/1.0/demo-1.0.jar.sha512
+org/example/demo/1.0/demo-1.0.module
+org/example/demo/1.0/demo-1.0.module.sha1
+org/example/demo/1.0/demo-1.0.module.sha256
+org/example/demo/1.0/demo-1.0.module.sha512
+org/example/demo/1.0/ivy-1.0.xml
+org/example/demo/1.0/ivy-1.0.xml.sha1
+org/example/demo/1.0/ivy-1.0.xml.sha256
+org/example/demo/1.0/ivy-1.0.xml.sha512
+---
+45ddff91eb961fcbd6220d209d6439031eacaaddc521f3804881bb6ae5fe9530

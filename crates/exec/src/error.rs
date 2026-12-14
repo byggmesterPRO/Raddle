@@ -2,6 +2,7 @@ use std::{error::Error, fmt, io, path::PathBuf};
 
 use derive_more::From;
 use miette::Diagnostic;
+use raddle_copy::CopyError;
 use raddle_deps::ResolveError;
 use raddle_model::{MissingValue, Path};
 use raddle_publish::PublishError;
@@ -56,35 +57,8 @@ pub enum ActionError {
     Publish(#[from] PublishError),
     #[error("Timeout has been exceeded")]
     Timeout,
-    #[error("Unable to delete {} '{}'", if *.directory { "directory" } else { "file" }, .path.display())]
-    Remove {
-        path: PathBuf,
-        directory: bool,
-        #[source]
-        source: io::Error,
-    },
-    #[error("Could not copy file '{}' to '{}'.", .from.display(), .to.display())]
-    Copy {
-        from: PathBuf,
-        to: PathBuf,
-        #[source]
-        source: io::Error,
-    },
-    #[error("Could not add file '{}' to ZIP '{}'.", .file.display(), .archive.display())]
-    Zip {
-        file: PathBuf,
-        archive: PathBuf,
-        #[source]
-        source: io::Error,
-    },
-    #[error("Entry {entry} is a duplicate but no duplicate handling strategy has been set.")]
-    Duplicate { entry: String },
-    #[error("Could not create ZIP '{}'.", .archive.display())]
-    ZipCreate {
-        archive: PathBuf,
-        #[source]
-        source: io::Error,
-    },
+    #[error(transparent)]
+    Copy(#[from] CopyError),
     #[error("Failed to load cache entry {key} for task '{task}': {source}")]
     CacheLoad {
         key: String,
@@ -148,12 +122,6 @@ pub enum ActionError {
         options: PathBuf,
         #[source]
         exit: Exited,
-    },
-    #[error("Could not read '{}'.", .path.display())]
-    Fingerprint {
-        path: PathBuf,
-        #[source]
-        source: io::Error,
     },
 }
 

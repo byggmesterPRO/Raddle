@@ -1,6 +1,6 @@
 use std::{collections::btree_map::Entry, iter, path::Path as FsPath};
 
-use super::{BUILD_SRC, IncludedBuildError, LoadError, LoadErrorKind, Located, Path, Settings, identity};
+use super::{BUILD_SRC, LoadError, LoadErrorKind, Located, NameError, Path, Settings, identity};
 
 pub(super) fn locate(settings: Settings, located: &mut Located) -> Result<(Path, String), LoadError> {
     let (build, root, name, include) = settings;
@@ -20,8 +20,8 @@ pub(super) fn locate(settings: Settings, located: &mut Located) -> Result<(Path,
     }
     match located.entry((build.depth(), identity(&build, Path::ROOT))) {
         Entry::Occupied(_) if build != Path::ROOT => {
-            let build = build.name().unwrap_or_default().to_owned();
-            Err(IncludedBuildError::ProjectName { dir: root, name: build }.into())
+            let (dir, name) = (root.display().to_string(), build.name().unwrap_or_default().to_owned());
+            Err(NameError::ProjectName { dir, name }.into())
         }
         entry => {
             entry.or_insert(root);

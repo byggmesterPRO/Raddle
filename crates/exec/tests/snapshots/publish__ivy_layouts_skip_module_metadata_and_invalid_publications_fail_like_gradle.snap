@@ -1,0 +1,48 @@
+---
+source: crates/exec/tests/publish.rs
+description: "--- settings.toml\nname = \"demo\"\n--- gradle.properties\nversion=1.0\n--- build.toml\nplugins = [\"java\", \"ivy-publish\"]\n[publishing]\nrepositories = [{ ivy = { url = \"build/ivy\", layout = \"ivy\" } }]\n[publishing.publications.ivy]\ntype = \"ivy\"\nfrom = \"java\"\norganisation = \"org.example\"\n[publishing.publications.bare]\ntype = \"ivy\"\norganisation = \"org.example\"\nmodule = \"has/slash\"\n[publishing.publications.ungrouped]\ntype = \"ivy\"\n--- src/main/resources/demo.properties\nname=demo\n"
+---
+4 actionable tasks: 4 executed
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<ivy-module version="2.0">
+  <info organisation="org.example" module="demo" revision="1.0" status="integration" publication="<stamp>"/>
+  <configurations>
+    <conf name="compile" visibility="public"/>
+    <conf name="default" visibility="public" extends="runtime"/>
+    <conf name="runtime" visibility="public"/>
+  </configurations>
+  <publications>
+    <artifact name="demo" type="jar" ext="jar" conf="compile,runtime"/>
+  </publications>
+  <dependencies/>
+</ivy-module>
+
+---
+org.example/demo/1.0/ivys/ivy.xml
+org.example/demo/1.0/ivys/ivy.xml.sha1
+org.example/demo/1.0/ivys/ivy.xml.sha256
+org.example/demo/1.0/ivys/ivy.xml.sha512
+org.example/demo/1.0/jars/demo.jar
+org.example/demo/1.0/jars/demo.jar.sha1
+org.example/demo/1.0/jars/demo.jar.sha256
+org.example/demo/1.0/jars/demo.jar.sha512
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<ivy-module version="2.0">
+  <info organisation="org.example" module="has/slash" revision="1.0" status="integration" publication="<stamp>"/>
+  <configurations/>
+  <publications/>
+  <dependencies/>
+</ivy-module>
+
+---
+2 actionable tasks: 2 executed
+Execution failed for task ':publishBarePublicationToIvyRepository'.
+> Failed to publish publication 'bare' to repository 'ivy'
+> Invalid publication 'bare': module name cannot contain '/'.
+---
+2 actionable tasks: 2 executed
+Execution failed for task ':publishUngroupedPublicationToIvyRepository'.
+> Failed to publish publication 'ungrouped' to repository 'ivy'
+> Invalid publication 'ungrouped': organisation cannot be empty.

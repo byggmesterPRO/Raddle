@@ -15,9 +15,9 @@ pub use project_property::{project_properties, project_property};
 pub use properties::{Network, Properties, Property, Scope, StartParameter, Writes};
 
 use super::{
-    Build, LoadError, LoadErrorKind, Path, ProjectId, ReferenceError,
+    Build, LoadError, LoadErrorKind, Path, ProjectId, Publications, ReferenceError,
     config::{self, BUILD_SRC, GROUP_SEPARATOR, SEPARATOR},
-    name::{Include, IncludedBuildError},
+    name::{Include, NameError},
 };
 
 type Included = Vec<(ProjectId, String)>;
@@ -220,10 +220,15 @@ impl Layout {
     }
 }
 
-pub(crate) fn included_projects(projects: &Projects) -> impl Iterator<Item = ProjectId> {
-    projects
-        .ids()
-        .filter(|&project| projects.build_root(project) != Projects::ROOT)
+pub fn composite_providers<'a>(
+    (projects, publications): (&'a Projects, &'a Publications),
+    group: &'a str,
+    name: &'a str,
+) -> impl Iterator<Item = ProjectId> + 'a {
+    projects.ids().filter(move |&project| {
+        let module = publications.implicit(project);
+        projects.build_root(project) != Projects::ROOT && module.group == group && module.artifact == name
+    })
 }
 
 pub(crate) fn implicit_group(projects: &Projects, project: ProjectId) -> impl fmt::Display {

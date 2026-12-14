@@ -42,5 +42,5 @@ pub fn plan<'a>(
     let excluded = select_all(&selector, excluded.iter().map(AsRef::as_ref), Purpose::Exclude)?;
     let Selection { entries, requested } = Requested::select(&selector, build.tasks(), tokens)?;
     let graph = Graph::discover(build, entries, &excluded);
-    order::order(&graph, requested)
+    order::order(graph, requested)
 }

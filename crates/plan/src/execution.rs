@@ -1,3 +1,4 @@
+use fixedbitset::FixedBitSet;
 use indexmap::IndexSet;
 use raddle_model::TaskId;
 use typed_index_collections::{TiSlice, TiVec};
@@ -44,25 +45,31 @@ pub struct ExecutionPlan<'a> {
     tasks: TiVec<NodeId, TaskId>,
     waits: Waits,
     requested: Requested<'a>,
+    excluded: FixedBitSet,
 }
 
 impl<'a> ExecutionPlan<'a> {
-    pub(crate) fn new(graph: &Graph, tasks: IndexSet<TaskId>, mut requested: Requested<'a>) -> Result<Self, PlanError> {
-        let waits = Waits::build(graph, &tasks);
+    pub(crate) fn new(graph: Graph, tasks: IndexSet<TaskId>, mut requested: Requested<'a>) -> Result<Self, PlanError> {
+        let waits = Waits::build(&graph, &tasks);
         if let Some(node) = waits.hard_cycle(tasks.len()) {
-            return Err(cycle::error(graph, tasks[usize::from(node)]));
+            return Err(cycle::error(&graph, tasks[usize::from(node)]));
         }
-        requested.complete(graph, tasks.iter().copied());
+        requested.complete(&graph, tasks.iter().copied());
         Ok(Self {
             tasks: tasks.into_iter().collect(),
             waits,
             requested,
+            excluded: graph.into_filtered(),
         })
     }
 
     #[must_use]
     pub fn tasks(&self) -> &TiSlice<NodeId, TaskId> {
         &self.tasks
+    }
+
+    pub fn excluded(&self) -> impl Iterator<Item = TaskId> {
+        self.excluded.ones().map(TaskId::from)
     }
 
     pub fn nodes(&self) -> impl Iterator<Item = NodeId> {

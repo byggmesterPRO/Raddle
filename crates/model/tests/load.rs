@@ -1,4 +1,4 @@
-use raddle_model::{Build, ProjectId, Relation, StartParameter, Work, load};
+use raddle_model::{Action, Build, Copied, ProjectId, Relation, StartParameter, Work, load};
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
 use strum::IntoEnumIterator;
 
@@ -589,6 +589,231 @@ fn invalid_publishing_declarations_fail_like_gradle() {
             plugins = ["maven-publish"]
             [publishing.publications.maven]
             [tasks.generatePomFileForMavenPublication]
+        "#},
+    ];
+    let out = fixtures.map(|fixture| render(fixture, "")).join("\n");
+    assert_fixture_snapshot!(fixtures.join("\n"), out);
+}
+
+fn copied(fixture: &str) -> String {
+    let dir = unpack(fixture).expect("fixture unpacks");
+    let root = dunce::canonicalize(dir.path()).expect("fixture dir exists");
+    let (build, _) = match load(dir.path(), StartParameter::default()) {
+        Ok(loaded) => loaded,
+        Err(error) => return format!("error: {error}\n").replace(&*root.to_string_lossy(), "<dir>"),
+    };
+    let tasks = build.tasks();
+    tasks
+        .ids()
+        .filter_map(|task| {
+            let spec = tasks.spec(task);
+            let Work::Action(Action::Copy(Copied {
+                contents,
+                into,
+                kind,
+                classifier,
+                installation,
+            })) = spec.work()
+            else {
+                return (spec.group() == Some("distribution")).then(|| {
+                    let related = tasks.related(task, Relation::DependsOn).iter();
+                    let related = related.map(|&other| tasks.path(other).to_string()).collect::<Vec<_>>();
+                    format!(
+                        "{} {:?} {:?} {related:?}\n",
+                        tasks.path(task),
+                        spec.group(),
+                        spec.description()
+                    )
+                });
+            };
+            let related = tasks.related(task, Relation::DependsOn).iter();
+            let related = related.map(|&other| tasks.path(other).to_string()).collect::<Vec<_>>();
+            let specs = contents
+                .specs()
+                .map(|(spec, from)| format!("\n  {spec:?} from {}", from.len()));
+            Some(format!(
+                "{} {} {:?} {:?} {related:?}\n  into {} {kind:?} {classifier:?} {:?}{}\n",
+                tasks.path(task),
+                spec.type_name().1,
+                spec.group(),
+                spec.description(),
+                AsRef::<str>::as_ref(into),
+                installation.map(|task| tasks.path(task).to_string()),
+                specs.collect::<String>(),
+            ))
+        })
+        .collect()
+}
+
+#[test]
+fn distribution_plugin_declares_its_tasks_like_gradle() {
+    let fixtures = [
+        indoc! {r#"
+            --- settings.toml
+            name = "demo"
+            --- build.toml
+            plugins = ["distribution"]
+            version = "1.0"
+            [base]
+            archives-name = "ignored"
+            [tasks.distZip]
+            from = ["extra.txt"]
+        "#},
+        indoc! {r#"
+            --- settings.toml
+            name = "demo"
+            --- build.toml
+            plugins = ["application"]
+            [application]
+            application-name = "tool"
+            executable-dir = "scripts"
+            [tasks.installDist]
+            into = "out/tool"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.bundle]
+            type = "Tar"
+            from = ["docs"]
+            into = "root"
+            archive = "out/bundle.tar"
+            file-permissions = "600"
+            with = [{ into = "/top", from = ["scripts"], file-permissions = "0755", with = [{ into = "nested", dir-permissions = "rwx------" }] }]
+            [tasks.mirror]
+            type = "Sync"
+            from = ["docs"]
+            into = "out/mirror"
+        "#},
+    ];
+    let out = fixtures.map(copied).join("\n");
+    assert_fixture_snapshot!(fixtures.join("\n"), out);
+}
+
+#[test]
+fn distribution_and_permission_errors_match_gradle() {
+    let fixtures = [
+        indoc! {r#"
+            --- build.toml
+            plugins = ["application"]
+            [application]
+            application-name = ""
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.pack]
+            type = "Zip"
+            archive = "pack.zip"
+            file-permissions = "rwxr-xr-y"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.pack]
+            type = "Copy"
+            into = "out"
+            with = [{ from = ["src"], dir-permissions = "98" }]
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.pack]
+            type = "Copy"
+            into = "out"
+            dir-permissions = "789"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.pack]
+            type = "Copy"
+            into = "out"
+            file-permissions = "-12"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.pack]
+            type = "Sync"
+            archive = "pack.zip"
+        "#},
+    ];
+    let out = fixtures.map(|fixture| render(fixture, "")).join("\n");
+    assert_fixture_snapshot!(fixtures.join("\n"), out);
+}
+
+#[test]
+fn ivy_publications_declare_gradle_tasks_and_lifecycle_dependencies() {
+    let fixture = indoc! {r#"
+        --- settings.toml
+        name = "demo"
+        --- build.toml
+        plugins = ["java", "maven-publish", "ivy-publish"]
+        [publishing]
+        repositories = [{ maven = "repo" }, { ivy = "ivy" }, { ivy = { name = "flat", url = "flat", layout = "ivy" } }]
+        [publishing.publications.ivyJava]
+        type = "ivy"
+        from = "java"
+        organisation = "org.example"
+        module = "renamed"
+        revision = "2.0"
+        [publishing.publications.mavenJava]
+        from = "java"
+    "#};
+    assert_fixture_snapshot!(fixture, render(fixture, ""));
+}
+
+#[test]
+fn invalid_ivy_publishing_declarations_fail_like_gradle() {
+    let fixtures = [
+        indoc! {r#"
+            --- settings.toml
+            name = "demo"
+            --- build.toml
+            plugins = ["maven-publish"]
+            [publishing.publications.ivy]
+            type = "ivy"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing.publications.maven]
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["publishing"]
+            [publishing.publications.ivy]
+            type = "ivy"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing]
+            repositories = [{ ivy = "https://repo.example.org/ivy" }]
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing]
+            repositories = [{ maven = "https://repo.example.org/releases" }]
+            [publishing.publications.ivy]
+            type = "ivy"
+            [tasks.generateDescriptorFileForIvyPublication]
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing.publications.ivy]
+            type = "ivy"
+            group-id = "org.example"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["maven-publish"]
+            [publishing.publications.maven]
+            module = "renamed"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing.publications.ivy]
+            type = "ivy"
+            organization = "org.example"
         "#},
     ];
     let out = fixtures.map(|fixture| render(fixture, "")).join("\n");

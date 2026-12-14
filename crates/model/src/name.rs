@@ -1,7 +1,8 @@
-use std::{borrow::Borrow, marker::PhantomData, path::PathBuf};
+use std::{borrow::Borrow, marker::PhantomData};
 
 use derive_more::Into;
 use itertools::Itertools;
+use raddle_copy::Kind;
 use serde::Deserialize;
 use strum::{Display, IntoStaticStr};
 use thiserror::Error;
@@ -18,7 +19,14 @@ pub enum TaskProperty {
     Delete,
     From,
     Into,
+    With,
+    #[strum(serialize = "filePermissions")]
+    FilePermissions,
+    #[strum(serialize = "dirPermissions")]
+    DirPermissions,
     Archive,
+    #[strum(serialize = "archiveBaseName")]
+    ArchiveBaseName,
     #[strum(serialize = "archiveClassifier")]
     ArchiveClassifier,
     Source,
@@ -48,7 +56,9 @@ pub enum TaskType {
     Exec,
     Delete,
     Copy,
+    Sync,
     Zip,
+    Tar,
     Jar,
     JavaCompile,
     Javadoc,
@@ -62,6 +72,10 @@ pub enum TaskType {
     PublishToMavenRepository,
     #[serde(skip)]
     PublishToMavenLocal,
+    #[serde(skip)]
+    GenerateIvyDescriptor,
+    #[serde(skip)]
+    PublishToIvyRepository,
 }
 
 impl TaskType {
@@ -71,7 +85,9 @@ impl TaskType {
             Self::Exec => "raddle.Exec",
             Self::Delete => "raddle.Delete",
             Self::Copy => "raddle.Copy",
+            Self::Sync => "raddle.Sync",
             Self::Zip => "raddle.Zip",
+            Self::Tar => "raddle.Tar",
             Self::Jar => "raddle.Jar",
             Self::JavaCompile => "raddle.JavaCompile",
             Self::Javadoc => "raddle.Javadoc",
@@ -81,6 +97,8 @@ impl TaskType {
             Self::GenerateModuleMetadata => "raddle.GenerateModuleMetadata",
             Self::PublishToMavenRepository => "raddle.PublishToMavenRepository",
             Self::PublishToMavenLocal => "raddle.PublishToMavenLocal",
+            Self::GenerateIvyDescriptor => "raddle.GenerateIvyDescriptor",
+            Self::PublishToIvyRepository => "raddle.PublishToIvyRepository",
         }
     }
 
@@ -90,16 +108,14 @@ impl TaskType {
             | Self::GenerateMavenPom
             | Self::GenerateModuleMetadata
             | Self::PublishToMavenRepository
-            | Self::PublishToMavenLocal => &[],
+            | Self::PublishToMavenLocal
+            | Self::GenerateIvyDescriptor
+            | Self::PublishToIvyRepository => &[],
             Self::Exec => &[TaskProperty::Command],
             Self::Delete => &[TaskProperty::Delete],
-            Self::Copy => &[TaskProperty::From, TaskProperty::Into],
-            Self::Zip => &[TaskProperty::From, TaskProperty::Archive],
-            Self::Jar => &[
-                TaskProperty::From,
-                TaskProperty::Archive,
-                TaskProperty::ArchiveClassifier,
-            ],
+            Self::Copy | Self::Sync => COPIED.split_at(COPIED.len() - 3).0,
+            Self::Zip | Self::Tar => COPIED.split_at(COPIED.len() - 1).0,
+            Self::Jar => COPIED,
             Self::JavaCompile => &[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
@@ -126,6 +142,29 @@ impl TaskType {
                 TaskProperty::DefaultJvmOpts,
                 TaskProperty::OutputDirectory,
             ],
+        }
+    }
+}
+
+const COPIED: &[TaskProperty] = &[
+    TaskProperty::From,
+    TaskProperty::Into,
+    TaskProperty::With,
+    TaskProperty::FilePermissions,
+    TaskProperty::DirPermissions,
+    TaskProperty::Archive,
+    TaskProperty::ArchiveBaseName,
+    TaskProperty::ArchiveClassifier,
+];
+
+impl From<Kind> for TaskType {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Copy => Self::Copy,
+            Kind::Sync => Self::Sync,
+            Kind::Zip => Self::Zip,
+            Kind::Tar => Self::Tar,
+            Kind::Jar => Self::Jar,
         }
     }
 }
@@ -200,6 +239,16 @@ pub enum NameError {
     Forbidden { description: &'static str, name: String },
     #[error("The {description} '{name}' must not start or end with a '{FORBIDDEN_AT_EDGE}'.")]
     Edge { description: &'static str, name: String },
+    #[error("Included build '{0}' does not exist.")]
+    MissingBuild(String),
+    #[error("Included build '{0}' is not a directory.")]
+    BuildNotDirectory(String),
+    #[error("Included build {0} has build name 'buildSrc' which cannot be used as it is a reserved name.")]
+    ReservedBuild(String),
+    #[error("Included build {dir} has build path {path} which is the same as included build {existing}")]
+    SamePath { dir: String, path: Path, existing: String },
+    #[error("Included build in {dir} has name '{name}' which is the same as a project of the main build.")]
+    ProjectName { dir: String, name: String },
 }
 
 #[derive(Debug, Error)]
@@ -228,24 +277,6 @@ impl TryFrom<String> for Include {
             .map(Self)
             .map_err(IncludeError)
     }
-}
-
-#[derive(Debug, Error)]
-pub enum IncludedBuildError {
-    #[error("Included build '{}' does not exist.", .0.display())]
-    Missing(PathBuf),
-    #[error("Included build '{}' is not a directory.", .0.display())]
-    NotDirectory(PathBuf),
-    #[error("Included build {} has build name 'buildSrc' which cannot be used as it is a reserved name.", .0.display())]
-    ReservedName(PathBuf),
-    #[error(
-        "Included build {} has build path {path} which is the same as included build {}",
-        .dir.display(),
-        .existing.display()
-    )]
-    SamePath { dir: PathBuf, path: Path, existing: PathBuf },
-    #[error("Included build in {} has name '{name}' which is the same as a project of the main build.", .dir.display())]
-    ProjectName { dir: PathBuf, name: String },
 }
 
 pub fn validate(name: &str, description: &'static str) -> Result<(), NameError> {

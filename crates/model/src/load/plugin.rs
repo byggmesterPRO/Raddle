@@ -13,6 +13,7 @@ use super::{
         INTEGRATION_STATUS, JAR_EXTENSION, LIBS_DIRECTORY,
     },
     error::Source,
+    publishing::PublicationKind,
 };
 
 #[derive(Debug, Default, Deserialize)]
@@ -26,7 +27,7 @@ pub struct BaseFile {
 impl BaseFile {
     pub(crate) fn archive(
         &self,
-        (name, version): (&str, Option<&str>),
+        (project, base_name, version): (&str, Option<&str>, Option<&str>),
         (extension, classifier): (&str, Option<&str>),
         java: bool,
     ) -> String {
@@ -35,7 +36,7 @@ impl BaseFile {
         } else {
             self.dists_directory.as_deref().unwrap_or(DISTS_DIRECTORY)
         };
-        let name = self.archives_name.as_deref().unwrap_or(name);
+        let name = base_name.or(self.archives_name.as_deref()).unwrap_or(project);
         let parts = [Some(name), version, classifier].into_iter().flatten();
         let parts = parts.filter(|part| !part.is_empty()).format(ARCHIVE_NAME_SEPARATOR);
         format!("{directory}/{parts}.{extension}")
@@ -92,6 +93,16 @@ pub(crate) enum Convention {
     JavaComponent,
     Publishing,
     MavenPublications,
+    IvyPublications,
+}
+
+impl Convention {
+    pub(crate) const fn publications(kind: PublicationKind) -> Self {
+        match kind {
+            PublicationKind::Maven => Self::MavenPublications,
+            PublicationKind::Ivy => Self::IvyPublications,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,16 +117,24 @@ pub(crate) enum Plugin {
     Base,
     JvmEcosystem,
     Java,
+    Distribution,
     Application,
     Publishing,
     MavenPublish,
+    IvyPublish,
 }
 
 impl Plugin {
     pub(crate) const fn rules(self) -> &'static [&'static str] {
         match self {
             Self::Base => &[CLEAN_RULE_DESCRIPTION, BUILD_RULE_DESCRIPTION],
-            Self::JvmEcosystem | Self::Java | Self::Application | Self::Publishing | Self::MavenPublish => &[],
+            Self::JvmEcosystem
+            | Self::Java
+            | Self::Distribution
+            | Self::Application
+            | Self::Publishing
+            | Self::MavenPublish
+            | Self::IvyPublish => &[],
         }
     }
 
@@ -124,9 +143,17 @@ impl Plugin {
             Self::Base => &[Self::Base],
             Self::JvmEcosystem => &[Self::JvmEcosystem],
             Self::Java => &[Self::Base, Self::JvmEcosystem, Self::Java],
-            Self::Application => &[Self::Base, Self::JvmEcosystem, Self::Java, Self::Application],
+            Self::Distribution => &[Self::Base, Self::Distribution],
+            Self::Application => &[
+                Self::Base,
+                Self::JvmEcosystem,
+                Self::Java,
+                Self::Distribution,
+                Self::Application,
+            ],
             Self::Publishing => &[Self::Publishing],
             Self::MavenPublish => &[Self::Publishing, Self::MavenPublish],
+            Self::IvyPublish => &[Self::Publishing, Self::IvyPublish],
         }
     }
 
@@ -136,14 +163,17 @@ impl Plugin {
             | (Self::JvmEcosystem, Convention::JvmEcosystem)
             | (Self::Java, Convention::JavaComponent)
             | (Self::Publishing, Convention::Publishing)
-            | (Self::MavenPublish, Convention::MavenPublications) => true,
+            | (Self::MavenPublish, Convention::MavenPublications)
+            | (Self::IvyPublish, Convention::IvyPublications) => true,
             (
                 Self::Base
                 | Self::JvmEcosystem
                 | Self::Java
+                | Self::Distribution
                 | Self::Application
                 | Self::Publishing
-                | Self::MavenPublish,
+                | Self::MavenPublish
+                | Self::IvyPublish,
                 _,
             ) => false,
         }

@@ -16,8 +16,8 @@ mod publishing;
 mod resolution;
 mod task;
 
-pub use action::{Action, Command, Publish};
-pub use config::{IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR};
+pub use action::{Action, Command, Copied};
+pub use config::{BUILD_FILE, IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR, SETTINGS_FILE};
 pub use dependency::{
     Addition, ArtifactSelection, AttributeRule, AttributeSchema, AttributeValue, CapabilityRequest, CapabilityRules,
     ComponentDetails, ComponentRule, Configuration, Configurations, Content, ContentMatch, ContentSpec, Credentials,
@@ -31,9 +31,13 @@ pub(crate) use java::{Compatibility, JavaVersion};
 pub use java::{Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Toolchain};
 pub use load::load;
 pub use project::{
-    Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties, project_property,
+    Network, Projects, Properties, Property, Scope, StartParameter, Writes, composite_providers, project_properties,
+    project_property,
 };
-pub use publishing::{Component, Coordinates, Publication, Publications, PublishingRepository, RepositoryRoot};
+pub use publishing::{
+    Component, Coordinates, Publication, PublicationKind, Publications, Publish, PublishingAction,
+    PublishingRepository, RepositoryRoot, is_identifier,
+};
 pub use raddle_option::{Argument, Builtin, OptionError, TaskOption, Token};
 pub use resolution::{
     CapabilityRule, CapabilitySelect, ComponentRequest, FailOn, LockMode, Locking, ResolutionStrategy, SelectionRule,

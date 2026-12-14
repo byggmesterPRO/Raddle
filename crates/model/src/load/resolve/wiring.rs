@@ -3,7 +3,8 @@ use std::iter;
 use itertools::{Either, Itertools};
 
 use super::{
-    ConfigurationId, Configurations, FileSource, Projects, Publications, TaskId, TaskSpec, dependency::Declared,
+    ConfigurationId, Configurations, FileSource, Projects, Publications, TaskId, TaskSpec, composite_providers,
+    dependency::Declared,
 };
 
 pub type Composite<'a> = (&'a Projects, &'a Publications);
@@ -39,7 +40,7 @@ fn build_dependencies(
             let (project, target) = match dependency {
                 Declared::Project(project, target, _) => (project, target),
                 Declared::Module { module, .. } => {
-                    let providers = publications.composite_providers(projects, module.group(), module.name());
+                    let providers = composite_providers((projects, publications), module.group(), module.name());
                     let Ok(project) = providers.exactly_one() else {
                         return;
                     };

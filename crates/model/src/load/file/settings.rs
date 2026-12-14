@@ -3,9 +3,10 @@ use std::path::{Component, Path as FsPath, PathBuf};
 use serde::Deserialize;
 
 use super::{
-    Include, IncludedBuildError, Layout, LoadError, Name, Path, Project,
+    Include, Layout, LoadError, Name, Path, Project,
     config::{BUILD_SRC, SETTINGS_FILE},
-    name, read,
+    name::{self, NameError},
+    read,
 };
 
 #[derive(Debug, Default, Deserialize)]
@@ -65,18 +66,18 @@ fn register(root: &FsPath, mut builds: Registered, file: IncludedBuildFile) -> R
     }
     let name = name.unwrap_or_else(|| file_name(&dir));
     if name == BUILD_SRC {
-        return Err(IncludedBuildError::ReservedName(dir).into());
+        return Err(NameError::ReservedBuild(dir.display().to_string()).into());
     }
     let path = Path::ROOT.child(&name);
     if let Some(same) = builds.iter().position(|(known, _)| *known == path) {
-        let (_, existing) = builds.swap_remove(same);
-        return Err(IncludedBuildError::SamePath { dir, path, existing }.into());
+        let (dir, existing) = (dir.display().to_string(), builds[same].1.display().to_string());
+        return Err(NameError::SamePath { dir, path, existing }.into());
     }
     if !dir.exists() {
-        return Err(IncludedBuildError::Missing(dir).into());
+        return Err(NameError::MissingBuild(dir.display().to_string()).into());
     }
     if !dir.is_dir() {
-        return Err(IncludedBuildError::NotDirectory(dir).into());
+        return Err(NameError::BuildNotDirectory(dir.display().to_string()).into());
     }
     builds.push((path, dir));
     Ok(builds)

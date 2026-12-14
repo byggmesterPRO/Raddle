@@ -1,6 +1,8 @@
 use std::slice;
 
-use raddle_model::{ArtifactSelection, ComponentRequest, PlatformCategory, ProjectId, RuleTarget, Substitute};
+use raddle_model::{
+    ArtifactSelection, ComponentRequest, PlatformCategory, ProjectId, RuleTarget, Substitute, composite_providers,
+};
 use smallvec::SmallVec;
 
 use super::{
@@ -136,11 +138,8 @@ impl<'a> ResolveState<'a> {
         let Target::Module { module, .. } = target else {
             return Ok(None);
         };
-        let providers = self
-            .build
-            .publications()
-            .composite_providers(self.build.projects(), module.group, module.name)
-            .collect::<SmallVec<[ProjectId; 2]>>();
+        let build = (self.build.projects(), self.build.publications());
+        let providers = composite_providers(build, module.group, module.name).collect::<SmallVec<[ProjectId; 2]>>();
         match providers[..] {
             [] => Ok(None),
             [project] => Ok(Some(project)),

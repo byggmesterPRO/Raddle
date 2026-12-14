@@ -1,0 +1,10 @@
+---
+source: crates/model/tests/load.rs
+description: "--- build.toml\nplugins = [\"application\"]\n[application]\napplication-name = \"\"\n\n--- build.toml\n[tasks.pack]\ntype = \"Zip\"\narchive = \"pack.zip\"\nfile-permissions = \"rwxr-xr-y\"\n\n--- build.toml\n[tasks.pack]\ntype = \"Copy\"\ninto = \"out\"\nwith = [{ from = [\"src\"], dir-permissions = \"98\" }]\n\n--- build.toml\n[tasks.pack]\ntype = \"Copy\"\ninto = \"out\"\ndir-permissions = \"789\"\n\n--- build.toml\n[tasks.pack]\ntype = \"Copy\"\ninto = \"out\"\nfile-permissions = \"-12\"\n\n--- build.toml\n[tasks.pack]\ntype = \"Sync\"\narchive = \"pack.zip\"\n"
+---
+error: Distribution 'main' must not have an empty distributionBaseName.
+error: 'rwxr-xr-y' isn't a proper Unix permission. 'y' is not a valid Unix permission EXECUTE flag, must be 'x' or '-'.
+error: '98' isn't a proper Unix permission. Trimmed length must be either 3 (for numeric notation) or 9 (for symbolic notation).
+error: '789' isn't a proper Unix permission. Can't be parsed as octal number.
+error: '-12' isn't a proper Unix permission. -10 is not a valid unix numeric permission from the range of [0, 512)
+error: Could not set unknown property 'archive' for task ':pack' of type raddle.Sync.
