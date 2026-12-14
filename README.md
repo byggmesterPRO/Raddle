@@ -42,6 +42,7 @@ raddle build -x test --parallel --continue
 | `option`  | built-in task options and their command line parsing                                  |
 | `rows`    | compact row tables keyed by typed ids                                                 |
 | `publish` | `MavenPublishPlugin`, `GenerateMavenPom`, `GenerateModuleMetadata`, maven publishers  |
+| `console` | `LogLevel`, `ConsoleOutput`, `StyledTextOutput` styles, grouped task headers          |
 | `cli`     | command line, build result and failure reporting                                      |
 | `testing` | fixture and snapshot helpers                                                          |
 
@@ -84,7 +85,9 @@ raddle build -x test --parallel --continue
 - [ ] composite builds
 - [ ] daemon, file watching, continuous build
 - [x] log levels `-q`, `-w`, `-i`, `-d` with the last one winning, and `org.gradle.logging.level`
-- [ ] rich console, info and debug logging
+- [x] console output: `--console` with `plain`, `auto`, `rich`, `verbose` and `colored` and `org.gradle.console`, task headers for every task or only for tasks with output as gradle chooses per mode, gradle's ansi styling of headers, outcomes, failures and the build result, errors on standard output when both streams are terminals, `--warning-mode` and `org.gradle.warning.mode`
+- [x] info logging: settings, project loading and project evaluation messages, `Tasks to be executed` and `Tasks that were excluded`, the caching state and build cache keys, cache loads and stores, up-to-date, no-source and no-action skips and the reasons a task is not up-to-date from its input, source and output fingerprints
+- [ ] rich console status bar and progress area, `--debug` messages
 - [ ] wrapper and tooling api
 - [x] `onlyIf` with declarative `only-if` specs on project properties and files, `because` reasons, `SKIPPED` outcomes and the `--info` skip reason
 - [ ] kotlin dsl (opt-in)

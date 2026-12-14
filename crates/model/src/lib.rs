@@ -17,7 +17,7 @@ mod resolution;
 mod task;
 
 pub use action::{Action, Command, Publish};
-pub use config::{IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR};
+pub use config::{BUILD_FILE, IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR, SETTINGS_FILE};
 pub use dependency::{
     Addition, ArtifactSelection, AttributeRule, AttributeSchema, AttributeValue, CapabilityRequest, CapabilityRules,
     ComponentDetails, ComponentRule, Configuration, Configurations, Content, ContentMatch, ContentSpec, Credentials,

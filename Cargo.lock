@@ -2238,13 +2238,22 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "insta",
+ "itertools",
  "miette",
+ "raddle-console",
  "raddle-exec",
  "raddle-help",
  "raddle-model",
  "raddle-plan",
  "raddle-testing",
  "raddle-text",
+]
+
+[[package]]
+name = "raddle-console"
+version = "0.1.0"
+dependencies = [
+ "strum",
 ]
 
 [[package]]
@@ -2299,6 +2308,7 @@ dependencies = [
  "parking_lot",
  "postcard",
  "proptest",
+ "raddle-console",
  "raddle-deps",
  "raddle-help",
  "raddle-model",

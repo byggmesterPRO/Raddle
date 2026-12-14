@@ -1,6 +1,7 @@
-use std::{error::Error, fmt::Write, fs, iter, num::NonZeroUsize, path::Path};
+use std::{error::Error, fmt::Write, fs, io, iter, num::NonZeroUsize, path::Path};
 
-use raddle_exec::{LogLevel, Options, execute};
+use raddle_console::{ConsoleOutput, LogLevel, Output};
+use raddle_exec::{Options, execute};
 use raddle_model::{StartParameter, load};
 use raddle_plan::plan;
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
@@ -12,14 +13,13 @@ const OPTIONS: Options = Options {
     workers: NonZeroUsize::MIN,
     keep_going: false,
     rerun: false,
-    log_level: LogLevel::Quiet,
     build_cache: None,
 };
 
 fn summary(dir: &Path, requested: &[&str]) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, requested, NOTHING).expect("plan builds");
-    let summary = execute(&build, &plan, OPTIONS).expect("history is writable");
+    let summary = execute(&build, &plan, OPTIONS, &mut Output::new((LogLevel::Quiet, ConsoleOutput::Plain), (&mut io::sink(), &mut io::sink()), (false, false))).expect("history is writable");
     let statistics = summary.to_string();
     summary.into_failures().iter().fold(statistics, |mut out, failure| {
         let mut causes = iter::successors(failure.source(), |&cause| cause.source());

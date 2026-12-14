@@ -186,6 +186,11 @@ impl Action {
         !matches!(self, Self::GenerateModuleMetadata { .. })
     }
 
+    #[must_use]
+    pub const fn caching_disabled(&self) -> &'static str {
+        self.task_type().caching_disabled()
+    }
+
     pub(crate) const fn uses_jdk(&self) -> bool {
         matches!(self, Self::JavaCompile(_) | Self::Javadoc(_) | Self::JavaExec(..))
     }

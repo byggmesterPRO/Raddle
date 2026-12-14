@@ -224,6 +224,14 @@ impl Builtin {
     }
 
     #[must_use]
+    pub const fn caching_disabled(self) -> &'static str {
+        match self {
+            Self::DependencyInsight | Self::Help => "Produces only non-cacheable console output",
+            Self::Dependencies | Self::Projects | Self::Properties | Self::Tasks => "Not worth caching",
+        }
+    }
+
+    #[must_use]
     pub const fn type_name(self) -> (&'static str, &'static str) {
         match self {
             Self::Dependencies => ("DependencyReportTask", "raddle.DependencyReportTask"),

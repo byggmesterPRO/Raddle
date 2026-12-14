@@ -15,3 +15,6 @@ pub(crate) const LOG_LEVEL_PROPERTY: &str = "org.gradle.logging.level";
 pub(crate) const LOG_LEVEL_HINT: &str = "must be one of quiet, warn, lifecycle, info, or debug";
 pub(crate) const LOG_LEVEL_NAMES: [&str; 5] = ["debug", "info", "lifecycle", "warn", "quiet"];
 pub(crate) const LEVEL_FLAGS: [&str; 4] = ["quiet", "warn", "info", "debug"];
+pub(crate) const CONSOLE_PROPERTY: &str = "org.gradle.console";
+pub(crate) const WARNING_MODE_PROPERTY: &str = "org.gradle.warning.mode";
+pub(crate) const WARNING_MODES: [&str; 4] = ["all", "fail", "summary", "none"];

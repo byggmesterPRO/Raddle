@@ -95,6 +95,22 @@ impl TaskType {
         }
     }
 
+    pub(crate) const fn caching_disabled(self) -> &'static str {
+        match self {
+            Self::DefaultTask | Self::JavaCompile | Self::Javadoc => "Caching has not been enabled for the task",
+            Self::Exec | Self::JavaExec => "Gradle would require more information to cache this task",
+            Self::Delete => "Deletion cannot be cached",
+            Self::GenerateModuleMetadata => "Not made cacheable, yet",
+            Self::Copy
+            | Self::Zip
+            | Self::Jar
+            | Self::CreateStartScripts
+            | Self::GenerateMavenPom
+            | Self::PublishToMavenRepository
+            | Self::PublishToMavenLocal => "Not worth caching",
+        }
+    }
+
     pub(crate) const fn properties(self) -> &'static [TaskProperty] {
         match self {
             Self::DefaultTask
