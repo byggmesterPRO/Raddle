@@ -33,9 +33,9 @@ pub struct Request<'r> {
 }
 
 #[derive(Debug)]
-pub enum Probed<'w> {
-    Hit(ExecutionPlan<'w>),
-    Miss(PathBuf),
+pub struct Probed<'w> {
+    dir: PathBuf,
+    hit: Option<ExecutionPlan<'w>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,14 +59,12 @@ impl<'w> Probed<'w> {
         build: &Build,
         calculate: impl FnOnce() -> Result<ExecutionPlan<'w>, PlanError>,
     ) -> Result<(ExecutionPlan<'w>, CacheAction), CacheError> {
-        match self {
-            Self::Hit(plan) => Ok((plan, CacheAction::Load)),
-            Self::Miss(dir) => {
-                let plan = calculate()?;
-                store(&dir, build, &plan)?;
-                Ok((plan, CacheAction::Store))
-            }
+        if let Some(plan) = self.hit {
+            return Ok((plan, CacheAction::Load));
         }
+        let plan = calculate()?;
+        store(&self.dir, build, &plan)?;
+        Ok((plan, CacheAction::Store))
     }
 }
 
@@ -91,8 +89,10 @@ pub fn probe<'w>(
         }
     };
     if let Some(flag) = blocker(build) {
-        console(format_args!("{action} as configuration cache cannot be reused due to {flag}"))?;
-        return Ok(Probed::Miss(dir));
+        console(format_args!(
+            "{action} as configuration cache cannot be reused due to {flag}"
+        ))?;
+        return Ok(Probed { dir, hit: None });
     }
     let _lock = dir.is_dir().then(|| locked(&dir, File::lock_shared)).transpose()?;
     let stored = read(&dir.join(FINGERPRINT_FILE))?;
@@ -106,7 +106,7 @@ pub fn probe<'w>(
         let work: &'w [u8] = work;
         if let Ok(plan) = postcard::from_bytes(work) {
             console(format_args!("{REUSING}"))?;
-            return Ok(Probed::Hit(plan));
+            return Ok(Probed { dir, hit: Some(plan) });
         }
     }
     match checked {
@@ -119,7 +119,7 @@ pub fn probe<'w>(
             request.tasks.iter().format(TASK_SEPARATOR)
         ))?,
     }
-    Ok(Probed::Miss(dir))
+    Ok(Probed { dir, hit: None })
 }
 
 fn blocker(build: &Build) -> Option<&'static str> {

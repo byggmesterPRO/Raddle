@@ -81,14 +81,15 @@ fn record<W: Write>(out: W, input: Input<'_>) -> postcard::Result<W> {
         Input::SystemProperties(prefix, values) => {
             snapshot(out, &Record::SystemPropertiesPrefixedBy(prefix, values.len()), values)
         }
-        Input::EnvironmentVariables(prefix, values) => {
-            snapshot(out, &Record::EnvironmentVariablesPrefixedBy(prefix, values.len()), values)
-        }
-        Input::InitScripts(scripts) => scripts
-            .iter()
-            .try_fold(postcard::to_io(&Record::InitScripts(scripts.len()), out)?, |out, script| {
-                postcard::to_io(&InputFile::of(script), out)
-            }),
+        Input::EnvironmentVariables(prefix, values) => snapshot(
+            out,
+            &Record::EnvironmentVariablesPrefixedBy(prefix, values.len()),
+            values,
+        ),
+        Input::InitScripts(scripts) => scripts.iter().try_fold(
+            postcard::to_io(&Record::InitScripts(scripts.len()), out)?,
+            |out, script| postcard::to_io(&InputFile::of(script), out),
+        ),
         Input::File(file) => postcard::to_io(&Record::InputFile(InputFile::of(&file)), out),
     }
 }
@@ -128,16 +129,18 @@ fn compare<'a>(
     }
 }
 
-fn init_scripts<'a>(
-    reader: &mut Reader<'a>,
-    count: usize,
-    now: &'a [PathBuf],
-) -> postcard::Result<Option<Reason<'a>>> {
+fn init_scripts<'a>(reader: &mut Reader<'a>, count: usize, now: &'a [PathBuf]) -> postcard::Result<Option<Reason<'a>>> {
     let stopped = (0..count)
         .map(|_| reader.take::<InputFile>())
         .enumerate()
         .find_map(|(index, previous)| match previous {
-            Ok(previous) if now.get(index).is_some_and(|script| FileState::of(script) == previous.state) => None,
+            Ok(previous)
+                if now
+                    .get(index)
+                    .is_some_and(|script| FileState::of(script) == previous.state) =>
+            {
+                None
+            }
             previous => Some(previous.map(|previous| (index, previous))),
         })
         .transpose()?;
