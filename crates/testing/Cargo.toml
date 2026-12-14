@@ -8,6 +8,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+raddle-console.workspace = true
 indoc.workspace = true
 insta.workspace = true
 tempfile.workspace = true

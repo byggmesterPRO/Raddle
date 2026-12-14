@@ -9,7 +9,7 @@ use std::{
 
 use itertools::Itertools;
 use raddle_deps::Session;
-use raddle_model::{Build, JavaTool, Javadoc};
+use raddle_model::{Build, JavaTool, Javadoc, TaskId};
 
 use super::{
     ActionError,
@@ -132,15 +132,16 @@ impl<W: Write> OptionsFile<W, Sources> {
 pub fn command(
     (build, session): (&Build, &Session),
     dir: &Path,
-    task: &str,
+    task: TaskId,
     javadoc: &Javadoc,
 ) -> Result<(Process, PathBuf, PathBuf), ActionError> {
-    let executable = toolchain(build)?.tool(JavaTool::Javadoc);
+    let executable = toolchain(build, task)?.tool(JavaTool::Javadoc);
     operations::delete(dir, [&javadoc.destination])?;
     let destination = created(dir.join(javadoc.destination.as_ref()))?;
     let classpath = entries(fingerprint::roots((build, session), dir, &javadoc.classpath)?)?;
     let sources = fingerprint::files(fingerprint::roots((build, session), dir, &javadoc.source)?)?;
-    let file = dir.join(TEMPORARY_DIRECTORY).join(task).join(JAVADOC_OPTIONS_FILE);
+    let name = build.tasks().path(task).name().unwrap_or_default();
+    let file = dir.join(TEMPORARY_DIRECTORY).join(name).join(JAVADOC_OPTIONS_FILE);
     let written = file
         .parent()
         .map_or(Ok(()), fs::create_dir_all)

@@ -1,5 +1,5 @@
 use std::{
-    fmt::Display,
+    fmt,
     io::{self, ErrorKind, Read, Write},
     path::Path,
     process::{Command as Process, Stdio},
@@ -10,6 +10,7 @@ use std::{
 use command_group::CommandGroup;
 use crossbeam_channel::{Receiver, Sender};
 use parking_lot::Mutex;
+use raddle_console::{LogLevel, Target};
 use raddle_deps::Session;
 use raddle_model::{Action, TaskId};
 use raddle_plan::NodeId;
@@ -18,7 +19,6 @@ use wait_timeout::ChildExt;
 use super::{
     ActionError, Outcome, TaskFailure,
     config::BUFFER,
-    console::{Chunk, LogLevel, Stream},
     history::{Entry, Files, Record},
 };
 
@@ -40,24 +40,45 @@ pub struct Shared<'p, 'a> {
     pub(super) session: &'p Session,
     pub(super) cache: Option<&'p Path>,
     pub(super) state: &'p Path,
+    pub(super) rerun_tasks: bool,
+    pub(super) level: LogLevel,
 }
 
 impl Shared<'_, '_> {
-    pub(super) fn log(self, node: NodeId, target: (Stream, LogLevel), text: impl Display) {
-        let mut bytes = self.recycled.try_recv().unwrap_or_default();
-        bytes.clear();
-        if write!(bytes, "{text}").is_ok() && !bytes.is_empty() {
-            self.messages
-                .send(Message::Output(Chunk::new(node, target, bytes)))
-                .unwrap_or_else(drop);
+    pub fn log(&self, node: NodeId, message: impl fmt::Display) {
+        self.print(node, (Target::Out, LogLevel::Info), message);
+    }
+
+    pub fn print(&self, node: NodeId, (stream, level): (Target, LogLevel), message: impl fmt::Display) {
+        if self.level <= level {
+            let mut bytes = self.recycled.try_recv().unwrap_or_default();
+            bytes.clear();
+            write!(bytes, "{message}").unwrap_or_else(drop);
+            let chunk = Chunk { node, stream, bytes };
+            self.messages.send(routed(level, chunk)).unwrap_or_else(drop);
         }
+    }
+}
+
+fn routed<'a>(level: LogLevel, chunk: Chunk) -> Message<'a> {
+    if level <= LogLevel::Info {
+        Message::Log(chunk)
+    } else {
+        Message::Output(chunk)
     }
 }
 
 pub enum Message<'a> {
     Output(Chunk),
+    Log(Chunk),
     Timeout(NodeId),
     Done(Done<'a>),
+}
+
+pub struct Chunk {
+    pub(super) node: NodeId,
+    pub(super) stream: Target,
+    pub(super) bytes: Vec<u8>,
 }
 
 pub struct Done<'a> {
@@ -71,7 +92,7 @@ pub struct Execution {
 }
 
 pub fn spawn(
-    (mut process, program): (Process, &dyn Display),
+    (mut process, program): (Process, &dyn fmt::Display),
     dir: &Path,
     (timeout, node, level): (Option<Duration>, NodeId, LogLevel),
     shared: Shared<'_, '_>,
@@ -90,14 +111,14 @@ pub fn spawn(
         })?;
     let (stdout, stderr) = (child.inner().stdout.take(), child.inner().stderr.take());
     let status = thread::scope(|scope| {
-        let stderr = stderr.map(|reader| scope.spawn(move || pump(reader, (Stream::Err, level), node, shared)));
+        let stderr = stderr.map(|reader| scope.spawn(move || pump(reader, (Target::Err, level), node, shared)));
         let status = match timeout {
             None => stdout
-                .map_or(Ok(()), |reader| pump(reader, (Stream::Out, level), node, shared))
+                .map_or(Ok(()), |reader| pump(reader, (Target::Out, level), node, shared))
                 .and_then(|()| child.wait())
                 .map(Some),
             Some(limit) => {
-                let stdout = stdout.map(|reader| scope.spawn(move || pump(reader, (Stream::Out, level), node, shared)));
+                let stdout = stdout.map(|reader| scope.spawn(move || pump(reader, (Target::Out, level), node, shared)));
                 let status = match child.inner().wait_timeout(limit) {
                     Ok(None) => {
                         shared.messages.send(Message::Timeout(node)).unwrap_or_else(drop);
@@ -127,7 +148,7 @@ fn join(pump: Option<ScopedJoinHandle<'_, io::Result<()>>>) -> io::Result<()> {
     })
 }
 
-fn pump(mut reader: impl Read, target: (Stream, LogLevel), node: NodeId, pipes: Shared<'_, '_>) -> io::Result<()> {
+fn pump(mut reader: impl Read, (stream, level): (Target, LogLevel), node: NodeId, pipes: Shared<'_, '_>) -> io::Result<()> {
     loop {
         let mut bytes = pipes.recycled.try_recv().unwrap_or_else(|_| Vec::with_capacity(BUFFER));
         bytes.resize(BUFFER, 0);
@@ -136,11 +157,7 @@ fn pump(mut reader: impl Read, target: (Stream, LogLevel), node: NodeId, pipes: 
             return Ok(());
         }
         bytes.truncate(read);
-        if pipes
-            .messages
-            .send(Message::Output(Chunk::new(node, target, bytes)))
-            .is_err()
-        {
+        if pipes.level <= level && pipes.messages.send(routed(level, Chunk { node, stream, bytes })).is_err() {
             return Ok(());
         }
     }

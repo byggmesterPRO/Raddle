@@ -2,10 +2,10 @@ mod archives;
 
 use std::{borrow::Cow, error::Error, fmt::Write, fs, io::Read, iter, num::NonZeroUsize, path::Path};
 
-use raddle_exec::{LogLevel, Options, execute};
+use raddle_exec::{Options, execute};
 use raddle_model::{JavaTool, StartParameter, load};
 use raddle_plan::plan;
-use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
+use raddle_testing::{assert_fixture_snapshot, indoc, quietly, unpack, without_os};
 use zip::ZipArchive;
 
 use archives::{tarred, zipped};
@@ -14,14 +14,13 @@ const OPTIONS: Options = Options {
     workers: NonZeroUsize::MIN,
     keep_going: false,
     rerun: false,
-    log_level: LogLevel::Quiet,
     build_cache: None,
 };
 
 fn summary(dir: &Path, requested: &[&str], excluded: &[&str]) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, requested, excluded).expect("plan builds");
-    let summary = execute(&build, &plan, OPTIONS).expect("history is writable");
+    let summary = quietly(|output| execute(&build, &plan, OPTIONS, output)).expect("history is writable");
     let statistics = summary.to_string();
     summary.into_failures().iter().fold(statistics, |mut out, failure| {
         let mut causes = iter::successors(failure.source(), |&cause| cause.source());
@@ -35,7 +34,9 @@ fn normalized(dir: &Path, text: &str) -> String {
     let root = root.to_string_lossy();
     let (build, _) = load(dir, StartParameter::default()).expect("build loads");
     let javadoc = build
-        .toolchain()
+        .tasks()
+        .ids()
+        .find_map(|task| build.toolchain(task).ok())
         .map(|toolchain| toolchain.tool(JavaTool::Javadoc).to_string_lossy().into_owned());
     let text = javadoc.map_or_else(|| text.to_owned(), |javadoc| text.replace(&javadoc, "<javadoc>"));
     text.replace("\r\n", "\n")
@@ -442,4 +443,24 @@ fn application_distribution_bundles_jars_and_scripts_like_gradle() {
         normalized(dir.path(), &guarded),
     ];
     assert_fixture_snapshot!(DISTRIBUTED, out.join("\n"));
+}
+
+const UNMATCHED: &str = indoc! {r#"
+    --- gradle.properties
+    org.gradle.java.installations.auto-detect=false
+    org.gradle.java.installations.auto-download=false
+    --- build.toml
+    plugins = ["java"]
+    [java]
+    toolchain = { language-version = 47, vendor = { matching = "nobody" } }
+    --- src/main/java/app/Main.java
+    package app;
+
+    final class Main {}
+"#};
+
+#[test]
+fn missing_toolchains_fail_the_task_like_gradle() {
+    let dir = unpack(UNMATCHED).expect("fixture unpacks");
+    assert_fixture_snapshot!(UNMATCHED, without_os(&summary(dir.path(), &["compileJava"], &[])));
 }

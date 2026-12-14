@@ -1,13 +1,12 @@
 use std::{borrow::Borrow, fmt, marker::PhantomData};
 
 use itertools::Itertools;
-use raddle_copy::Kind;
 use serde::Deserialize;
 use strum::{Display, IntoStaticStr};
 use thiserror::Error;
 
 use super::{
-    Path, TaskOption,
+    JavaTool, Path, TaskOption,
     config::{FORBIDDEN, FORBIDDEN_AT_EDGE, GROUP_SEPARATOR},
 };
 
@@ -23,41 +22,33 @@ pub(crate) fn implicit_group<'a>(path: &'a Path, root: &'a str) -> impl fmt::Dis
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, IntoStaticStr, Display)]
-#[strum(serialize_all = "kebab-case")]
+#[strum(serialize_all = "camelCase")]
 pub enum TaskProperty {
     Command,
     Delete,
     From,
     Into,
     With,
-    #[strum(serialize = "filePermissions")]
     FilePermissions,
-    #[strum(serialize = "dirPermissions")]
     DirPermissions,
     Archive,
-    #[strum(serialize = "archiveBaseName")]
     ArchiveBaseName,
-    #[strum(serialize = "archiveClassifier")]
     ArchiveClassifier,
     Source,
     Classpath,
-    #[strum(serialize = "destinationDirectory")]
     DestinationDirectory,
     Options,
     Title,
-    #[strum(serialize = "mainClass")]
     MainClass,
-    #[strum(serialize = "jvmArgs")]
     JvmArgs,
     Args,
-    #[strum(serialize = "applicationName")]
     ApplicationName,
-    #[strum(serialize = "executableDir")]
     ExecutableDir,
-    #[strum(serialize = "defaultJvmOpts")]
     DefaultJvmOpts,
-    #[strum(serialize = "outputDirectory")]
     OutputDirectory,
+    JavaCompiler,
+    JavadocTool,
+    JavaLauncher,
     #[strum(serialize = "testClassesDirs")]
     TestClassesDirs,
     Reports,
@@ -139,18 +130,21 @@ impl TaskType {
                 TaskProperty::Classpath,
                 TaskProperty::DestinationDirectory,
                 TaskProperty::Options,
+                TaskProperty::JavaCompiler,
             ],
             Self::Javadoc => &[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
                 TaskProperty::DestinationDirectory,
                 TaskProperty::Title,
+                TaskProperty::JavadocTool,
             ],
             Self::JavaExec => &[
                 TaskProperty::Classpath,
                 TaskProperty::MainClass,
                 TaskProperty::JvmArgs,
                 TaskProperty::Args,
+                TaskProperty::JavaLauncher,
             ],
             Self::CreateStartScripts => &[
                 TaskProperty::Classpath,
@@ -163,6 +157,7 @@ impl TaskType {
             Self::Test => &[
                 TaskProperty::TestClassesDirs,
                 TaskProperty::Classpath,
+                TaskProperty::JavaLauncher,
                 TaskProperty::Reports,
                 TaskProperty::Filter,
                 TaskProperty::IgnoreFailures,
@@ -177,7 +172,19 @@ impl TaskType {
             &[TaskOption::Rerun]
         }
     }
+
+    pub(crate) fn toolchain(self) -> Option<(JavaTool, TaskProperty)> {
+        TOOLS
+            .into_iter()
+            .find(|(_, property)| self.properties().contains(property))
+    }
 }
+
+const TOOLS: [(JavaTool, TaskProperty); 3] = [
+    (JavaTool::Javac, TaskProperty::JavaCompiler),
+    (JavaTool::Javadoc, TaskProperty::JavadocTool),
+    (JavaTool::Java, TaskProperty::JavaLauncher),
+];
 
 const COPIED: &[TaskProperty] = &[
     TaskProperty::From,
@@ -189,18 +196,6 @@ const COPIED: &[TaskProperty] = &[
     TaskProperty::ArchiveBaseName,
     TaskProperty::ArchiveClassifier,
 ];
-
-impl From<Kind> for TaskType {
-    fn from(kind: Kind) -> Self {
-        match kind {
-            Kind::Copy => Self::Copy,
-            Kind::Sync => Self::Sync,
-            Kind::Zip => Self::Zip,
-            Kind::Tar => Self::Tar,
-            Kind::Jar => Self::Jar,
-        }
-    }
-}
 
 pub trait Noun {
     const DESCRIPTION: &'static str;

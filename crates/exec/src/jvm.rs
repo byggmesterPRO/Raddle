@@ -14,20 +14,19 @@ use std::{
 
 use itertools::Itertools;
 use raddle_deps::File as Root;
-use raddle_model::{Build, Toolchain};
+use raddle_model::{Build, TaskId, Toolchain};
 
 use super::{
-    ActionError, Exited, LogLevel, config,
+    ActionError, Exited, config,
     config::ARGUMENTS_FILE_PREFIX,
-    console::Stream,
     fingerprint,
     history::Record,
     job::{Shared, spawn},
     operations,
 };
 
-fn toolchain(build: &Build) -> Result<&Toolchain, ActionError> {
-    build.toolchain().ok_or(ActionError::NoToolchain)
+fn toolchain(build: &Build, task: TaskId) -> Result<&Toolchain, ActionError> {
+    build.toolchain(task).map_err(ActionError::Toolchain)
 }
 
 fn escaped(out: &mut impl Write, word: &str) -> io::Result<()> {

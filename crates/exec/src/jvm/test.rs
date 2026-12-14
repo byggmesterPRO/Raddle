@@ -6,13 +6,14 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+use raddle_console::{LogLevel, Target};
 use raddle_deps::Session;
-use raddle_model::{Build, JavaTool, Test};
+use raddle_model::{Build, JavaTool, TaskId, Test};
 use raddle_plan::NodeId;
 use raddle_testing_jvm::{self as testing, Filter, Launched};
 
 use super::{
-    ActionError, Exited, LogLevel, Shared, Stream,
+    ActionError, Exited, Shared,
     config::{
         CLASSPATH_FLAG, CLASSPATH_SEPARATOR, QUOTED_CHARACTER, TEMPORARY_DIRECTORY, TEST_ARGUMENTS_FILE,
         TEST_REPORTS_DIRECTORY,
@@ -22,7 +23,7 @@ use super::{
 
 pub fn run(
     (build, session): (&Build, &Session),
-    (dir, task): (&Path, &str),
+    (dir, id, task): (&Path, TaskId, &str),
     (test, tests): (&Test, &[&str]),
     (timeout, node): (Option<Duration>, NodeId),
     shared: Shared<'_, '_>,
@@ -47,7 +48,7 @@ pub fn run(
     let reported = if selected == 0 {
         Launched::default()
     } else {
-        let java = toolchain(build)?.tool(JavaTool::Java);
+        let java = toolchain(build, id)?.tool(JavaTool::Java);
         let program = java.display();
         let exit = spawn((launched(&java, &file), &program), dir, (timeout, node, LogLevel::Info), shared, |code| {
             ActionError::Exit(Exited {
@@ -64,10 +65,10 @@ pub fn run(
     };
     let results = reported.parse()?;
     testing::write(&results, (&junit, &html), started)?;
-    shared.log(node, (Stream::Out, LogLevel::Lifecycle), testing::failures(&results));
-    shared.log(node, (Stream::Err, LogLevel::Quiet), testing::summary(&results));
+    shared.print(node, (Target::Out, LogLevel::Lifecycle), testing::failures(&results));
+    shared.print(node, (Target::Err, LogLevel::Quiet), testing::summary(&results));
     if let Some(warning) = testing::verdict(&results, filter, &html, test.ignores_failures())? {
-        shared.log(node, (Stream::Out, LogLevel::Warn), format_args!("{warning}\n"));
+        shared.print(node, (Target::Out, LogLevel::Warn), format_args!("{warning}\n"));
     }
     Ok(true)
 }

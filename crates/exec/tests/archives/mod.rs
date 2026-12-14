@@ -7,7 +7,11 @@ pub fn zipped(archive: &Path) -> String {
     (0..zip.len())
         .map(|index| {
             let file = zip.by_index(index).expect("entry reads");
-            format!("{} {:o}", file.name(), file.unix_mode().unwrap_or_default())
+            format!(
+                "{} {:o}",
+                file.name().expect("entry name reads"),
+                file.unix_mode().unwrap_or_default()
+            )
         })
         .collect::<Vec<_>>()
         .join("\n")

@@ -20,12 +20,11 @@ use std::{
 };
 
 use parking_lot::Mutex;
+use raddle_console::{LogLevel, Output, Style, Target};
 use raddle_model::{Build, Projects};
 use raddle_plan::ExecutionPlan;
 
 use config::STATE_DIR;
-use console::Console;
-pub use console::LogLevel;
 use error::Warning;
 pub use error::{ActionError, BuildFailure, Exited, HistoryError, Stalled, TaskFailure};
 use history::{Entry, Files, History};
@@ -36,7 +35,6 @@ pub struct Options<'c> {
     pub workers: NonZeroUsize,
     pub keep_going: bool,
     pub rerun: bool,
-    pub log_level: LogLevel,
     pub build_cache: Option<&'c Path>,
 }
 
@@ -44,22 +42,14 @@ pub fn execute<'a>(
     build: &'a Build,
     plan: &ExecutionPlan<'_>,
     options: Options<'_>,
-) -> Result<Summary<'a>, HistoryError> {
-    execute_to(build, plan, options, (&mut io::stdout(), &mut io::stderr()))
-}
-
-pub fn execute_to<'a>(
-    build: &'a Build,
-    plan: &ExecutionPlan<'_>,
-    options: Options<'_>,
-    streams: (&mut dyn Write, &mut dyn Write),
+    output: &mut Output<'_>,
 ) -> Result<Summary<'a>, HistoryError> {
     let root = build.projects().dir(Projects::ROOT);
     let (History { mut tasks, files }, reset) = history::load(root)?;
     let files = Mutex::new(files);
     let session = raddle_deps::Session::default();
     let state = root.join(STATE_DIR);
-    let (summary, records) = schedule::run(build, plan, (options, streams), &tasks, (&files, &session), &state);
+    let (summary, records) = schedule::run(build, plan, options, &tasks, (&files, &session), &state, output);
     let path = |task| AsRef::<str>::as_ref(build.tasks().path(task));
     let mut saved = build
         .tasks()
@@ -70,6 +60,11 @@ pub fn execute_to<'a>(
         Entry::Kept => {}
         Entry::Forgotten => {
             saved.remove(path(task));
+        }
+        Entry::Failed => {
+            if let Some(record) = saved.get_mut(path(task)) {
+                record.fail();
+            }
         }
         Entry::Stored(record) => {
             saved.insert(Cow::Borrowed(path(task)), record);
@@ -89,12 +84,15 @@ pub fn execute_to<'a>(
     Ok(summary.with_warnings(reset.then_some(Warning::HistoryReset).into_iter().chain(cleanup)))
 }
 
-pub fn dry_run(build: &Build, plan: &ExecutionPlan<'_>, level: LogLevel) {
-    let (mut out, mut err) = (io::stdout(), io::stderr());
-    let mut console = Console::new((&mut out, &mut err), level, 0, crossbeam_channel::bounded(0).0);
-    plan.tasks()
-        .iter()
-        .for_each(|&task| console.skipped(build.tasks().path(task)));
+pub fn dry_run(build: &Build, plan: &ExecutionPlan<'_>, output: &mut Output<'_>) -> io::Result<()> {
+    if !output.shows(LogLevel::Lifecycle) {
+        return Ok(());
+    }
+    let mut out = output.sink(Target::Out);
+    plan.tasks().iter().try_for_each(|&task| {
+        let skipped = out.paint(Style::ProgressStatus, Outcome::Skipped);
+        writeln!(out, "{} {skipped}", build.tasks().path(task))
+    })
 }
 
 fn retained(mut files: Files, root: &Path) -> Files {

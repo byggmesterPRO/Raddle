@@ -18,6 +18,7 @@ use super::{
     ActionError,
     config::{CACHE_KEY_VERSION, CACHE_RETENTION},
     fingerprint,
+    history::Record,
 };
 
 pub fn key(inputs: Hash) -> Hash {
@@ -62,15 +63,15 @@ pub fn load<'a>(
     Ok(true)
 }
 
-pub fn store(cache: &Path, key: Hash, dir: &Path, produced: &[PathBuf], task: &TaskPath) -> Result<(), ActionError> {
-    let inside = |path: &PathBuf| {
+pub fn store(cache: &Path, key: Hash, dir: &Path, record: &Record, task: &TaskPath) -> Result<(), ActionError> {
+    let inside = |path: &Path| {
         path.strip_prefix(dir)
             .is_ok_and(|name| name.components().all(|part| matches!(part, Component::Normal(_))))
     };
-    if !produced.iter().all(inside) {
+    if !record.produced().all(inside) {
         return Ok(());
     }
-    write(cache, key, dir, produced).map_err(|source| ActionError::CacheStore {
+    write(cache, key, dir, record).map_err(|source| ActionError::CacheStore {
         key: key.to_hex().to_string(),
         task: task.to_string(),
         source,
@@ -126,10 +127,10 @@ fn restore(staged: &Path, dir: &Path, existing: &[PathBuf]) -> io::Result<()> {
     })
 }
 
-fn write(cache: &Path, key: Hash, dir: &Path, produced: &[PathBuf]) -> io::Result<()> {
+fn write(cache: &Path, key: Hash, dir: &Path, record: &Record) -> io::Result<()> {
     fs::create_dir_all(cache)?;
     let mut archive = Builder::new(GzEncoder::new(NamedTempFile::new_in(cache)?, Compression::default()));
-    produced.iter().try_for_each(|path| {
+    record.produced().try_for_each(|path| {
         let name = path.strip_prefix(dir).map_err(io::Error::other)?;
         archive.append_path_with_name(path, name)
     })?;

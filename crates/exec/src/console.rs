@@ -4,114 +4,118 @@ use std::{
     mem,
 };
 
+use blake3::Hash;
 use crossbeam_channel::Sender;
 use fixedbitset::FixedBitSet;
-use raddle_model::Path;
+use itertools::Either;
+use raddle_console::{LogLevel, Output, Status, Target};
+use raddle_model::{Path, Work};
 use raddle_plan::NodeId;
 use typed_index_collections::TiVec;
 
-use super::Outcome;
+use super::{
+    Outcome,
+    history::{Change, Changes},
+    job::Chunk,
+};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum LogLevel {
-    Debug,
-    Info,
-    Lifecycle,
-    Warn,
-    Quiet,
+#[derive(Debug, Clone, Copy)]
+pub enum Skip<'r> {
+    OnlyIf(&'r str),
+    UpToDate,
+    NoActions,
+    NoSource,
 }
 
-impl LogLevel {
-    pub const ALL: [Self; 5] = [Self::Debug, Self::Info, Self::Lifecycle, Self::Warn, Self::Quiet];
-
-    #[must_use]
-    pub fn shows(self, level: Self) -> bool {
-        self <= level
-    }
+#[derive(Debug, Clone, Copy)]
+pub enum Disabled {
+    Build,
+    Task(&'static str),
+    Both(&'static str),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Stream {
-    Out,
-    Err,
+#[derive(Debug, Clone, Copy)]
+pub enum Log<'r> {
+    Skipping(&'r Path, Skip<'r>),
+    Cleaned(&'r Path),
+    CacheKey(&'r Path, Hash),
+    Uncached(&'r Path, Disabled),
+    Loaded(&'r Path, Hash),
+    Stored(&'r Path, Hash),
 }
 
-pub struct Chunk {
-    node: NodeId,
-    stream: Stream,
-    level: LogLevel,
-    bytes: Vec<u8>,
-}
-
-impl Chunk {
-    pub(super) const fn new(node: NodeId, (stream, level): (Stream, LogLevel), bytes: Vec<u8>) -> Self {
-        Self {
-            node,
-            stream,
-            level,
-            bytes,
-        }
-    }
-
-    pub(super) const fn node(&self) -> NodeId {
-        self.node
-    }
-}
-
-struct Header<'t> {
-    task: &'t Path,
-    outcome: Outcome,
-}
-
-impl fmt::Display for Header<'_> {
+impl fmt::Display for Log<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.outcome {
-            Outcome::Executed => write!(f, "> Task {}", self.task),
-            outcome => write!(f, "> Task {} {outcome}", self.task),
+        match *self {
+            Self::Skipping(task, skip) => {
+                write!(f, "Skipping task '{task}' as ")?;
+                match skip {
+                    Skip::OnlyIf(spec) => writeln!(f, "task onlyIf '{spec}' is false."),
+                    Skip::UpToDate => writeln!(f, "it is up-to-date."),
+                    Skip::NoActions => writeln!(f, "it has no actions."),
+                    Skip::NoSource => writeln!(f, "it has no source files and no previous output files."),
+                }
+            }
+            Self::Cleaned(task) => writeln!(f, "Cleaned previous output of task '{task}' as it has no source files."),
+            Self::CacheKey(task, key) => writeln!(f, "Build cache key for task '{task}' is {key}"),
+            Self::Uncached(task, disabled) => {
+                write!(f, "Caching disabled for task '{task}' because:")?;
+                match disabled {
+                    Disabled::Build => writeln!(f, "\n  Build cache is disabled"),
+                    Disabled::Task(reason) => writeln!(f, "\n  {reason}"),
+                    Disabled::Both(reason) => writeln!(f, "\n  Build cache is disabled\n  {reason}"),
+                }
+            }
+            Self::Loaded(task, key) => writeln!(f, "Loaded cache entry for task '{task}' with cache key {key}"),
+            Self::Stored(task, key) => writeln!(f, "Stored cache entry for task '{task}' with cache key {key}"),
         }
     }
 }
 
-struct Skipping<'t> {
-    task: &'t Path,
-    reason: &'t str,
+pub fn caching<'a>(task: &'a Path, enabled: bool, disabled: Option<&'static str>, outputs: bool) -> Option<Log<'a>> {
+    let reason = disabled
+        .or_else(|| (!outputs).then_some("No outputs declared"))
+        .filter(|_| enabled || outputs);
+    let disabled = match (enabled, reason) {
+        (true, None) => return None,
+        (true, Some(reason)) => Disabled::Task(reason),
+        (false, None) => Disabled::Build,
+        (false, Some(reason)) => Disabled::Both(reason),
+    };
+    Some(Log::Uncached(task, disabled))
 }
 
-impl fmt::Display for Skipping<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(
-            f,
-            "Skipping task '{}' as task onlyIf '{}' is false.",
-            self.task, self.reason
-        )
+pub fn stale<'r>(task: &'r Path, changes: &'r Changes<'r>) -> impl fmt::Display {
+    fmt::from_fn(move |f| writeln!(f, "Task '{task}' is not up-to-date because:{changes}"))
+}
+
+pub fn untracked<'r>(task: &'r Path, work: Work<'_>, enabled: bool) -> Option<impl fmt::Display + 'r> {
+    match work {
+        Work::Lifecycle => Some(Either::Left(Log::Skipping(task, Skip::NoActions))),
+        Work::Builtin(builtin) => Some(Either::Right(fmt::from_fn(move |f| {
+            let uncached = caching(task, enabled, Some(builtin.caching_disabled()), false);
+            let changes = Changes::from(builtin.untracked().map_or(Change::NoOutputs, Change::Untracked));
+            write!(f, "{}", uncached.map_or(Either::Left(""), Either::Right))?;
+            write!(f, "{}", stale(task, &changes))
+        }))),
+        Work::Action(_) | Work::Invalid(_) => None,
     }
 }
 
-pub struct Console<'w> {
-    out: &'w mut dyn Write,
-    err: &'w mut dyn Write,
-    level: LogLevel,
+pub struct Console<'c, 'w> {
+    output: &'c mut Output<'w>,
     closed: bool,
-    separate: bool,
     owner: Option<NodeId>,
     announced: FixedBitSet,
     buffered: TiVec<NodeId, Vec<Chunk>>,
     recycle: Sender<Vec<u8>>,
 }
 
-impl<'w> Console<'w> {
-    pub fn new(
-        (out, err): (&'w mut dyn Write, &'w mut dyn Write),
-        level: LogLevel,
-        nodes: usize,
-        recycle: Sender<Vec<u8>>,
-    ) -> Self {
+impl<'c, 'w> Console<'c, 'w> {
+    pub fn new(output: &'c mut Output<'w>, nodes: usize, recycle: Sender<Vec<u8>>) -> Self {
         Self {
-            out,
-            err,
-            level,
+            output,
             closed: false,
-            separate: false,
             owner: None,
             announced: FixedBitSet::with_capacity(nodes),
             buffered: (0..nodes).map(|_| Vec::new()).collect(),
@@ -120,15 +124,10 @@ impl<'w> Console<'w> {
     }
 
     pub fn output(&mut self, chunk: Chunk, task: &Path, solo: bool) {
-        if !self.level.shows(chunk.level) {
-            self.recycle.try_send(chunk.bytes).unwrap_or_else(drop);
-            return;
-        }
         let node = chunk.node;
         if self.owner == Some(node) || (self.owner.is_none() && solo) {
             self.owner = Some(node);
             self.announce(node, task, Outcome::Executed, true);
-            self.separate = true;
             self.flush(node);
             self.write(chunk);
         } else {
@@ -136,48 +135,55 @@ impl<'w> Console<'w> {
         }
     }
 
-    pub fn finish(&mut self, node: NodeId, task: &Path, outcome: Outcome, report: Option<&str>) {
-        self.complete(node, task, outcome, report);
-    }
-
-    pub fn skip(&mut self, node: NodeId, task: &Path, reason: &str) {
-        let skipping = self.level.shows(LogLevel::Info).then_some(Skipping { task, reason });
-        self.complete(node, task, Outcome::Skipped, skipping);
-    }
-
-    pub fn warn(&mut self, message: fmt::Arguments<'_>) {
-        if self.level.shows(LogLevel::Lifecycle) {
-            self.attempt(Stream::Out, |out| writeln!(out, "{message}"));
+    pub fn log(&mut self, chunk: Chunk) {
+        if self.owner == Some(chunk.node) {
+            self.write(chunk);
+        } else {
+            self.buffered[chunk.node].push(chunk);
         }
     }
 
-    pub fn skipped(&mut self, task: &Path) {
-        if self.level.shows(LogLevel::Lifecycle) {
-            self.attempt(Stream::Out, |out| writeln!(out, "{task} {}", Outcome::Skipped));
-        }
-    }
-
-    fn complete(&mut self, node: NodeId, task: &Path, outcome: Outcome, report: Option<impl fmt::Display>) {
+    pub fn finish(&mut self, node: NodeId, task: &Path, outcome: Outcome, report: Option<impl fmt::Display>) {
         if self.owner == Some(node) {
             self.owner = None;
         }
         let content = report.is_some() || !self.buffered[node].is_empty();
-        if self.announce(node, task, outcome, content) {
-            self.separate = content;
-        }
+        self.announce(node, task, outcome, content);
         self.flush(node);
         if let Some(report) = report {
-            self.attempt(Stream::Out, |out| write!(out, "{report}"));
+            self.attempt(|output| write!(output.sink(Target::Out), "{report}"));
         }
     }
 
-    fn announce(&mut self, node: NodeId, task: &Path, outcome: Outcome, content: bool) -> bool {
-        if !self.level.shows(LogLevel::Lifecycle) || self.announced.put(node.into()) {
-            return false;
+    pub fn skip(&mut self, node: NodeId, task: &Path, reason: &str) {
+        let skipping = self
+            .output
+            .shows(LogLevel::Info)
+            .then_some(Log::Skipping(task, Skip::OnlyIf(reason)));
+        self.finish(node, task, Outcome::Skipped, skipping);
+    }
+
+    pub fn warn(&mut self, message: fmt::Arguments<'_>) {
+        if self.output.shows(LogLevel::Lifecycle) {
+            self.attempt(|output| writeln!(output.sink(Target::Out), "{message}"));
         }
-        let spacer = if self.separate || content { "\n" } else { "" };
-        self.attempt(Stream::Out, |out| writeln!(out, "{spacer}{}", Header { task, outcome }));
-        true
+    }
+
+    fn announce(&mut self, node: NodeId, task: &Path, outcome: Outcome, content: bool) {
+        let first = !self.announced.put(node.into());
+        let status = match outcome {
+            Outcome::Executed => Status::Plain,
+            Outcome::Failed => Status::Failed(outcome),
+            Outcome::FromCache | Outcome::UpToDate | Outcome::Skipped | Outcome::NoSource => Status::Outcome(outcome),
+        };
+        let shown = if first {
+            content || matches!(status, Status::Failed(_)) || self.output.is_verbose()
+        } else {
+            status != Status::Plain
+        };
+        if shown && self.output.shows(LogLevel::Lifecycle) {
+            self.attempt(|output| output.header(format_args!("Task {task}"), status, content));
+        }
     }
 
     fn flush(&mut self, node: NodeId) {
@@ -187,17 +193,13 @@ impl<'w> Console<'w> {
     }
 
     fn write(&mut self, chunk: Chunk) {
-        self.attempt(chunk.stream, |out| out.write_all(&chunk.bytes));
+        self.attempt(|output| output.emit(chunk.stream, &chunk.bytes));
         self.recycle.try_send(chunk.bytes).unwrap_or_else(drop);
     }
 
-    fn attempt(&mut self, stream: Stream, write: impl FnOnce(&mut dyn Write) -> io::Result<()>) {
+    fn attempt(&mut self, write: impl FnOnce(&mut Output<'w>) -> io::Result<()>) {
         if !self.closed {
-            let target: &mut dyn Write = match stream {
-                Stream::Out => &mut *self.out,
-                Stream::Err => &mut *self.err,
-            };
-            self.closed = write(target).is_err();
+            self.closed = write(&mut *self.output).is_err();
         }
     }
 }
@@ -206,23 +208,33 @@ impl<'w> Console<'w> {
 mod tests {
     use raddle_model::Path;
 
-    use super::{Header, Outcome, Skipping};
+    use super::{Change, Changes, Log, Skip, caching, stale};
 
     #[test]
-    fn skipped_tasks_print_gradle_headers_and_info_lines() {
+    fn task_execution_messages_match_gradle() {
         let task = Path::parse(":x").expect("task path parses");
-        let header = Header {
-            task: &task,
-            outcome: Outcome::Skipped,
-        };
-        let skipping = Skipping {
-            task: &task,
-            reason: "Task is enabled",
-        };
-        assert_eq!(header.to_string(), "> Task :x SKIPPED");
+        let (actions, untracked) = (
+            Changes::from(Change::Actions(&task)),
+            Changes::from(Change::Untracked("Uses the whole project state as an input")),
+        );
+        let out = [
+            Log::Skipping(&task, Skip::OnlyIf("Task is enabled")).to_string(),
+            Log::Skipping(&task, Skip::UpToDate).to_string(),
+            caching(&task, false, Some("Not worth caching"), true).map_or_else(String::new, |log| log.to_string()),
+            caching(&task, true, None, false).map_or_else(String::new, |log| log.to_string()),
+            stale(&task, &actions).to_string(),
+            stale(&task, &untracked).to_string(),
+        ];
         assert_eq!(
-            skipping.to_string(),
-            "Skipping task ':x' as task onlyIf 'Task is enabled' is false.\n"
+            out,
+            [
+                "Skipping task ':x' as task onlyIf 'Task is enabled' is false.\n",
+                "Skipping task ':x' as it is up-to-date.\n",
+                "Caching disabled for task ':x' because:\n  Build cache is disabled\n  Not worth caching\n",
+                "Caching disabled for task ':x' because:\n  No outputs declared\n",
+                "Task ':x' is not up-to-date because:\n  One or more additional actions for task ':x' have changed.\n",
+                "Task ':x' is not up-to-date because:\n  Task is untracked because: Uses the whole project state as an input\n",
+            ]
         );
     }
 }

@@ -1,0 +1,28 @@
+---
+source: crates/exec/tests/execute.rs
+description: "--- settings.toml\nname = \"demo\"\n--- build.toml\nplugins = [\"distribution\"]\nversion = \"1.0\"\n[tasks.distZip]\nfrom = [\"extra.txt\"]\n[tasks.bundle]\ntype = \"Tar\"\nfrom = [\"src/main/dist/docs\"]\ninto = \"root\"\narchive = \"out/bundle.tar\"\nfile-permissions = \"600\"\nwith = [{ into = \"/bin\", from = [\"scripts\"], file-permissions = \"rwxr-x---\" }]\n[tasks.clash]\ntype = \"Tar\"\nfrom = [\"src/main/dist\"]\narchive = \"out/clash.tar\"\nwith = [{ from = [\"more\"] }]\n--- extra.txt\nextra\n--- scripts/run\nrun\n--- more/README.txt\nagain\n--- src/main/dist/README.txt\nreadme\n--- src/main/dist/docs/guide.txt\nguide\n"
+---
+4 actionable tasks: 4 executed
+extra.txt 100664
+demo-1.0/ 40775
+demo-1.0/README.txt 100664
+demo-1.0/docs/ 40775
+demo-1.0/docs/guide.txt 100664
+demo-1.0/ 40755 86400
+demo-1.0/README.txt 100644 86400
+demo-1.0/docs/ 40755 86400
+demo-1.0/docs/guide.txt 100644 86400
+whole tar records: true
+root/ 40755 86400
+root/guide.txt 100600 86400
+bin/ 40755 86400
+bin/run 100750 86400
+1 actionable task: 1 executed
+README.txt
+docs
+docs/guide.txt
+3 actionable tasks: 3 up-to-date
+1 actionable task: 1 executed
+Execution failed for task ':clash'.
+> Entry README.txt is a duplicate but no duplicate handling strategy has been set.
+clash removed: true

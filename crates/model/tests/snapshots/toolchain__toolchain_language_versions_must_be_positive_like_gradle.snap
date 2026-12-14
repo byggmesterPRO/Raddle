@@ -1,0 +1,5 @@
+---
+source: crates/model/tests/toolchain.rs
+description: "--- build.toml\nplugins = [\"java\"]\n[java]\ntoolchain = { language-version = 0 }\n"
+---
+error: JavaLanguageVersion must be a positive integer, not '0'

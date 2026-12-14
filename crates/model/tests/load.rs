@@ -618,12 +618,19 @@ fn copied(fixture: &str) -> String {
                 return (spec.group() == Some("distribution")).then(|| {
                     let related = tasks.related(task, Relation::DependsOn).iter();
                     let related = related.map(|&other| tasks.path(other).to_string()).collect::<Vec<_>>();
-                    format!("{} {:?} {:?} {related:?}\n", tasks.path(task), spec.group(), spec.description())
+                    format!(
+                        "{} {:?} {:?} {related:?}\n",
+                        tasks.path(task),
+                        spec.group(),
+                        spec.description()
+                    )
                 });
             };
             let related = tasks.related(task, Relation::DependsOn).iter();
             let related = related.map(|&other| tasks.path(other).to_string()).collect::<Vec<_>>();
-            let specs = contents.specs().map(|(spec, from)| format!("\n  {spec:?} from {}", from.len()));
+            let specs = contents
+                .specs()
+                .map(|(spec, from)| format!("\n  {spec:?} from {}", from.len()));
             Some(format!(
                 "{} {} {:?} {:?} {related:?}\n  into {} {kind:?} {classifier:?} {:?}{}\n",
                 tasks.path(task),

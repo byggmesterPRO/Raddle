@@ -8,7 +8,7 @@ use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    BuildFile, Catalog, Compatibility, Declaration, DependencyFile, LoadError, LoadErrorKind, Plugin, Source,
+    BuildFile, Catalog, Declaration, DependencyFile, JavaFile, LoadError, LoadErrorKind, Plugin, Source,
     StartParameter, apply,
     config::{INIT_DIR, INIT_FILE, SCRIPT_EXTENSION},
     dependencies::RepositoryFile,
@@ -125,7 +125,7 @@ impl Loaded {
         let base = self
             .plugins
             .contains(&Plugin::Base)
-            .then(|| (BaseFile::default(), Compatibility::default()));
+            .then(|| (BaseFile::default(), JavaFile::default()));
         Ok((
             (Vec::new(), Vec::new()),
             (self.plugins().to_vec(), base),

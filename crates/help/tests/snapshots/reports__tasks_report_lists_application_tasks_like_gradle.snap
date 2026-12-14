@@ -22,6 +22,13 @@ clean - Deletes the build directory.
 jar - Assembles a jar archive containing the classes of the 'main' feature.
 testClasses - Assembles test classes.
 
+Distribution tasks
+------------------
+assembleDist - Assembles the main distributions
+distTar - Bundles the project as a distribution.
+distZip - Bundles the project as a distribution.
+installDist - Installs the project as a distribution as-is.
+
 Documentation tasks
 -------------------
 javadoc - Generates Javadoc API documentation for the 'main' feature.

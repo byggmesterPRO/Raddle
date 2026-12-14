@@ -1,5 +1,5 @@
 use std::{
-    io::Write,
+    fmt,
     panic::{self, AssertUnwindSafe},
     path::Path,
     thread,
@@ -8,6 +8,7 @@ use std::{
 use crossbeam_channel::Sender;
 use fixedbitset::FixedBitSet;
 use parking_lot::Mutex;
+use raddle_console::{LogLevel, Output};
 use raddle_deps::Session;
 use raddle_model::{Action, Build, TaskId, Work};
 use raddle_plan::{ExecutionPlan, NodeId, Progress};
@@ -18,10 +19,10 @@ use typed_index_collections::TiVec;
 use super::{
     Options, Outcome, Summary, action,
     config::RECYCLED,
-    console::{Chunk, Console},
+    console::{self, Console},
     error::{ActionError, Invalid, Predicate, Stalled, TaskFailure},
     history::{Entry, Files, Tasks},
-    job::{Done, Job, Message, Shared},
+    job::{Chunk, Done, Job, Message, Shared},
     readiness::Readiness,
 };
 
@@ -30,16 +31,19 @@ pub type Records = TiVec<NodeId, Entry>;
 pub fn run<'a>(
     build: &'a Build,
     plan: &ExecutionPlan,
-    (options, (out, err)): (Options<'_>, (&mut dyn Write, &mut dyn Write)),
+    options: Options<'_>,
     history: &Tasks,
     (files, session): (&Mutex<Files>, &Session),
     state: &Path,
+    output: &mut Output<'_>,
 ) -> (Summary<'a>, Records) {
     let (jobs, queue) = crossbeam_channel::unbounded::<Job>();
     let (messages, inbox) = crossbeam_channel::unbounded::<Message<'a>>();
     let (recycle, recycled) = crossbeam_channel::bounded::<Vec<u8>>(RECYCLED);
-    let console = Console::new((out, err), options.log_level, plan.nodes().count(), recycle);
-    let mut scheduler = Scheduler::new(build, plan, options, history, console);
+    let level = LogLevel::ALL.into_iter().find(|&level| output.shows(level)).unwrap_or(LogLevel::Quiet);
+    let info = level <= LogLevel::Info;
+    let console = Console::new(output, plan.nodes().count(), recycle);
+    let mut scheduler = Scheduler::new(build, plan, (options, info), history, console);
     thread::scope(|scope| {
         let shared = Shared {
             messages: &messages,
@@ -48,6 +52,8 @@ pub fn run<'a>(
             session,
             cache: options.build_cache,
             state,
+            rerun_tasks: options.rerun,
+            level,
         };
         let queue = &queue;
         (0..options.workers.get()).for_each(|_| {
@@ -66,6 +72,7 @@ pub fn run<'a>(
         {
             match message {
                 Message::Output(chunk) => scheduler.output(chunk),
+                Message::Log(chunk) => scheduler.log(chunk),
                 Message::Timeout(node) => scheduler.timeout(node),
                 Message::Done(done) => scheduler.finish(done),
             }
@@ -79,6 +86,7 @@ struct Scheduler<'a, 'p, 'w> {
     build: &'a Build,
     plan: &'p ExecutionPlan<'p>,
     options: Options<'p>,
+    info: bool,
     history: &'p Tasks<'p>,
     readiness: Readiness,
     records: Records,
@@ -86,21 +94,22 @@ struct Scheduler<'a, 'p, 'w> {
     running: usize,
     aborted: bool,
     summary: Summary<'a>,
-    console: Console<'w>,
+    console: Console<'p, 'w>,
 }
 
 impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
     fn new(
         build: &'a Build,
         plan: &'p ExecutionPlan<'p>,
-        options: Options<'p>,
+        (options, info): (Options<'p>, bool),
         history: &'p Tasks<'p>,
-        console: Console<'w>,
+        console: Console<'p, 'w>,
     ) -> Self {
         Self {
             build,
             plan,
             options,
+            info,
             history,
             readiness: Readiness::new(plan),
             records: plan.nodes().map(|_| Entry::Kept).collect(),
@@ -157,7 +166,8 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
                     source,
                 });
                 self.aborted = !self.options.keep_going;
-                self.console.finish(node, tasks.path(task), Outcome::Failed, None);
+                self.console
+                    .finish(node, tasks.path(task), Outcome::Failed, None::<&str>);
                 Outcome::Failed
             }
         };
@@ -198,7 +208,8 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
                 });
                 self.aborted = !self.options.keep_going;
                 self.summary.count(Outcome::Failed);
-                self.console.finish(node, tasks.path(task), Outcome::Failed, None);
+                self.console
+                    .finish(node, tasks.path(task), Outcome::Failed, None::<&str>);
                 self.readiness.settle(self.plan, node, Outcome::Failed.into());
                 return;
             }
@@ -208,19 +219,24 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
         if matches!(work, Work::Builtin(_)) {
             self.summary.count(outcome);
         }
-        self.console.finish(node, tasks.path(task), outcome, report.as_deref());
+        let (path, report) = (tasks.path(task), report.as_deref());
+        let logged = console::untracked(path, work, self.options.build_cache.is_some()).filter(|_| self.info);
+        let content = (logged.is_some() || report.is_some()).then_some(fmt::from_fn(|f| {
+            logged.as_ref().map_or(Ok(()), |logged| write!(f, "{logged}"))?;
+            report.map_or(Ok(()), |report| f.write_str(report))
+        }));
+        self.console.finish(node, path, outcome, content);
         self.readiness.settle(self.plan, node, outcome.into());
     }
 
     fn submit(&mut self, node: NodeId, action: &'p Action, jobs: &Sender<Job<'p>>) {
-        let task = self.plan.tasks()[node];
-        let tasks = self.build.tasks();
+        let (task, tasks) = (self.plan.tasks()[node], self.build.tasks());
         let job = Job {
             node,
             task,
             action,
             previous: self.history.get(tasks.path(task).as_ref()),
-            rerun: self.options.rerun || self.plan.reruns(node),
+            rerun: self.plan.reruns(node),
             tests: self.plan.tests(node),
         };
         if jobs.send(job).is_ok() {
@@ -231,8 +247,12 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
         }
     }
 
+    fn log(&mut self, chunk: Chunk) {
+        self.console.log(chunk);
+    }
+
     fn output(&mut self, chunk: Chunk) {
-        let task = self.build.tasks().path(self.plan.tasks()[chunk.node()]);
+        let task = self.build.tasks().path(self.plan.tasks()[chunk.node]);
         self.console.output(chunk, task, self.running == 1);
     }
 
@@ -259,13 +279,14 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
                 execution.outcome
             }
             Err(failure) => {
+                self.records[done.node] = Entry::Failed;
                 self.summary.fail(failure);
                 self.aborted = !self.options.keep_going;
                 Outcome::Failed
             }
         };
         self.console
-            .finish(done.node, self.build.tasks().path(task), outcome, None);
+            .finish(done.node, self.build.tasks().path(task), outcome, None::<&str>);
         self.readiness.settle(self.plan, done.node, outcome.into());
     }
 

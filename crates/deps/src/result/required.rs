@@ -1,6 +1,6 @@
 use std::{collections::VecDeque, fmt};
 
-use raddle_model::{Build, ConfigurationId};
+use raddle_model::{Build, Calculation, ConfigurationId};
 use raddle_text::prefixed;
 use smallvec::SmallVec;
 use thiserror::Error;
@@ -155,6 +155,12 @@ pub enum ResolveError {
     },
     #[error("Resolving dependency {configuration} is not allowed as it is defined as 'canBeResolved=false'.")]
     Unresolvable { configuration: String },
+    #[error("Could not resolve all task dependencies for {configuration}.")]
+    Toolchain {
+        configuration: String,
+        #[source]
+        source: Calculation,
+    },
     #[error("{0}")]
     Verification(#[from] VerificationError),
     #[error("{0}")]

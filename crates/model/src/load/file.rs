@@ -1,4 +1,5 @@
 mod application;
+mod build;
 mod copy;
 mod distribution;
 mod notation;
@@ -7,6 +8,7 @@ mod split;
 mod testing;
 
 pub use application::ApplicationFile;
+pub use build::{BuildFile, SettingsFile};
 pub use distribution::distribute;
 pub use notation::Unresolved;
 pub use publishing::{Publishing, PublishingFile, publications};
@@ -23,6 +25,7 @@ use std::{collections::BTreeMap, time::Duration};
 use enum_map::EnumMap;
 use indexmap::IndexMap;
 use raddle_copy::Permissions;
+use raddle_toolchain::{JavaTool, Spec};
 use serde::Deserialize;
 use toml::Spanned;
 
@@ -55,52 +58,6 @@ const _: () = assert!(
 pub type Reference = Spanned<String>;
 
 pub type Relations = EnumMap<Relation, Vec<TaskId>>;
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SettingsFile {
-    pub name: Option<Name<Project>>,
-    #[serde(default)]
-    pub include: Vec<Include>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "kebab-case")]
-pub struct BuildFile {
-    #[serde(default)]
-    pub plugins: Vec<Spanned<PluginRequest>>,
-    pub group: Option<String>,
-    pub version: Option<String>,
-    pub description: Option<String>,
-    #[serde(default)]
-    pub default_tasks: Vec<String>,
-    #[serde(default)]
-    pub tasks: BTreeMap<Name<Task>, TaskFile>,
-    #[serde(default)]
-    pub repositories: Vec<RepositoryFile>,
-    #[serde(default)]
-    pub configurations: BTreeMap<Name<ConfigurationNoun>, ConfigurationFile>,
-    #[serde(default)]
-    pub dependencies: BTreeMap<Spanned<String>, Vec<DependencyNotation>>,
-    #[serde(default)]
-    pub constraints: BTreeMap<Spanned<String>, Vec<DependencyNotation>>,
-    #[serde(default)]
-    pub modules: IndexMap<Spanned<String>, ModuleFile>,
-    #[serde(default)]
-    pub components: IndexMap<Spanned<String>, ComponentFile>,
-    #[serde(default)]
-    pub dependency_locking: LockingFile,
-    #[serde(default)]
-    pub attributes_schema: AttributesSchemaFile,
-    #[serde(default)]
-    pub transforms: Vec<TransformFile>,
-    #[serde(default)]
-    pub exclusive_content: Vec<ExclusiveFile>,
-    pub java: Option<Spanned<JavaFile>>,
-    pub base: Option<Spanned<BaseFile>>,
-    pub application: Option<Spanned<ApplicationFile>>,
-    pub publishing: Option<Spanned<PublishingFile>>,
-}
 
 pub trait Resolve {
     fn task(&self, reference: &Reference) -> Result<TaskId, Unresolved>;
@@ -145,6 +102,9 @@ pub struct TaskFile {
     executable_dir: Option<String>,
     default_jvm_opts: Option<Vec<String>>,
     output_directory: Option<String>,
+    java_compiler: Option<Spec>,
+    javadoc_tool: Option<Spec>,
+    java_launcher: Option<Spec>,
     test_classes_dirs: Notations,
     reports: Option<ReportsFile>,
     filter: Option<FilterFile>,
@@ -175,17 +135,23 @@ pub struct TaskFile {
 }
 
 impl TaskFile {
-    const fn copying(&mut self) -> Copying {
+    fn copying(&mut self) -> Copying {
         Copying::new(
             (self.from.take(), self.into.take(), self.with.take()),
             (self.file_permissions.take(), self.dir_permissions.take()),
-            (self.archive.take(), self.archive_base_name.take(), self.archive_classifier.take()),
+            (
+                self.archive.take(),
+                self.archive_base_name.take(),
+                self.archive_classifier.take(),
+            ),
         )
     }
 
     fn distributed(&mut self, base_name: &str, contents: SpecFile) {
         self.archive_base_name.get_or_insert_with(|| base_name.to_owned());
-        self.with.get_or_insert_default().insert(0, SpecFile::archived(contents));
+        self.with
+            .get_or_insert_default()
+            .insert(0, SpecFile::archived(contents));
     }
 
     fn installed(&mut self, into: impl FnOnce() -> String, contents: SpecFile) {
@@ -224,6 +190,9 @@ impl TaskFile {
             executable_dir,
             default_jvm_opts,
             output_directory,
+            java_compiler,
+            javadoc_tool,
+            java_launcher,
             test_classes_dirs,
             reports,
             filter,
@@ -268,6 +237,9 @@ impl TaskFile {
         self.executable_dir = executable_dir.or(self.executable_dir);
         self.default_jvm_opts = default_jvm_opts.or(self.default_jvm_opts);
         self.output_directory = output_directory.or(self.output_directory);
+        self.java_compiler = java_compiler.or(self.java_compiler);
+        self.javadoc_tool = javadoc_tool.or(self.javadoc_tool);
+        self.java_launcher = java_launcher.or(self.java_launcher);
         self.test_classes_dirs = test_classes_dirs.or(self.test_classes_dirs);
         self.reports = ReportsFile::merged(self.reports, reports);
         self.filter = filter.or(self.filter);

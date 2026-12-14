@@ -1,22 +1,22 @@
 use std::{error::Error, fmt::Write, fs, iter, num::NonZeroUsize, path::Path};
 
-use raddle_exec::{LogLevel, Options, execute, execute_to};
+use raddle_console::{ConsoleOutput, LogLevel, Output};
+use raddle_exec::{Options, execute};
 use raddle_model::{StartParameter, load};
 use raddle_plan::plan;
-use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
+use raddle_testing::{assert_fixture_snapshot, indoc, quietly, unpack};
 
 const OPTIONS: Options = Options {
     workers: NonZeroUsize::MIN,
     keep_going: false,
     rerun: false,
-    log_level: LogLevel::Quiet,
     build_cache: None,
 };
 
 fn summary(dir: &Path, requested: &[&str]) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, requested, &[] as &[&str]).expect("plan builds");
-    let summary = execute(&build, &plan, OPTIONS).expect("history is writable");
+    let summary = quietly(|output| execute(&build, &plan, OPTIONS, output)).expect("history is writable");
     let statistics = summary.to_string();
     let out = summary.into_failures().iter().fold(statistics, |mut out, failure| {
         let mut causes = iter::successors(failure.source(), |&cause| cause.source());
@@ -222,12 +222,11 @@ fn test_events_and_summary_reach_the_console_like_gradle() {
     let dir = unpack(&fixture).expect("fixture unpacks");
     let (build, current) = load(dir.path(), StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, &["test"], &[] as &[&str]).expect("plan builds");
-    let options = Options {
-        log_level: LogLevel::Lifecycle,
-        ..OPTIONS
-    };
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    execute_to(&build, &plan, options, (&mut out, &mut err)).expect("history is writable");
+    let console = (LogLevel::Lifecycle, ConsoleOutput::Plain);
+    let mut output = Output::new(console, (&mut out, &mut err), (false, false), false);
+    execute(&build, &plan, OPTIONS, &mut output).expect("history is writable");
+    drop(output);
     let [out, err] = [out, err].map(|bytes| normalized(dir.path(), &String::from_utf8_lossy(&bytes)));
     assert_fixture_snapshot!(&fixture, format!("--- stdout\n{out}\n--- stderr\n{err}"));
 }

@@ -37,14 +37,19 @@ pub fn copy<'s, E: From<CopyError>>(
     destination: &Path,
     specs: impl IntoIterator<Item = Result<(&'s Spec, Vec<PathBuf>), E>>,
 ) -> Result<bool, E> {
-    visit(specs, |relative, node| place(destination, relative, node).map_err(E::from)).map(|seen| !seen.is_empty())
+    visit(specs, |relative, node| {
+        place(destination, relative, node).map_err(E::from)
+    })
+    .map(|seen| !seen.is_empty())
 }
 
 pub fn sync<'s, E: From<CopyError>>(
     destination: &Path,
     specs: impl IntoIterator<Item = Result<(&'s Spec, Vec<PathBuf>), E>>,
 ) -> Result<bool, E> {
-    let seen = visit(specs, |relative, node| place(destination, relative, node).map_err(E::from))?;
+    let seen = visit(specs, |relative, node| {
+        place(destination, relative, node).map_err(E::from)
+    })?;
     if !destination.is_dir() {
         return Ok(!seen.is_empty());
     }
@@ -99,14 +104,12 @@ pub fn remove(path: &Path, directory: bool) -> Result<(), CopyError> {
     })
 }
 
-#[cfg(unix)]
 fn chmod(target: &Path, permissions: Option<Permissions>) -> io::Result<()> {
-    permissions.map_or(Ok(()), |permissions| {
+    #[cfg(unix)]
+    let changed = permissions.map_or(Ok(()), |permissions| {
         fs::set_permissions(target, fs::Permissions::from_mode(permissions.mode()))
-    })
-}
-
-#[cfg(not(unix))]
-fn chmod(_: &Path, _: Option<Permissions>) -> io::Result<()> {
-    Ok(())
+    });
+    #[cfg(not(unix))]
+    let changed = fs::metadata(target).map(|_| permissions).map(|_| ());
+    changed
 }

@@ -17,7 +17,7 @@ mod resolution;
 mod task;
 
 pub use action::{Action, Command, Copied};
-pub use config::{IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR};
+pub use config::{BUILD_FILE, IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR, SETTINGS_FILE};
 pub use dependency::{
     Addition, ArtifactSelection, AttributeRule, AttributeSchema, AttributeValue, CapabilityRequest, CapabilityRules,
     ComponentDetails, ComponentRule, Configuration, Configurations, Content, ContentMatch, ContentSpec, Credentials,
@@ -27,8 +27,8 @@ pub use dependency::{
     VersionConstraint,
 };
 pub use error::{CatalogError, LoadError, LoadErrorKind, MissingValue, NotationError, ReferenceError};
-pub(crate) use java::{Compatibility, JavaVersion};
-pub use java::{Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Test, Toolchain};
+pub use java::{Calculation, Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Test, Toolchain};
+pub(crate) use java::{Compatibility, JavaVersion, Toolchains};
 pub use load::load;
 pub use project::{
     Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties, project_property,
@@ -66,7 +66,7 @@ pub struct Build {
     configurations: Configurations,
     strategies: Strategies,
     properties: Properties,
-    toolchain: Option<Toolchain>,
+    toolchains: Toolchains,
     publications: Publications,
 }
 
@@ -96,18 +96,19 @@ impl Build {
         &self.properties
     }
 
-    #[must_use]
-    pub const fn toolchain(&self) -> Option<&Toolchain> {
-        self.toolchain.as_ref()
+    pub fn toolchain(&self, task: TaskId) -> Result<&Toolchain, Calculation> {
+        let (tasks, request) = (&self.tasks, self.tasks.spec(task).toolchain());
+        self.toolchains.find((tasks.project(task), tasks.path(task)), request)
     }
 
-    #[must_use]
-    pub fn target_jvm(&self, configuration: ConfigurationId) -> Option<u32> {
-        let task = self.configurations.get(configuration).target_jvm?;
-        let Work::Action(Action::JavaCompile(compile)) = self.tasks.spec(task).work() else {
-            return None;
+    pub fn target_jvm(&self, configuration: ConfigurationId) -> Result<Option<u32>, Calculation> {
+        let Some(task) = self.configurations.get(configuration).target_jvm else {
+            return Ok(None);
         };
-        compile.language(self.toolchain.as_ref()?).map(Language::target_jvm)
+        let Work::Action(Action::JavaCompile(compile)) = self.tasks.spec(task).work() else {
+            return Ok(None);
+        };
+        Ok(compile.language(self.toolchain(task)?).map(Language::target_jvm))
     }
 
     #[must_use]

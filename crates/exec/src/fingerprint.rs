@@ -16,24 +16,19 @@ use walkdir::WalkDir;
 use super::{
     ActionError, Outcome,
     config::STATE_DIR,
-    history::{Entry, FileHash, Files, Record},
+    history::{Entry, FileHash, Files, Fingerprint, Record, Snapshot},
     job::Execution,
 };
 
 pub fn record(
     (dir, spec): (&Path, &TaskSpec),
-    inputs: Hash,
+    snapshot: Snapshot,
     outcome: Outcome,
     files: &Mutex<Files>,
 ) -> Result<Execution, ActionError> {
-    let outputs = outputs(dir, spec, files)?;
     Ok(Execution {
         outcome,
-        entry: Entry::Stored(Record {
-            inputs: *inputs.as_bytes(),
-            outputs: *outputs.hash.as_bytes(),
-            produced: outputs.files,
-        }),
+        entry: Entry::Stored(snapshot.record(outputs(dir, spec, files)?)),
     })
 }
 
@@ -63,19 +58,26 @@ pub fn inputs(
     dir: &Path,
     (spec, action, tests): (&TaskSpec, &Action, &[&str]),
     cache: &Mutex<Files>,
-) -> Result<Hash, ActionError> {
-    let mut hasher = Hasher::new();
-    action.hash(&mut Feed(&mut hasher));
-    tests.iter().for_each(|pattern| word(&mut hasher, pattern));
+) -> Result<(Snapshot, Hash), ActionError> {
+    let mut actions = Hasher::new();
+    action.hash(&mut Feed(&mut actions));
+    tests.iter().for_each(|pattern| word(&mut actions, pattern));
     if let Action::Publishing(PublishingAction::GenerateMavenPom(publication, _)) = action {
-        raddle_publish::pom(build, *publication)?.hash(&mut Feed(&mut hasher));
+        raddle_publish::pom(build, *publication)?.hash(&mut Feed(&mut actions));
     }
-    hasher.update(&u64::try_from(spec.outputs().count()).unwrap_or(u64::MAX).to_le_bytes());
-    spec.outputs().for_each(|pattern| word(&mut hasher, pattern.as_ref()));
+    let actions = actions.finalize();
+    let inputs = fingerprints(roots((build, session), dir, spec.inputs())?, cache)?;
+    let sources = fingerprints(roots((build, session), dir, spec.sources())?, cache)?;
+    let mut key = Hasher::new();
+    key.update(actions.as_bytes())
+        .update(&u64::try_from(spec.outputs().count()).unwrap_or(u64::MAX).to_le_bytes());
+    spec.outputs().for_each(|pattern| word(&mut key, pattern.as_ref()));
     let base = build.projects().dir(Projects::ROOT);
-    hash_files(&mut hasher, base, roots((build, session), dir, spec.inputs())?, cache)?;
-    hash_files(&mut hasher, base, roots((build, session), dir, spec.sources())?, cache)?;
-    Ok(hasher.finalize())
+    inputs.iter().chain(&sources).for_each(|(file, hash)| {
+        word(&mut key, &file.strip_prefix(base).unwrap_or(file).to_string_lossy());
+        key.update(hash);
+    });
+    Ok((Snapshot::new(*actions.as_bytes(), inputs, sources), key.finalize()))
 }
 
 pub fn is_empty<'a>(roots: impl IntoIterator<Item = Root<'a>>) -> Result<bool, ActionError> {
@@ -83,7 +85,7 @@ pub fn is_empty<'a>(roots: impl IntoIterator<Item = Root<'a>>) -> Result<bool, A
 }
 
 pub fn clean(dir: &Path, previous: Option<&Record>) -> Result<bool, ActionError> {
-    let produced = previous.into_iter().flat_map(|record| &record.produced);
+    let produced = previous.into_iter().flat_map(Record::produced);
     produced
         .filter(|path| path.starts_with(dir))
         .try_fold(false, |cleaned, path| match fs::remove_file(path) {
@@ -93,7 +95,7 @@ pub fn clean(dir: &Path, previous: Option<&Record>) -> Result<bool, ActionError>
             }
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(cleaned),
             Err(source) => Err(ActionError::Delete {
-                path: path.clone(),
+                path: path.to_path_buf(),
                 source,
             }),
         })
@@ -106,39 +108,18 @@ fn prune(dir: &Path, path: &Path) {
         .all(|parent| fs::remove_dir(parent).is_ok());
 }
 
-pub struct Outputs {
-    pub hash: Hash,
-    pub files: Vec<PathBuf>,
+pub fn outputs(dir: &Path, spec: &TaskSpec, cache: &Mutex<Files>) -> Result<Vec<Fingerprint>, ActionError> {
+    fingerprints(spec.outputs().map(|pattern| Root::Pattern(dir, pattern)), cache)
 }
 
-pub fn outputs(dir: &Path, spec: &TaskSpec, cache: &Mutex<Files>) -> Result<Outputs, ActionError> {
-    let mut hasher = Hasher::new();
-    let files = hash_files(
-        &mut hasher,
-        dir,
-        spec.outputs().map(|pattern| Root::Pattern(dir, pattern)),
-        cache,
-    )?;
-    Ok(Outputs {
-        hash: hasher.finalize(),
-        files,
-    })
-}
-
-fn hash_files<'a>(
-    hasher: &mut Hasher,
-    base: &Path,
+fn fingerprints<'a>(
     roots: impl IntoIterator<Item = Root<'a>>,
     cache: &Mutex<Files>,
-) -> Result<Vec<PathBuf>, ActionError> {
+) -> Result<Vec<Fingerprint>, ActionError> {
     files(roots)?
         .into_iter()
         .map(|file| match snapshot(&file, cache) {
-            Ok(hash) => {
-                word(hasher, &file.strip_prefix(base).unwrap_or(&file).to_string_lossy());
-                hasher.update(&hash);
-                Ok(file)
-            }
+            Ok(hash) => Ok((file, hash)),
             Err(source) => Err(unreadable(file, source)),
         })
         .collect()

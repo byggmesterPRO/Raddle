@@ -69,14 +69,16 @@ fn parse(text: &str) -> Result<u32, Reason> {
                 .filter(|_| mode < MODE_LIMIT)
                 .ok_or(Reason::Range(mode))
         }
-        SYMBOLIC_LENGTH => normalized
-            .chars()
-            .zip(PERMISSION_FLAGS.iter().cycle())
-            .try_fold(0, |mode, (symbol, &(flag, name))| match symbol {
-                NO_PERMISSION => Ok(mode << 1),
-                _ if symbol == flag => Ok((mode << 1) | 1),
-                _ => Err(Reason::Flag { symbol, name, flag }),
-            }),
+        SYMBOLIC_LENGTH => {
+            normalized
+                .chars()
+                .zip(PERMISSION_FLAGS.iter().cycle())
+                .try_fold(0, |mode, (symbol, &(flag, name))| match symbol {
+                    NO_PERMISSION => Ok(mode << 1),
+                    _ if symbol == flag => Ok((mode << 1) | 1),
+                    _ => Err(Reason::Flag { symbol, name, flag }),
+                })
+        }
         _ => Err(Reason::Length),
     }
 }
@@ -105,6 +107,12 @@ impl Spec {
 pub struct Contents<S> {
     sources: Vec<S>,
     specs: Vec<Spec>,
+}
+
+impl<S> AsRef<[S]> for Contents<S> {
+    fn as_ref(&self) -> &[S] {
+        &self.sources
+    }
 }
 
 impl<S> Default for Contents<S> {
@@ -144,11 +152,6 @@ impl<S> Contents<S> {
     #[must_use]
     pub fn spec(&self, index: usize) -> Option<&Spec> {
         self.specs.get(index)
-    }
-
-    #[must_use]
-    pub fn sources(&self) -> &[S] {
-        &self.sources
     }
 
     pub fn specs(&self) -> impl ExactSizeIterator<Item = (&Spec, &[S])> {

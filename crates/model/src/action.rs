@@ -81,41 +81,32 @@ pub enum Action {
 
 impl Action {
     pub(crate) fn sources(&self) -> &[FileSource] {
-        match self {
-            Self::Copy(copied) if copied.kind != Kind::Jar => copied.contents.sources(),
-            Self::JavaCompile(compile) => &compile.source,
-            Self::Javadoc(javadoc) => &javadoc.source,
-            Self::Test(test) => test.classes(),
-            Self::Exec(_)
-            | Self::Clean(_)
-            | Self::Delete(_)
-            | Self::Copy(_)
-            | Self::JavaExec(..)
-            | Self::CreateStartScripts(_)
-            | Self::Publishing(_) => &[],
-        }
+        self.files().0
     }
 
     pub(crate) fn inputs(&self) -> impl Iterator<Item = &FileSource> + Clone {
-        let (classpath, processors): (&[FileSource], &[FileSource]) = match self {
-            Self::JavaCompile(compile) => (&compile.classpath, &compile.processors),
-            Self::Javadoc(javadoc) => (&javadoc.classpath, &[]),
-            Self::Copy(Copied {
-                contents,
-                kind: Kind::Jar,
-                ..
-            }) => (contents.sources(), &[]),
-            Self::Test(test) => (test.classpath(), &[]),
-            Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
-                (&launch.classpath, &[])
-            }
-            Self::Exec(_)
-            | Self::Clean(_)
-            | Self::Delete(_)
-            | Self::Copy(_)
-            | Self::Publishing(_) => (&[], &[]),
-        };
+        let (_, classpath, processors) = self.files();
         classpath.iter().chain(processors)
+    }
+
+    fn files(&self) -> (&[FileSource], &[FileSource], &[FileSource]) {
+        match self {
+            Self::Copy(copied) => {
+                let files = copied.contents.as_ref();
+                if copied.kind == Kind::Jar {
+                    (&[], files, &[])
+                } else {
+                    (files, &[], &[])
+                }
+            }
+            Self::JavaCompile(compile) => (&compile.source, &compile.classpath, &compile.processors),
+            Self::Javadoc(javadoc) => (&javadoc.source, &javadoc.classpath, &[]),
+            Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
+                (&[], &launch.classpath, &[])
+            }
+            Self::Test(test) => (test.classes(), test.classpath(), &[]),
+            Self::Exec(_) | Self::Clean(_) | Self::Delete(_) | Self::Publishing(_) => (&[], &[], &[]),
+        }
     }
 
     pub(crate) fn outputs(&self) -> &[FilePattern] {
@@ -160,8 +151,29 @@ impl Action {
         !matches!(self, Self::Publishing(action) if action.is_untracked())
     }
 
-    pub(crate) const fn uses_jdk(&self) -> bool {
-        matches!(self, Self::JavaCompile(_) | Self::Javadoc(_) | Self::JavaExec(..) | Self::Test(_))
+    #[must_use]
+    pub fn caching_disabled(&self) -> &'static str {
+        match self.task_type() {
+            TaskType::DefaultTask | TaskType::JavaCompile | TaskType::Javadoc | TaskType::Test => {
+                "Caching has not been enabled for the task"
+            }
+            TaskType::Exec | TaskType::JavaExec => "Gradle would require more information to cache this task",
+            TaskType::Delete => "Deletion cannot be cached",
+            TaskType::GenerateModuleMetadata => "Not made cacheable, yet",
+            TaskType::GenerateIvyDescriptor => {
+                "Task is untracked because: Gradle doesn't understand the data structures"
+            }
+            TaskType::Copy
+            | TaskType::Sync
+            | TaskType::Zip
+            | TaskType::Tar
+            | TaskType::Jar
+            | TaskType::CreateStartScripts
+            | TaskType::GenerateMavenPom
+            | TaskType::PublishToMavenRepository
+            | TaskType::PublishToMavenLocal
+            | TaskType::PublishToIvyRepository => "Not worth caching",
+        }
     }
 
     pub(crate) fn task_type(&self) -> TaskType {
@@ -175,6 +187,18 @@ impl Action {
             Self::CreateStartScripts(_) => TaskType::CreateStartScripts,
             Self::Test(_) => TaskType::Test,
             Self::Publishing(action) => action.task_type(),
+        }
+    }
+}
+
+impl From<Kind> for TaskType {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Copy => Self::Copy,
+            Kind::Sync => Self::Sync,
+            Kind::Zip => Self::Zip,
+            Kind::Tar => Self::Tar,
+            Kind::Jar => Self::Jar,
         }
     }
 }
@@ -224,8 +248,7 @@ impl Hash for Action {
                 words(state, [&start.output]);
             }
             Self::Test(test) => {
-                sources(state, test.classes());
-                sources(state, test.classpath());
+                [test.classes(), test.classpath()].map(|files| sources(state, files));
                 (test.includes(), test.excludes(), test.ignores_failures()).hash(state);
             }
         }

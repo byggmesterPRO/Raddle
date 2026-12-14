@@ -9,10 +9,10 @@ use std::{
     path::{MAIN_SEPARATOR, Path},
 };
 
-use raddle_exec::{LogLevel, Options, execute};
+use raddle_exec::{Options, execute};
 use raddle_model::{StartParameter, load};
 use raddle_plan::plan;
-use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
+use raddle_testing::{assert_fixture_snapshot, indoc, quietly, unpack};
 use walkdir::WalkDir;
 use zip::ZipArchive;
 
@@ -24,7 +24,6 @@ const OPTIONS: Options = Options {
     workers: NonZeroUsize::MIN,
     keep_going: false,
     rerun: false,
-    log_level: LogLevel::Quiet,
     build_cache: None,
 };
 
@@ -40,7 +39,7 @@ fn summaries(fixture: &str, requested: &[&str], options: &[Options]) -> String {
 fn summary(dir: &Path, requested: &[&str], options: Options) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, requested, NOTHING).expect("plan builds");
-    let summary = execute(&build, &plan, options).expect("history is writable");
+    let summary = quietly(|output| execute(&build, &plan, options, output)).expect("history is writable");
     let statistics = summary.to_string();
     summary.into_failures().iter().fold(statistics, |mut out, failure| {
         let mut causes = iter::successors(failure.source(), |&cause| cause.source());
@@ -1059,7 +1058,7 @@ fn distribution_plugin_bundles_and_installs_like_gradle() {
         built,
         zipped(&dir.path().join("build/distributions/demo-1.0.zip")),
         tarred(&dir.path().join("build/distributions/demo-1.0.tar")),
-        format!("whole tar records: {}", tar.len() % 10_240 == 0),
+        format!("whole tar records: {}", tar.len().is_multiple_of(10_240)),
         tarred(&dir.path().join("out/bundle.tar")),
         synced,
         listed(&install),

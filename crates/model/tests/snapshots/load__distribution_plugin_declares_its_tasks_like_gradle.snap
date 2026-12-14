@@ -1,0 +1,62 @@
+---
+source: crates/model/tests/load.rs
+description: "--- settings.toml\nname = \"demo\"\n--- build.toml\nplugins = [\"distribution\"]\nversion = \"1.0\"\n[base]\narchives-name = \"ignored\"\n[tasks.distZip]\nfrom = [\"extra.txt\"]\n\n--- settings.toml\nname = \"demo\"\n--- build.toml\nplugins = [\"application\"]\n[application]\napplication-name = \"tool\"\nexecutable-dir = \"scripts\"\n[tasks.installDist]\ninto = \"out/tool\"\n\n--- build.toml\n[tasks.bundle]\ntype = \"Tar\"\nfrom = [\"docs\"]\ninto = \"root\"\narchive = \"out/bundle.tar\"\nfile-permissions = \"600\"\nwith = [{ into = \"/top\", from = [\"scripts\"], file-permissions = \"0755\", with = [{ into = \"nested\", dir-permissions = \"rwx------\" }] }]\n[tasks.mirror]\ntype = \"Sync\"\nfrom = [\"docs\"]\ninto = \"out/mirror\"\n"
+---
+:assembleDist Some("distribution") Some("Assembles the main distributions") [":distTar", ":distZip"]
+:distTar raddle.Tar Some("distribution") Some("Bundles the project as a distribution.") []
+  into build/distributions/demo-1.0.tar Tar None None
+  Spec { sources: 0, destination: "", file: None, directory: None } from 0
+  Spec { sources: 0, destination: "demo-1.0", file: None, directory: None } from 0
+  Spec { sources: 1, destination: "demo-1.0", file: None, directory: None } from 1
+:distZip raddle.Zip Some("distribution") Some("Bundles the project as a distribution.") []
+  into build/distributions/demo-1.0.zip Zip None None
+  Spec { sources: 1, destination: "", file: None, directory: None } from 1
+  Spec { sources: 0, destination: "demo-1.0", file: None, directory: None } from 0
+  Spec { sources: 1, destination: "demo-1.0", file: None, directory: None } from 1
+:installDist raddle.Sync Some("distribution") Some("Installs the project as a distribution as-is.") []
+  into build/install/demo Sync None None
+  Spec { sources: 0, destination: "", file: None, directory: None } from 0
+  Spec { sources: 1, destination: "", file: None, directory: None } from 1
+
+:assembleDist Some("distribution") Some("Assembles the main distributions") [":distTar", ":distZip"]
+:distTar raddle.Tar Some("distribution") Some("Bundles the project as a distribution.") [":jar", ":startScripts"]
+  into build/distributions/tool.tar Tar None None
+  Spec { sources: 0, destination: "", file: None, directory: None } from 0
+  Spec { sources: 0, destination: "tool", file: None, directory: None } from 0
+  Spec { sources: 1, destination: "tool", file: None, directory: None } from 1
+  Spec { sources: 1, destination: "tool", file: None, directory: None } from 1
+  Spec { sources: 2, destination: "tool/lib", file: None, directory: None } from 2
+  Spec { sources: 1, destination: "tool/scripts", file: Some(Permissions(493)), directory: None } from 1
+:distZip raddle.Zip Some("distribution") Some("Bundles the project as a distribution.") [":jar", ":startScripts"]
+  into build/distributions/tool.zip Zip None None
+  Spec { sources: 0, destination: "", file: None, directory: None } from 0
+  Spec { sources: 0, destination: "tool", file: None, directory: None } from 0
+  Spec { sources: 1, destination: "tool", file: None, directory: None } from 1
+  Spec { sources: 1, destination: "tool", file: None, directory: None } from 1
+  Spec { sources: 2, destination: "tool/lib", file: None, directory: None } from 2
+  Spec { sources: 1, destination: "tool/scripts", file: Some(Permissions(493)), directory: None } from 1
+:installDist raddle.Sync Some("distribution") Some("Installs the project as a distribution as-is.") [":jar", ":startScripts"]
+  into out/tool Sync None Some(":startScripts")
+  Spec { sources: 0, destination: "", file: None, directory: None } from 0
+  Spec { sources: 1, destination: "", file: None, directory: None } from 1
+  Spec { sources: 1, destination: "", file: None, directory: None } from 1
+  Spec { sources: 2, destination: "lib", file: None, directory: None } from 2
+  Spec { sources: 1, destination: "scripts", file: Some(Permissions(493)), directory: None } from 1
+:jar raddle.Jar Some("build") Some("Assembles a jar archive containing the classes of the 'main' feature.") [":classes", ":compileJava", ":processResources"]
+  into build/libs/demo.jar Jar None None
+  Spec { sources: 2, destination: "", file: None, directory: None } from 2
+:processResources raddle.Copy None Some("Processes main resources.") []
+  into build/resources/main Copy None None
+  Spec { sources: 1, destination: "", file: None, directory: None } from 1
+:processTestResources raddle.Copy None Some("Processes test resources.") []
+  into build/resources/test Copy None None
+  Spec { sources: 1, destination: "", file: None, directory: None } from 1
+
+:bundle raddle.Tar None None []
+  into out/bundle.tar Tar None None
+  Spec { sources: 1, destination: "root", file: Some(Permissions(384)), directory: None } from 1
+  Spec { sources: 1, destination: "top", file: Some(Permissions(493)), directory: None } from 1
+  Spec { sources: 0, destination: "top/nested", file: Some(Permissions(493)), directory: Some(Permissions(448)) } from 0
+:mirror raddle.Sync None None []
+  into out/mirror Sync None None
+  Spec { sources: 1, destination: "", file: None, directory: None } from 1

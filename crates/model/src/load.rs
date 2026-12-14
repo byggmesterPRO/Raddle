@@ -22,7 +22,7 @@ mod strategy;
 
 use apply::TaskFiles;
 use catalog::CatalogFile;
-use dependencies::DependencyFile;
+use dependencies::{DependencyFile, JavaFile};
 use file::{BuildFile, PublishingFile, SettingsFile};
 use init::{Init, Loaded};
 use plugin::{BaseFile, Convention, Feature, Plugin, extension};
@@ -31,10 +31,9 @@ use toml::Spanned;
 use super::{
     Action, AttributeValue, Build, Builtin, CapabilityRequest, CatalogError, Command, Compatibility, Compile,
     Configuration, ConfigurationId, Configurations, Copied, Credentials, Exclude, FilePattern, FileSource,
-    IvyRepository,
-    IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency, NotationError, Path,
-    ProjectId, Projects, Properties, Property, PublicationId, Publish, ReferenceError, Relation, Repository,
-    RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks, Test,
+    IvyRepository, IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency,
+    NotationError, Path, ProjectId, Projects, Properties, Property, PublicationId, Publish, ReferenceError, Relation,
+    Repository, RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks, Test, Toolchains,
     config::{
         self, BASE_EXTENSION, BUILD_FILE, CATALOG_FILE, DESCRIPTION, GROUP, JAVA_EXTENSION, PUBLISHING_EXTENSION,
         SETTINGS_FILE, VERSION,
@@ -94,15 +93,15 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
         &mut sources,
         &jvm,
     )?;
-    let (tasks, publications) = declared.finish((&projects, &properties), &configurations, &mut sources)?;
+    let (tasks, publications, toolchains) = declared.finish((&projects, &properties), &configurations, &mut sources)?;
     Ok((
         Build {
             projects,
-            toolchain: task::toolchain(&tasks),
             tasks,
             configurations,
             strategies,
             properties,
+            toolchains,
             publications,
         },
         current,
@@ -132,7 +131,7 @@ struct Declarations {
     assigned: TiVec<ProjectId, Vec<Property>>,
     plugins: TiVec<ProjectId, Vec<Plugin>>,
     sources: TiVec<ProjectId, Option<Source>>,
-    bases: TiVec<ProjectId, Option<(BaseFile, Compatibility)>>,
+    bases: TiVec<ProjectId, Option<(BaseFile, JavaFile)>>,
     tasks: TiVec<ProjectId, TaskFiles>,
     dependencies: TiVec<ProjectId, DependencyFile>,
     publishing: TiVec<ProjectId, Option<PublishingFile>>,
@@ -164,7 +163,7 @@ fn documents(layout: &project::Layout, catalog: &Catalog, init: &Loaded) -> Resu
 
 type Declaration = (
     (Vec<String>, Vec<Property>),
-    (Vec<Plugin>, Option<(BaseFile, Compatibility)>),
+    (Vec<Plugin>, Option<(BaseFile, JavaFile)>),
     Option<Source>,
     TaskFiles,
     (DependencyFile, Option<PublishingFile>),
@@ -239,7 +238,7 @@ fn declaration(
                 .collect();
             let base = match (base, plugins.contains(&Plugin::Base)) {
                 (Some(base), false) => return Err(extension(BASE_EXTENSION, base.span(), source)),
-                (base, true) => Some((base.map_or_default(Spanned::into_inner), java.compatibility())),
+                (base, true) => Some((base.map_or_default(Spanned::into_inner), java)),
                 (None, false) => None,
             };
             Ok((
