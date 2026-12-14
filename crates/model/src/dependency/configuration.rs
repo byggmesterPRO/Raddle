@@ -2,7 +2,7 @@ use std::fmt;
 
 use typed_index_collections::TiSlice;
 
-use super::{AttributeValue, ConfigurationId, Exclude, ProjectId, Projects, TaskId};
+use super::{AttributeValue, ConfigurationId, Exclude, ProjectId, Projects, Script, TaskId};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Usage {
@@ -22,6 +22,7 @@ pub struct Configuration {
     pub(crate) consistent: Option<ConfigurationId>,
     pub(crate) excludes: Vec<Exclude>,
     pub(crate) target_jvm: Option<TaskId>,
+    pub(crate) script: Option<Script>,
 }
 
 impl Configuration {
@@ -71,6 +72,11 @@ impl Configuration {
     }
 
     #[must_use]
+    pub const fn is_script(&self) -> bool {
+        self.script.is_some()
+    }
+
+    #[must_use]
     pub const fn consistent_with(&self) -> Option<ConfigurationId> {
         self.consistent
     }
@@ -88,7 +94,9 @@ pub(crate) fn position(
 ) -> Option<ConfigurationId> {
     configurations
         .raw
-        .binary_search_by(|configuration| (configuration.project, configuration.name.as_str()).cmp(&(project, name)))
+        .binary_search_by(|configuration| {
+            (configuration.project, configuration.is_script(), configuration.name.as_str()).cmp(&(project, false, name))
+        })
         .ok()
         .map(ConfigurationId::from)
 }

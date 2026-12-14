@@ -1,0 +1,67 @@
+---
+source: crates/script/tests/plugins.rs
+description: "--- plugins/org/example/greeting/org.example.greeting.gradle.plugin/1.0/org.example.greeting.gradle.plugin-1.0.pom\n<project>\n  <groupId>org.example.greeting</groupId><artifactId>org.example.greeting.gradle.plugin</artifactId><version>1.0</version>\n  <packaging>pom</packaging>\n  <dependencies><dependency><groupId>org.example</groupId><artifactId>greeting</artifactId><version>1.0</version></dependency></dependencies>\n</project>\n--- plugins/org/example/greeting/1.0/greeting-1.0.pom\n<project>\n  <groupId>org.example</groupId><artifactId>greeting</artifactId><version>1.0</version>\n</project>\n--- plugins/org/example/greeting/1.0/greeting-1.0.jar\ngreeting\n--- tools/org/example/tool/2.0/tool-2.0.pom\n<project>\n  <groupId>org.example</groupId><artifactId>tool</artifactId><version>2.0</version>\n</project>\n--- tools/org/example/tool/2.0/tool-2.0.jar\ntool\n"
+---
+[plugin-management]
+repositories = [{ maven = "plugins" }]
+plugins = ["java", { id = "org.example.greeting", version = "1.0", apply = false }]
+[buildscript]
+repositories = [{ maven = "tools" }]
+[buildscript.dependencies]
+classpath = ["org.example:tool:2.0"]
+=> classpath ["tool-2.0.jar", "greeting-1.0.jar"]
+
+[plugin-management]
+repositories = [{ maven = "plugins" }]
+plugins = [{ id = "org.example.greeting", version = "1.0" }]
+=> error: An exception occurred applying plugin request [id: 'org.example.greeting', version: '1.0']
+> Raddle runs no plugin implementation from the buildscript classpath, so plugin 'org.example.greeting' cannot be applied.
+
+[plugin-management]
+repositories = [{ maven = "plugins" }, { maven = "mirror" }]
+plugins = [{ id = "org.example.missing", version = "2.0" }]
+=> error: Plugin [id: 'org.example.missing', version: '2.0'] was not found in any of the following sources:
+
+- Gradle Core Plugins (plugin is not in 'org.gradle' namespace)
+- Plugin Repositories (could not resolve plugin artifact 'org.example.missing:org.example.missing.gradle.plugin:2.0')
+  Searched in the following repositories:
+    maven(file:<dir>/plugins/)
+    maven2(file:<dir>/mirror/)
+
+[plugin-management]
+repositories = [{ maven = "plugins" }]
+plugins = [{ id = "org.example.greeting", version = "1.0" }]
+plugins = [{ id = "org.example.greeting", apply = false }]
+=> classpath ["greeting-1.0.jar"]
+
+[plugin-management]
+repositories = [{ maven = "plugins" }]
+[[plugin-management.resolution-strategy.each-plugin]]
+id = "org.example.renamed"
+use-module = "org.example:greeting:1.0"
+plugins = [{ id = "org.example.renamed", apply = false }]
+=> classpath ["greeting-1.0.jar"]
+
+[plugin-management]
+repositories = [{ maven = "plugins" }]
+[[plugin-management.resolution-strategy.each-plugin]]
+id = "org.example.greeting"
+use-version = "3.0"
+plugins = [{ id = "org.example.greeting", version = "1.0", apply = false }]
+=> error: Plugin [id: 'org.example.greeting', version: '3.0', apply: false] was not found in any of the following sources:
+
+- Gradle Core Plugins (plugin is not in 'org.gradle' namespace)
+- Plugin Repositories (could not resolve plugin artifact 'org.example.greeting:org.example.greeting.gradle.plugin:3.0')
+  Searched in the following repositories:
+    maven(file:<dir>/plugins/)
+
+[buildscript]
+repositories = [{ maven = "tools" }]
+[buildscript.dependencies]
+classpath = ["org.example:absent:1.0"]
+=> error: Could not resolve all files for configuration ':classpath'.
+ > Could not find org.example:absent:1.0.
+   Searched in the following locations:
+     - <dir>/tools/org/example/absent/1.0/absent-1.0.pom
+   Required by:
+       root project 'demo'

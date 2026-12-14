@@ -26,7 +26,7 @@ use super::{
     config, dependency,
     error::Source,
     file::{self, Invalid, Publishing, Reference, Relations, TaskFile, UnknownProperty, Unresolved},
-    plugin::BaseFile,
+    plugins::BaseFile,
     publishing::Publications,
     task::Implementation,
 };

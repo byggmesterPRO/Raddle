@@ -99,3 +99,29 @@ pub(crate) const PUBLISH_LOCAL_TASK: &str = "publishToMavenLocal";
 pub(crate) const PUBLICATIONS_DIRECTORY: &str = "build/publications";
 pub(crate) const POM_FILE: &str = "pom-default.xml";
 pub(crate) const MODULE_FILE: &str = "module.json";
+pub(crate) const CLASSPATH_CONFIGURATION: &str = "classpath";
+pub(crate) const DETACHED_CONFIGURATION: &str = "detachedConfiguration";
+pub(crate) const CLASSPATH_ATTRIBUTES: [(&str, &str); 4] = [
+    ("org.gradle.usage", "java-runtime"),
+    ("org.gradle.category", "library"),
+    ("org.gradle.libraryelements", "jar"),
+    ("org.gradle.dependency.bundling", "external"),
+];
+pub(crate) const PLUGIN_PORTAL_URL: &str = "https://plugins.gradle.org/m2/";
+pub(crate) const PLUGIN_PORTAL_NAME: &str = "Gradle Central Plugin Repository";
+pub(crate) const PLUGIN_MARKER_SUFFIX: &str = ".gradle.plugin";
+pub(crate) const PLUGIN_ID_SEPARATOR: char = '.';
+pub(crate) const CORE_NAMESPACE: &str = "org.gradle";
+pub(crate) const CORE_SOURCE: &str = "Gradle Core Plugins";
+pub(crate) const NOT_CORE: &str = "not a core plugin. For more available plugins, please refer to https://docs.gradle.org/current/userguide/plugin_reference.html in the Gradle documentation.";
+pub(crate) const REPOSITORIES_SOURCE: &str = "Plugin Repositories";
+pub(crate) const UNVERSIONED: &str = "plugin dependency must include a version number for this source";
+pub(crate) const SEARCHED: &str = "Searched in the following repositories:";
+pub(crate) const CORE_VERSION: &str = "which cannot be specified with a version number. Such plugins are versioned as part of Gradle. Please remove the version number from the declaration.";
+pub(crate) const CORE_ARTIFACT: &str = "which cannot be specified with a custom implementation artifact. Such plugins are versioned as part of Gradle. Please remove the custom artifact from the request.";
+pub(crate) const CORE_APPLY: &str =
+    "which is already on the classpath. Requesting it with the 'apply false' option is a no-op.";
+pub(crate) const MODULE_FORMAT: &str =
+    "The correct notation is a 3-part group:name:version notation, e.g: 'org.gradle:gradle-core:1.0'";
+pub(crate) const MODULE_EMPTY: &str =
+    "Group, name and version cannot be empty. Correct example: 'org.gradle:gradle-core:1.0'";

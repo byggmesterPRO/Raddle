@@ -119,6 +119,7 @@ pub fn configuration(
         consistent: None,
         target_jvm: None,
         excludes: exclude,
+        script: None,
     };
     Ok((
         configuration,

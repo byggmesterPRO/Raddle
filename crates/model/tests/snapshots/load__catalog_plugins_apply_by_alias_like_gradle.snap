@@ -9,7 +9,7 @@ error: Plugin 'java' is a core Gradle plugin, which cannot be specified with a v
 [{ alias = "referenced" }]
 error: Plugin 'java' is a core Gradle plugin, which cannot be specified with a version number. Such plugins are versioned as part of Gradle. Please remove the version number from the declaration.
 [{ alias = "custom" }]
-error: Plugin with id 'org.example.custom' not found.
+applied java: false
 [{ alias = "preferred" }]
 applied java: true
 [{ alias = "missing" }]

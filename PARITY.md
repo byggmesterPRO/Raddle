@@ -32,7 +32,7 @@
 - consistent resolution is declared with `resolve-consistently-with` on a configuration and the java plugin's `consistentResolution` with `[java] consistent-resolution`, and the source configuration is resolved again for every configuration that names it
 - a version conflict failure leaves out gradle's suggestion to run `dependencyInsight`
 - a module whose selection keeps changing stops after 50 changes without gradle's warning
-- version catalog `[plugins]` are applied with `{ alias = "name" }` entries in `plugins` instead of `alias(libs.plugins.name)`; only raddle's built-in plugins exist, so an alias of any other plugin id fails as not found, and catalog `[metadata]` is ignored
+- version catalog `[plugins]` are applied with `{ alias = "name", apply }` entries in `plugins` instead of `alias(libs.plugins.name)`, with no `version` override, and catalog `[metadata]` is ignored
 - a task whose name starts with `-` can't be selected after `--`: the plan still reads it as an unknown option
 - file hashes are reused when length and modified time match; gradle's virtual file system also invalidates through file watching, so an edit that keeps both is missed here
 - a timeout kills the whole process tree; gradle interrupts the worker thread of in-process work
@@ -54,7 +54,11 @@
 - an unknown task property is reported for the first property in a fixed order; gradle reports whichever assignment its script runs first
 - the duplicate entry and missing value failures leave out gradle's links to its documentation
 - only `Exec`, `Delete`, `Copy`, `Zip`, `Jar`, `JavaCompile`, `Javadoc`, `JavaExec` and `CreateStartScripts` exist among gradle's task types
-- plugins are built in and applied by id; gradle resolves plugins from the plugin portal, included builds and the classpath
+- only raddle's built-in plugins can be applied: a plugin found in the plugin repositories is resolved onto the buildscript classpath but applying it fails with gradle's `An exception occurred applying plugin request` and a raddle cause, as no jvm plugin code runs; plugins in `buildSrc`, included builds (`plugin-management` has no `include-build`) or already on a parent project's or the buildscript's classpath are not found
+- `each-plugin` rules match one plugin id each instead of running a closure over every request, and `use-module` keeps only `group:name:version` of a classified notation
+- a plugin marker is looked up in the plugin repositories and the buildscript classpath in the buildscript and plugin repositories without the repositories' content filters, exclusive content or metadata sources, and with the project's component rules, module replacements, attribute schema and transforms; the classpath has no `org.gradle.jvm.version`, `org.gradle.plugin.api-version` or log4j constraint, is never locked, is left out of `--write-verification-metadata`, and accepts project dependencies where gradle requires another build
+- plugin errors carry no `Where:` line with the script's line number, a file repository shows `name(file:<path>/)` with the platform's path in the searched repositories, `maven-local` shows only its name, and the plugin reference link points at `current`
+- there is no `buildEnvironment` report and no `buildscript` `configurations`, `dependency-locking` or `constraints`
 - the `base` extension is a `[base]` table with `archives-name`, `libs-directory` and `dists-directory`, and archive tasks take one `archive` path instead of gradle's destination directory, base name, version, classifier and extension properties
 - `clean<TaskName>` rule tasks exist for every task of a project with the `base` plugin, hidden from reports and abbreviations; gradle creates them on demand
 - the `build<ConfigurationName>` rule is listed in the tasks report but creates no tasks

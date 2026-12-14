@@ -57,10 +57,15 @@ impl<'b> Repositories<'b> {
         (configuration, consumer): (ConfigurationId, &[Attribute<'_>]),
     ) -> Self {
         let strategies = build.strategies();
-        let name = build.configurations().get(configuration).name();
+        let resolved = build.configurations().get(configuration);
+        let content = if resolved.is_script() {
+            Default::default()
+        } else {
+            strategies.repository_content(project)
+        };
         Self {
             declared,
-            filters: Filters::new(strategies.repository_content(project), (name, consumer)),
+            filters: Filters::new(content, (resolved.name(), consumer)),
             local: declared
                 .contains(&Repository::MavenLocal)
                 .then(|| local::location(build)),

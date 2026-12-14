@@ -1,13 +1,6 @@
-use std::{
-    borrow::Cow,
-    fs,
-    io::ErrorKind,
-    path::{Path as FsPath, PathBuf},
-};
+use std::{borrow::Cow, path::Path as FsPath};
 
 use itertools::Itertools;
-use miette::NamedSource;
-use serde::de::DeserializeOwned;
 use typed_index_collections::TiVec;
 
 mod apply;
@@ -16,16 +9,16 @@ mod configure;
 mod dependencies;
 mod file;
 mod init;
-mod plugin;
+mod plugins;
 mod resolve;
 mod strategy;
 
 use apply::TaskFiles;
 use catalog::CatalogFile;
 use dependencies::DependencyFile;
-use file::{BuildFile, PublishingFile, SettingsFile};
+use file::{BuildFile, PublishingFile, SettingsFile, canonical, read};
 use init::{Init, Loaded};
-use plugin::{BaseFile, Convention, Feature, Plugin, extension};
+use plugins::{BaseFile, Convention, Feature, Plugin, PluginManagementFile, extension};
 use toml::Spanned;
 
 use super::{
@@ -49,7 +42,7 @@ use super::{
 pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, ProjectId), LoadError> {
     let start = canonical(start)?;
     let init = Init::execute(&start, &parameter)?;
-    let layout = layout(&start)?;
+    let (layout, management) = layout(&start)?;
     let Some(current) = layout
         .dirs()
         .position(|dir| canonical(dir).is_ok_and(|dir| dir == start))
@@ -71,12 +64,12 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
         tasks,
         dependencies,
         publishing,
-    } = documents(&layout, &catalog, &init)?;
+    } = documents(&layout, (&catalog, &management), &init)?;
     let rules = plugins
         .iter()
         .map(|plugins| plugins.iter().flat_map(|plugin| plugin.rules()).copied().collect())
         .collect();
-    let status = plugins.iter().map(|plugins| plugin::status(plugins)).collect();
+    let status = plugins.iter().map(|plugins| plugins::status(plugins)).collect();
     let projects = layout.into_projects(default_tasks, rules, status);
     let properties = Properties::load(&projects, parameter, (assigned, init.take_properties()))?;
     let declared = resolve::declare(&projects, tasks, (&plugins, publishing, &properties), bases)?;
@@ -87,7 +80,7 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
     let (configurations, strategies) = configure::configurations(
         &projects,
         dependencies,
-        init.repositories(),
+        (init.repositories(), &management.repositories),
         &declared,
         catalog,
         &mut sources,
@@ -108,7 +101,7 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
     ))
 }
 
-fn layout(start: &FsPath) -> Result<project::Layout, LoadError> {
+fn layout(start: &FsPath) -> Result<(project::Layout, PluginManagementFile), LoadError> {
     let root = start
         .ancestors()
         .find(|dir| dir.join(SETTINGS_FILE).is_file())
@@ -120,9 +113,18 @@ fn layout(start: &FsPath) -> Result<project::Layout, LoadError> {
         }
         .into());
     }
-    let SettingsFile { name, include } = settings.map_or_default(|(_, settings)| settings);
+    let (source, settings) = settings.map_or_default(|(source, settings)| (Some(source), settings));
+    let SettingsFile {
+        name,
+        include,
+        plugin_management,
+    } = settings;
+    let management = plugin_management.checked().map_err(|(rejected, span)| {
+        rejected.into_error(source.expect("plugin management comes from a settings file"), span)
+    })?;
     let name = name.map_or_else(|| root_name(root), |name| Ok(Name::<Project>::into_string(name)))?;
-    project::Layout::new(root, name, include.into_iter().map(Into::into)).checked()
+    let layout = project::Layout::new(root, name, include.into_iter().map(Into::into)).checked()?;
+    Ok((layout, management))
 }
 
 #[derive(Default)]
@@ -137,12 +139,17 @@ struct Declarations {
     publishing: TiVec<ProjectId, Option<PublishingFile>>,
 }
 
-fn documents(layout: &project::Layout, catalog: &Catalog, init: &Loaded) -> Result<Declarations, LoadError> {
+fn documents(
+    layout: &project::Layout,
+    (catalog, management): (&Catalog, &PluginManagementFile),
+    init: &Loaded,
+) -> Result<Declarations, LoadError> {
     layout
         .named()
         .map(|(dir, name)| {
-            read::<BuildFile>(&dir.join(BUILD_FILE))
-                .and_then(|file| file.map_or_else(|| init.bare(name), |file| declaration(file, (catalog, name), init)))
+            read::<BuildFile>(&dir.join(BUILD_FILE)).and_then(|file| {
+                file.map_or_else(|| init.bare(name), |file| declaration(file, (catalog, management, name), init))
+            })
         })
         .process_results(|declarations| {
             declarations.fold(Declarations::default(), |mut all, declaration| {
@@ -175,11 +182,12 @@ fn duplicate(name: Name<name::Task>) -> LoadError {
 
 fn declaration(
     (source, file): (Source, BuildFile),
-    (catalog, name): (&Catalog, &str),
+    (catalog, management, name): (&Catalog, &PluginManagementFile, &str),
     init: &Loaded,
 ) -> Result<Declaration, LoadError> {
     let BuildFile {
         plugins,
+        buildscript,
         group,
         version,
         description,
@@ -200,13 +208,9 @@ fn declaration(
         application,
         publishing,
     } = file;
-    let plugins = plugins
-        .into_iter()
-        .try_fold(init.plugins().to_vec(), |applied, request| {
-            plugin::requested(request, catalog).map(|plugin| plugin::applying(applied, plugin))
-        });
-    match plugins {
-        Ok(plugins) => {
+    let applied = (init.plugins().to_vec(), source.inner().as_str());
+    match plugins::requests(plugins, buildscript, (catalog, management), applied) {
+        Ok((plugins, script)) => {
             if let Some(java) = java.as_ref().filter(|_| !plugins.contains(&Plugin::Java)) {
                 return Err(extension(JAVA_EXTENSION, java.span(), source));
             }
@@ -233,6 +237,7 @@ fn declaration(
                 attributes_schema,
                 transforms,
                 exclusive_content,
+                script,
             };
             let assigned = [(GROUP, group), (VERSION, version), (DESCRIPTION, description)]
                 .into_iter()
@@ -267,34 +272,4 @@ fn root_name(root: &FsPath) -> Result<String, LoadError> {
         .file_name()
         .map_or_default(|name| name.to_string_lossy().into_owned());
     name::validate(&name, "project name").map(|()| name).map_err(Into::into)
-}
-
-fn canonical(path: &FsPath) -> Result<PathBuf, LoadError> {
-    dunce::canonicalize(path).map_err(|source| {
-        LoadErrorKind::Read {
-            path: path.to_path_buf(),
-            source,
-        }
-        .into()
-    })
-}
-
-fn read<T: DeserializeOwned>(path: &FsPath) -> Result<Option<(Source, T)>, LoadError> {
-    let text = match fs::read_to_string(path) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        text => text.map_err(|source| LoadErrorKind::Read {
-            path: path.to_path_buf(),
-            source,
-        })?,
-    };
-    let name = path.display().to_string();
-    match toml::from_str(&text) {
-        Ok(value) => Ok(Some((NamedSource::new(name, text), value))),
-        Err(error) => Err(LoadErrorKind::Syntax {
-            message: error.message().to_owned(),
-            span: error.span().map(Into::into),
-            src: NamedSource::new(name, text),
-        }
-        .into()),
-    }
 }

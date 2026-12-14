@@ -23,8 +23,8 @@ pub use dependency::{
     ComponentDetails, ComponentRule, Configuration, Configurations, Content, ContentMatch, ContentSpec, Credentials,
     Declared, DependencyRule, DependencyRules, Exclude, Exclusive, FileRules, IvyRepository, IvyRoot, MavenContent,
     MetadataSource, Modification, Module, ModuleDependency, ModulePattern, Pick, PlatformCategory, PlatformOwner,
-    Repository, RichVersion, RuleDependency, RuleTarget, Substitute, Transform, TransformAction, VariantRule,
-    VersionConstraint,
+    PluginError, PluginRequest, Repository, RichVersion, RuleDependency, RuleTarget, Substitute, Transform,
+    TransformAction, VariantRule, VersionConstraint,
 };
 pub use error::{CatalogError, LoadError, LoadErrorKind, MissingValue, NotationError, ReferenceError};
 pub(crate) use java::{Compatibility, JavaVersion};

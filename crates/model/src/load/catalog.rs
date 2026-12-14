@@ -199,36 +199,30 @@ fn plugin(
                     notation,
                 });
             };
-            let versioned = required(&plain(alias, version.to_owned())?);
             return Ok(CatalogPlugin {
                 id: id.to_owned(),
-                versioned,
+                version: plain(alias, version.to_owned())?.into_required(),
             });
         }
         PluginFile::Table { id, version } => (id, version),
     };
-    let versioned = match version {
-        None => false,
-        Some(VersionFile::Plain(version)) if version.is_empty() => false,
-        Some(VersionFile::Plain(version)) => required(&plain(alias, version)?),
+    let version = match version {
+        None => String::new(),
+        Some(VersionFile::Plain(version)) if version.is_empty() => version,
+        Some(VersionFile::Plain(version)) => plain(alias, version)?.into_required(),
         Some(VersionFile::Reference { reference }) => {
             let reference = normalized(&reference);
             let index = names
                 .binary_search(&reference)
                 .map_err(|_| CatalogError::Version(reference))?;
-            required(&versions[index])
+            versions[index].parts().0.to_owned()
         }
-        Some(VersionFile::Rich(rich)) => required(&VersionConstraint::default().configured(&rich)),
+        Some(VersionFile::Rich(rich)) => VersionConstraint::default().configured(&rich).into_required(),
     };
     let id = id.ok_or_else(|| CatalogError::PluginId {
         alias: alias.to_owned(),
     })?;
-    Ok(CatalogPlugin { id, versioned })
-}
-
-fn required(constraint: &VersionConstraint) -> bool {
-    let (required, _, strict, _) = constraint.parts();
-    !required.is_empty() || !strict.is_empty()
+    Ok(CatalogPlugin { id, version })
 }
 
 fn parts<const N: usize>(text: &str) -> Option<[&str; N]> {

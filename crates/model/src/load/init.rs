@@ -13,7 +13,7 @@ use super::{
     config::{INIT_DIR, INIT_FILE, SCRIPT_EXTENSION},
     dependencies::RepositoryFile,
     duplicate,
-    plugin::{self, BaseFile, PluginRequest, applying},
+    plugins::{self, BaseFile, PluginSpec, applying},
     read,
 };
 
@@ -28,7 +28,7 @@ struct InitFile {
 #[serde(deny_unknown_fields)]
 struct Allprojects {
     #[serde(default)]
-    plugins: Vec<Spanned<PluginRequest>>,
+    plugins: Vec<Spanned<PluginSpec>>,
     #[serde(default)]
     repositories: Vec<RepositoryFile>,
     #[serde(default)]
@@ -37,7 +37,7 @@ struct Allprojects {
 
 #[derive(Debug, Default)]
 pub struct Init {
-    plugins: Vec<(Source, Vec<Spanned<PluginRequest>>)>,
+    plugins: Vec<(Source, Vec<Spanned<PluginSpec>>)>,
     repositories: Vec<RepositoryFile>,
     properties: BTreeMap<String, String>,
 }
@@ -94,7 +94,7 @@ impl Init {
                 requests
                     .into_iter()
                     .try_fold(applied, |applied, request| {
-                        plugin::requested(request, &catalog).map(|plugin| applying(applied, plugin))
+                        plugins::requested(request, &catalog).map(|plugin| applying(applied, plugin))
                     })
                     .map_err(|(rejected, span)| LoadError::from(rejected.into_error(source, span)))
             })?;

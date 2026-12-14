@@ -18,7 +18,7 @@ pub(crate) struct Library {
 #[derive(Debug)]
 pub(crate) struct CatalogPlugin {
     pub(crate) id: String,
-    pub(crate) versioned: bool,
+    pub(crate) version: String,
 }
 
 #[derive(Debug, Default)]

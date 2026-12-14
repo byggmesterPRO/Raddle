@@ -88,6 +88,10 @@ impl VersionConstraint {
         }
     }
 
+    pub(crate) fn into_required(self) -> String {
+        self.required
+    }
+
     #[must_use]
     pub(crate) fn overridden(&self, rich: &RichVersion) -> Self {
         Self {

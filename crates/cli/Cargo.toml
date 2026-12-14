@@ -11,6 +11,7 @@ raddle-exec.workspace = true
 raddle-help.workspace = true
 raddle-model.workspace = true
 raddle-plan.workspace = true
+raddle-script.workspace = true
 raddle-text.workspace = true
 clap.workspace = true
 miette.workspace = true

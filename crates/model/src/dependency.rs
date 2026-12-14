@@ -3,6 +3,7 @@ mod configuration;
 mod module;
 mod repository;
 mod rules;
+mod script;
 mod version;
 
 use std::{iter, path::PathBuf, slice};
@@ -28,6 +29,8 @@ pub use rules::{
     DependencyRule, DependencyRules, FileRules, Modification, ModulePattern, Pick, PlatformCategory, PlatformOwner,
     RuleDependency, RuleTarget, Substitute, Transform, TransformAction, VariantRule,
 };
+pub(crate) use script::{Script, Scripts};
+pub use script::{PluginError, PluginRequest};
 pub use version::{RichVersion, VersionConstraint};
 
 use super::{ConfigurationId, FilePattern, NotationError, ProjectId, Projects, TaskId, config};
@@ -93,6 +96,7 @@ pub struct Configurations {
     repositories: Rows<ProjectId, Repository>,
     repository_names: Rows<ProjectId, String>,
     catalog: Catalog,
+    scripts: Scripts,
 }
 
 impl Configurations {
@@ -102,7 +106,7 @@ impl Configurations {
         artifacts: Rows<ConfigurationId, TaskId>,
         dependencies: Rows<ConfigurationId, Dependency>,
         (repositories, repository_names): (Rows<ProjectId, Repository>, Rows<ProjectId, String>),
-        catalog: Catalog,
+        (catalog, scripts): (Catalog, Scripts),
     ) -> Self {
         Self {
             declared,
@@ -112,6 +116,7 @@ impl Configurations {
             repositories,
             repository_names,
             catalog,
+            scripts,
         }
     }
 
@@ -122,7 +127,7 @@ impl Configurations {
             .into();
         let end: usize = self
             .declared
-            .partition_point(|configuration| configuration.project <= project)
+            .partition_point(|configuration| (configuration.project, configuration.is_script()) <= (project, false))
             .into();
         (start..end).map(ConfigurationId::from)
     }
@@ -240,5 +245,29 @@ impl Configurations {
     #[must_use]
     pub fn repository_names(&self, project: ProjectId) -> &[String] {
         self.repository_names.get(project)
+    }
+
+    #[must_use]
+    pub fn resolving(&self, id: ConfigurationId) -> (&[Repository], &[String]) {
+        let configuration = &self.declared[id];
+        match configuration.script {
+            None => (self.repositories(configuration.project), self.repository_names(configuration.project)),
+            Some(script) => self.scripts.repositories(configuration.project, script),
+        }
+    }
+
+    #[must_use]
+    pub fn script(&self, project: ProjectId) -> ConfigurationId {
+        self.declared
+            .partition_point(|configuration| (configuration.project, configuration.is_script()) < (project, true))
+    }
+
+    pub fn plugins(&self, project: ProjectId) -> impl Iterator<Item = (&PluginRequest, ConfigurationId)> {
+        self.scripts.plugins(project, self.script(project))
+    }
+
+    #[must_use]
+    pub fn unresolved(&self, request: &PluginRequest) -> PluginError {
+        self.scripts.unresolved(request)
     }
 }

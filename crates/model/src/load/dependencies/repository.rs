@@ -4,7 +4,7 @@ use super::{
     Content, ContentFile, CredentialsFile, DEFAULT_REPOSITORY_NAME, Deserialize, Deserializer, FLAT_DIR_NAME, FsPath,
     GOOGLE_NAME, GOOGLE_URL, GRADLE_ARTIFACT_PATTERN, GRADLE_IVY_PATTERN, IVY_ARTIFACT_PATTERN, IVY_REPOSITORY_NAME,
     IvyRepository, IvyRoot, MAVEN_CENTRAL_NAME, MAVEN_CENTRAL_URL, MAVEN_LOCAL_NAME, MapAccess, MapAccessDeserializer,
-    MavenContent, MetadataSource, REMOTE_SCHEMES, Repository, Visitor, de,
+    MavenContent, MetadataSource, PLUGIN_PORTAL_NAME, PLUGIN_PORTAL_URL, REMOTE_SCHEMES, Repository, Visitor, de,
 };
 
 #[derive(Debug, Deserialize)]
@@ -15,6 +15,7 @@ pub enum RepositoryFile {
     MavenLocal,
     MavenCentral,
     Google,
+    GradlePluginPortal,
     FlatDir(Vec<String>),
 }
 
@@ -224,6 +225,7 @@ impl RepositoryFile {
             Self::MavenLocal => MAVEN_LOCAL_NAME,
             Self::MavenCentral => MAVEN_CENTRAL_NAME,
             Self::Google => GOOGLE_NAME,
+            Self::GradlePluginPortal => PLUGIN_PORTAL_NAME,
             Self::FlatDir(_) => FLAT_DIR_NAME,
         }
     }
@@ -232,9 +234,13 @@ impl RepositoryFile {
         let explicit = match self {
             Self::Maven(UrlOr(MavenTable { name: Some(name), .. }))
             | Self::Ivy(UrlOr(IvyTable { name: Some(name), .. })) => Some(name.as_str()),
-            Self::Maven(_) | Self::Ivy(_) | Self::MavenLocal | Self::MavenCentral | Self::Google | Self::FlatDir(_) => {
-                None
-            }
+            Self::Maven(_)
+            | Self::Ivy(_)
+            | Self::MavenLocal
+            | Self::MavenCentral
+            | Self::Google
+            | Self::GradlePluginPortal
+            | Self::FlatDir(_) => None,
         };
         let proposed = explicit
             .filter(|name| !name.is_empty())
@@ -267,6 +273,7 @@ impl RepositoryFile {
                 Content::default(),
             ),
             Self::Google => (Repository::Remote(GOOGLE_URL.to_owned(), None), Content::default()),
+            Self::GradlePluginPortal => (Repository::Remote(PLUGIN_PORTAL_URL.to_owned(), None), Content::default()),
             Self::FlatDir(dirs) => (
                 Repository::FlatDir(dirs.iter().map(|path| dir.join(path)).collect()),
                 Content::default(),

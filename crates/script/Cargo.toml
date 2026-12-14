@@ -1,0 +1,21 @@
+[package]
+name = "raddle-script"
+description = "plugin requests and buildscript classpaths of a raddle build resolved before configuration"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+raddle-model.workspace = true
+raddle-deps.workspace = true
+miette.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+dunce.workspace = true
+raddle-testing.workspace = true
+insta.workspace = true
+
+[lints]
+workspace = true

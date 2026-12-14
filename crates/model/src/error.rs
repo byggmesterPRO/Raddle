@@ -84,24 +84,13 @@ pub enum LoadErrorKind {
         #[label("not found")]
         span: SourceSpan,
     },
-    #[error(
-        "Plugin '{id}' is a core Gradle plugin, which cannot be specified with a version number. Such plugins are versioned as part of Gradle. Please remove the version number from the declaration."
-    )]
-    #[diagnostic(code(raddle::core_plugin_version))]
-    CorePluginVersion {
-        id: String,
+    #[error("{reason}")]
+    #[diagnostic(code(raddle::plugin))]
+    Plugin {
+        reason: String,
         #[source_code]
         src: Source,
         #[label("requested here")]
-        span: SourceSpan,
-    },
-    #[error("Plugin with id '{id}' not found.")]
-    #[diagnostic(code(raddle::unknown_plugin))]
-    UnknownPlugin {
-        id: String,
-        #[source_code]
-        src: Source,
-        #[label("applied here")]
         span: SourceSpan,
     },
     #[error("Cannot add task '{0}' as a task with that name already exists.")]

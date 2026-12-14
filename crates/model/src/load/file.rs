@@ -12,24 +12,31 @@ use application::Launching;
 use notation::FileNotation;
 use split::OptionsFile;
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::ErrorKind,
+    path::{Path as FsPath, PathBuf},
+    time::Duration,
+};
 
 use enum_map::EnumMap;
 use indexmap::IndexMap;
-use serde::Deserialize;
+use miette::NamedSource;
+use serde::{Deserialize, de::DeserializeOwned};
 use toml::Spanned;
 
 use super::{
     Action, Command, Compatibility, Compile, ConfigurationId, Convention, FilePattern, FileSource, Javadoc, Launch,
     LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation, Repository, Scope,
-    StartScripts, TaskId, TaskSpec, config,
+    Source, StartScripts, TaskId, TaskSpec, config,
     dependencies::{
-        AttributesSchemaFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile, JavaFile,
-        LockingFile, ModuleFile, RepositoryFile, TransformFile,
+        AttributesSchemaFile, BuildscriptFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile,
+        JavaFile, LockingFile, ModuleFile, RepositoryFile, TransformFile,
     },
     error::MissingValue,
     name::{Configuration as ConfigurationNoun, Include, Name, Project, Task, TaskProperty, TaskType, implicit_group},
-    plugin::{BaseFile, PluginRequest},
+    plugins::{BaseFile, PluginManagementFile, PluginSpec},
     publishing::{Component, Identity, Publication, Publications, PublishingRepository, RepositoryRoot},
     task::{Implementation, OnlyIf},
 };
@@ -46,18 +53,22 @@ pub type Reference = Spanned<String>;
 pub type Relations = EnumMap<Relation, Vec<TaskId>>;
 
 #[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct SettingsFile {
     pub name: Option<Name<Project>>,
     #[serde(default)]
     pub include: Vec<Include>,
+    #[serde(default)]
+    pub plugin_management: PluginManagementFile,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct BuildFile {
     #[serde(default)]
-    pub plugins: Vec<Spanned<PluginRequest>>,
+    pub plugins: Vec<Spanned<PluginSpec>>,
+    #[serde(default)]
+    pub buildscript: BuildscriptFile,
     pub group: Option<String>,
     pub version: Option<String>,
     pub description: Option<String>,
@@ -240,5 +251,35 @@ fn extended<T>(base: Option<Vec<T>>, more: Option<Vec<T>>) -> Option<Vec<T>> {
             Some(base)
         }
         (base, more) => base.or(more),
+    }
+}
+
+pub fn canonical(path: &FsPath) -> Result<PathBuf, LoadError> {
+    dunce::canonicalize(path).map_err(|source| {
+        LoadErrorKind::Read {
+            path: path.to_path_buf(),
+            source,
+        }
+        .into()
+    })
+}
+
+pub fn read<T: DeserializeOwned>(path: &FsPath) -> Result<Option<(Source, T)>, LoadError> {
+    let text = match fs::read_to_string(path) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        text => text.map_err(|source| LoadErrorKind::Read {
+            path: path.to_path_buf(),
+            source,
+        })?,
+    };
+    let name = path.display().to_string();
+    match toml::from_str(&text) {
+        Ok(value) => Ok(Some((NamedSource::new(name, text), value))),
+        Err(error) => Err(LoadErrorKind::Syntax {
+            message: error.message().to_owned(),
+            span: error.span().map(Into::into),
+            src: NamedSource::new(name, text),
+        }
+        .into()),
     }
 }

@@ -1,0 +1,53 @@
+---
+source: crates/script/tests/plugins.rs
+description: "--- plugins/org/example/greeting/org.example.greeting.gradle.plugin/1.0/org.example.greeting.gradle.plugin-1.0.pom\n<project>\n  <groupId>org.example.greeting</groupId><artifactId>org.example.greeting.gradle.plugin</artifactId><version>1.0</version>\n  <packaging>pom</packaging>\n  <dependencies><dependency><groupId>org.example</groupId><artifactId>greeting</artifactId><version>1.0</version></dependency></dependencies>\n</project>\n--- plugins/org/example/greeting/1.0/greeting-1.0.pom\n<project>\n  <groupId>org.example</groupId><artifactId>greeting</artifactId><version>1.0</version>\n</project>\n--- plugins/org/example/greeting/1.0/greeting-1.0.jar\ngreeting\n--- tools/org/example/tool/2.0/tool-2.0.pom\n<project>\n  <groupId>org.example</groupId><artifactId>tool</artifactId><version>2.0</version>\n</project>\n--- tools/org/example/tool/2.0/tool-2.0.jar\ntool\n"
+---
+plugins = ["org.example.unknown"]
+=> error: Plugin [id: 'org.example.unknown'] was not found in any of the following sources:
+
+- Gradle Core Plugins (plugin is not in 'org.gradle' namespace)
+- Plugin Repositories (plugin dependency must include a version number for this source)
+
+plugins = ["unknown"]
+=> error: Plugin [id: 'unknown'] was not found in any of the following sources:
+
+- Gradle Core Plugins (not a core plugin. For more available plugins, please refer to https://docs.gradle.org/current/userguide/plugin_reference.html in the Gradle documentation.)
+- Plugin Repositories (plugin dependency must include a version number for this source)
+
+plugins = ["org.gradle.java"]
+=> classpath []
+
+plugins = [{ id = "java", version = "1.0" }]
+=> error: Plugin 'java' is a core Gradle plugin, which cannot be specified with a version number. Such plugins are versioned as part of Gradle. Please remove the version number from the declaration.
+
+plugins = [{ id = "java", apply = false }]
+=> error: Plugin 'java' is a core Gradle plugin, which is already on the classpath. Requesting it with the 'apply false' option is a no-op.
+
+[[plugin-management.resolution-strategy.each-plugin]]
+id = "java"
+use-module = "org.example:java:1.0"
+plugins = ["java"]
+=> error: Plugin 'java' is a core Gradle plugin, which cannot be specified with a custom implementation artifact. Such plugins are versioned as part of Gradle. Please remove the custom artifact from the request.
+
+plugins = ["base",
+  { id = "base" }]
+=> error: Plugin with id 'base' was already requested at line 1
+
+plugins = [{ id = "" }]
+=> error: plugin id '' is invalid: cannot be null or empty
+
+plugins = [{ id = "org.example.empty", version = "" }]
+=> error: plugin version '' is invalid: cannot be null or empty
+
+[plugin-management]
+plugins = [{ id = "org.example.x", version = "1.0", apply = true }]
+=> error: Cannot apply a plugin from within a pluginManagement block.
+
+[plugin-management]
+plugins = [{ id = "org.example.x", version = "1.0" }, { id = "org.example.x", version = "2.0" }]
+=> error: Cannot provide multiple default versions for the same plugin.
+
+[[plugin-management.resolution-strategy.each-plugin]]
+id = "org.example.x"
+use-module = "org.example:x"
+=> error: Invalid format: 'org.example:x'. Group, name and version cannot be empty. Correct example: 'org.gradle:gradle-core:1.0'

@@ -5,6 +5,7 @@ mod content;
 mod credentials;
 mod repository;
 mod rules;
+mod script;
 mod transform;
 
 use std::{collections::BTreeMap, fmt, path::Path as FsPath};
@@ -23,11 +24,11 @@ use super::{
     config::{
         DEFAULT_REPOSITORY_NAME, FLAT_DIR_NAME, GOOGLE_NAME, GOOGLE_URL, GRADLE_ARTIFACT_PATTERN, GRADLE_IVY_PATTERN,
         IVY_ARTIFACT_PATTERN, IVY_REPOSITORY_NAME, JVM_PRECEDENCE, MAVEN_CENTRAL_NAME, MAVEN_CENTRAL_URL,
-        MAVEN_LOCAL_NAME, MODULE_SEPARATOR, REMOTE_SCHEMES,
+        MAVEN_LOCAL_NAME, MODULE_SEPARATOR, PLUGIN_PORTAL_NAME, PLUGIN_PORTAL_URL, REMOTE_SCHEMES,
     },
     dependency::{
         ArtifactSelection, AttributeRule, AttributeSchema, Content, ContentMatch, ContentSpec, Exclusive, MavenContent,
-        MetadataSource, Patterns, Pick, PlatformCategory, Transform, TransformAction, Usage,
+        MetadataSource, Patterns, Pick, PlatformCategory, PluginRequest, Transform, TransformAction, Usage,
     },
     name::{Configuration as ConfigurationNoun, Name},
     resolution::{FailOn, LockMode},
@@ -45,6 +46,7 @@ pub use repository::RepositoryFile;
 pub use rules::{
     CapabilityChoice, CapabilityRuleFile, EachDependencyFile, SelectorFile, StrategyFile, SubstitutionFile,
 };
+pub use script::{BuildscriptFile, ScriptFile};
 pub use transform::TransformFile;
 
 #[derive(Debug, Default)]
@@ -59,6 +61,7 @@ pub struct DependencyFile {
     pub attributes_schema: AttributesSchemaFile,
     pub transforms: Vec<TransformFile>,
     pub exclusive_content: Vec<ExclusiveFile>,
+    pub script: ScriptFile,
 }
 
 #[derive(Debug, Default, Deserialize)]

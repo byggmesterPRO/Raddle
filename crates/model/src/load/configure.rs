@@ -1,25 +1,30 @@
 mod link;
+mod modules;
 mod scope;
+mod script;
 
 use std::collections::BTreeMap;
 
-use indexmap::IndexMap;
 use raddle_rows::Rows;
 use typed_index_collections::{TiSlice, TiVec};
 
 use link::{Link, configuration, local};
+use modules::{ProjectFiles, project_dependencies, strategies_of};
 use scope::Scope;
+use script::{Buildscripts, Classpath};
 
 use super::{
-    Catalog, Configuration, ConfigurationId, Configurations, Dependency, FilePattern, LoadError, LoadErrorKind,
-    Options, Path, ProjectId, Projects, ReferenceError, Repository, TaskId,
+    AttributeValue, Catalog, Configuration, ConfigurationId, Configurations, Dependency, FilePattern, IvyRepository,
+    IvyRoot, LoadError, LoadErrorKind, Options, Path, ProjectId, Projects, ReferenceError, Repository, TaskId, config,
     dependencies::StrategyFile,
     dependencies::{
-        AttributesSchemaFile, CatalogEntry, ComponentFile, ConfigurationFile, DependencyFile, DependencyNotation,
-        ExclusiveFile, ModuleFile, RepositoryFile, TransformFile,
+        AttributesSchemaFile, BuildscriptFile, CatalogEntry, ComponentFile, ConfigurationFile, DependencyFile,
+        DependencyNotation, ExclusiveFile, ModuleFile, RepositoryFile, ScriptFile, TransformFile,
     },
     dependency::position,
-    dependency::{AttributeSchema, ComponentRule, Content, Exclusive, Transform},
+    dependency::{
+        AttributeSchema, ComponentRule, Content, Exclusive, PluginRequest, Script, Scripts, Transform, Usage,
+    },
     error::Source,
     file::{Reference, Unresolved},
     resolution::{Locking, Replacement, ResolutionStrategy, Strategies},
@@ -32,13 +37,13 @@ type Failure = (ProjectId, Unresolved);
 pub fn configurations(
     projects: &Projects,
     files: TiVec<ProjectId, DependencyFile>,
-    init: &[RepositoryFile],
+    repositories: (&[RepositoryFile], &[RepositoryFile]),
     declared: &Declared,
     catalog: Catalog,
     sources: &mut TiVec<ProjectId, Option<Source>>,
     jvm: &[bool],
 ) -> Result<(Configurations, Strategies), LoadError> {
-    let (mut configurations, links, repositories, declarations) = split(projects, files, init)?;
+    let (mut configurations, links, repositories, declarations, scripts) = split(projects, files, repositories)?;
     let consistent = link::references(&configurations, &links, (declared, projects));
     let built = links
         .into_iter_enumerated()
@@ -56,12 +61,13 @@ pub fn configurations(
                 .and_then(|parents| Ok((parents, tasks?, strategy::resolve(strategy, projects, project)?)))
                 .map_err(|error| (project, error))
         })
-        .collect::<Result<Vec<_>, Failure>>();
+        .collect::<Result<Vec<_>, Failure>>()
+        .map(|built| scripts.extended(built));
     let dependencies = built.and_then(|built| {
         let mut pairs = Vec::new();
         declarations
             .into_iter_enumerated()
-            .try_for_each(|(project, (dependencies, constraints))| {
+            .try_for_each(|(project, (dependencies, constraints, classpath))| {
                 let scope = Scope {
                     projects,
                     configurations: &configurations,
@@ -84,6 +90,13 @@ pub fn configurations(
                             } else {
                                 scope.resolve(notation, &mut |dependency| pairs.push((configuration, dependency)))
                             }
+                        })
+                    })
+                    .and_then(|()| {
+                        classpath.into_iter().try_for_each(|(configuration, notations)| {
+                            notations.into_iter().try_for_each(|notation| {
+                                scope.resolve(notation, &mut |dependency| pairs.push((configuration, dependency)))
+                            })
                         })
                     })
                     .map_err(|error| (project, error))
@@ -121,52 +134,22 @@ pub fn configurations(
         links.iter().map(|(_, tasks)| tasks.iter().copied()).collect(),
         Rows::grouped(count, pairs),
         (repositories.into_iter().collect(), names.into_iter().collect()),
-        catalog,
+        (catalog, scripts.finish()),
     );
     let strategies = strategies_of(strategies, modules, jvm);
     Ok((configurations, strategies))
 }
 
-fn strategies_of(
-    configurations: TiVec<ConfigurationId, ResolutionStrategy>,
-    modules: Vec<ProjectModules>,
-    jvm: &[bool],
-) -> Strategies {
-    let mut replacements = TiVec::<ProjectId, _>::new();
-    let mut components = TiVec::<ProjectId, _>::new();
-    let mut locking = TiVec::<ProjectId, _>::new();
-    let mut schemas = TiVec::<ProjectId, _>::new();
-    let mut transforms = TiVec::<ProjectId, _>::new();
-    let mut contents = TiVec::<ProjectId, _>::new();
-    modules.into_iter().for_each(|project| {
-        schemas.push(project.schema);
-        transforms.push(project.transforms);
-        contents.push(project.content);
-        replacements.push(project.replacements);
-        components.push(project.components);
-        locking.push(project.locking);
-    });
-    Strategies {
-        configurations,
-        replacements,
-        locking,
-        components,
-        jvm_ecosystem: jvm.iter().copied().collect(),
-        schemas,
-        transforms,
-        contents,
-    }
-}
-
-fn split(
-    projects: &Projects,
+fn split<'a>(
+    projects: &'a Projects,
     files: TiVec<ProjectId, DependencyFile>,
-    init: &[RepositoryFile],
-) -> Result<Split, LoadError> {
+    (init, plugins): (&[RepositoryFile], &'a [RepositoryFile]),
+) -> Result<Split<'a>, LoadError> {
     let mut configurations = TiVec::<ConfigurationId, Configuration>::new();
     let mut links = TiVec::<ConfigurationId, Link>::new();
     let mut repositories = Vec::with_capacity(files.len());
     let mut declarations = TiVec::<ProjectId, _>::with_capacity(files.len());
+    let mut scripts = Buildscripts::new(plugins, projects.dir(Projects::ROOT));
     files.into_iter_enumerated().try_for_each(|(project, file)| {
         let DependencyFile {
             repositories: declared,
@@ -179,6 +162,7 @@ fn split(
             attributes_schema,
             transforms,
             exclusive_content,
+            script,
         } = file;
         let dir = projects.dir(project);
         let mut names = Vec::new();
@@ -211,87 +195,19 @@ fn split(
             links.push(link);
             Ok::<(), LoadError>(())
         })?;
-        declarations.push((dependencies, constraints));
+        let classpath = scripts.declare((project, dir), script, (&mut configurations, &mut links));
+        declarations.push((dependencies, constraints, classpath));
         Ok::<(), LoadError>(())
     })?;
-    Ok((configurations, links, repositories, declarations))
-}
-
-struct ProjectFiles {
-    repositories: Vec<Repository>,
-    names: Vec<String>,
-    modules: IndexMap<Reference, ModuleFile>,
-    components: IndexMap<Reference, ComponentFile>,
-    locking: Locking,
-    schema: AttributesSchemaFile,
-    transforms: Vec<TransformFile>,
-    contents: Vec<Content>,
-    exclusive: Vec<ExclusiveFile>,
-}
-
-type Located = ((Vec<Repository>, Vec<String>), ProjectModules);
-
-struct ProjectModules {
-    replacements: Vec<Replacement>,
-    components: Vec<ComponentRule>,
-    locking: Locking,
-    schema: AttributeSchema,
-    transforms: Vec<Transform>,
-    content: (Vec<Content>, Vec<Exclusive>),
-}
-
-fn project_dependencies(declared: Vec<ProjectFiles>, jvm: &[bool]) -> Result<Vec<Located>, Failure> {
-    declared
-        .into_iter()
-        .enumerate()
-        .map(|(project, files)| {
-            let failed = |error| (ProjectId::from(project), error);
-            let replacements = strategy::replacements(files.modules).map_err(failed)?;
-            let components = strategy::components(files.components).map_err(failed)?;
-            let schema = files
-                .schema
-                .into_schema(jvm.get(project).copied().unwrap_or(false))
-                .map_err(|attribute| {
-                    failed(Unresolved {
-                        span: attribute.span().into(),
-                        reason: ReferenceError::Precedence(attribute.into_inner()),
-                    })
-                })?;
-            let exclusive = files
-                .exclusive
-                .into_iter()
-                .map(|file| file.resolved(&files.names))
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|name| {
-                    failed(Unresolved {
-                        span: name.span().into(),
-                        reason: ReferenceError::Repository(name.into_inner()),
-                    })
-                })?;
-            Ok((
-                (files.repositories, files.names),
-                ProjectModules {
-                    replacements,
-                    components,
-                    locking: files.locking,
-                    schema,
-                    transforms: files
-                        .transforms
-                        .into_iter()
-                        .map(TransformFile::into_transform)
-                        .collect(),
-                    content: (files.contents, exclusive),
-                },
-            ))
-        })
-        .collect()
+    Ok((configurations, links, repositories, declarations, scripts))
 }
 
 type Notations = BTreeMap<Reference, Vec<DependencyNotation>>;
 
-type Split = (
+type Split<'a> = (
     TiVec<ConfigurationId, Configuration>,
     TiVec<ConfigurationId, Link>,
     Vec<ProjectFiles>,
-    TiVec<ProjectId, (Notations, Notations)>,
+    TiVec<ProjectId, (Notations, Notations, Classpath)>,
+    Buildscripts<'a>,
 );

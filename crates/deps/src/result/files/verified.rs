@@ -192,7 +192,7 @@ impl<'b, 'r> Sink<'b, 'r> {
         let mut verification = Verification::new(document, root, session)?;
         let signing = verification.verifies_signatures();
         let configurations = build.configurations();
-        let names = configurations.repository_names(configurations.get(configuration).project());
+        let (_, names) = configurations.resolving(configuration);
         let mut failures = Vec::new();
         for (((coordinates, file, path, descriptor), signature), repository) in self.entries() {
             if descriptor && !verification.verifies_metadata() {

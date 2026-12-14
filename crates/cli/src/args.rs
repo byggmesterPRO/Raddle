@@ -100,7 +100,11 @@ impl Launch {
             Err(error) if matches!(error.kind(), LoadErrorKind::NoBuild { .. }) && self.asks_for_help() => {
                 report::missing_build(&start, level).map(|()| None).into_diagnostic()
             }
-            loaded => Ok(Some(loaded?)),
+            loaded => {
+                let (build, current) = loaded?;
+                raddle_script::apply(&build)?;
+                Ok(Some((build, current)))
+            }
         }
     }
 
