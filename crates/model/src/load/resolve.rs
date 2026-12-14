@@ -6,7 +6,6 @@ use std::{
 
 use enum_map::EnumMap;
 use itertools::Itertools;
-use raddle_rows::Rows;
 use strum::IntoEnumIterator;
 use typed_index_collections::{TiSlice, TiVec};
 
@@ -113,7 +112,6 @@ impl Declared {
         (projects, properties): (&Projects, &Properties),
         configurations: &Configurations,
         sources: &mut TiVec<ProjectId, Option<Source>>,
-        defaults: (Rows<ProjectId, String>, Rows<ProjectId, &'static str>),
     ) -> Result<(Tasks, Publications), LoadError> {
         let Self {
             project,
@@ -179,7 +177,7 @@ impl Declared {
                 .map(|related| mem::take(&mut related[relation]))
                 .collect()
         });
-        Ok((Tasks::new(path, project, spec, relations, defaults), publications))
+        Ok((Tasks::new(path, project, spec, relations), publications))
     }
 }
 

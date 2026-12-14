@@ -11,7 +11,7 @@ use serde::{
 use strum::IntoStaticStr;
 
 use super::{
-    FilePattern, FileSource, Tasks, Work,
+    FilePattern, FileSource,
     config::{
         HIGHEST_JAVA_VERSION, JAVA_HOME, JAVA_VERSION_KEY, JDK_BINARIES, LEGACY_JAVA_VERSION, PATH_VARIABLE,
         RELEASE_FILE, RELEASE_FLAG,
@@ -214,11 +214,7 @@ impl Toolchain {
     }
 }
 
-pub(crate) fn toolchain(tasks: &Tasks) -> Option<Toolchain> {
-    let compiles = |task| matches!(tasks.spec(task).work(), Work::Action(action) if action.uses_jdk());
-    if !tasks.ids().any(compiles) {
-        return None;
-    }
+pub(crate) fn toolchain() -> Option<Toolchain> {
     let home = env::var_os(JAVA_HOME).map(PathBuf::from).or_else(|| {
         env::split_paths(&env::var_os(PATH_VARIABLE)?)
             .map(|dir| dir.join(<&str>::from(JavaTool::Javac)).with_extension(EXE_EXTENSION))

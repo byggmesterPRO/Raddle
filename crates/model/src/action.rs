@@ -4,21 +4,13 @@ use std::{
     process,
 };
 
-use enum_map::Enum;
 use raddle_copy::{Contents, Kind};
 use serde::Deserialize;
-use strum::EnumCount;
 
 use super::{
     Compile, FilePattern, FileSource, Javadoc, Launch, StartScripts, TaskId, name::TaskType,
     publishing::PublishingAction,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumCount)]
-pub enum Role {
-    Destroyer,
-    Producer,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "Vec<String>")]

@@ -95,7 +95,7 @@ fn value(build: &Build, project: ProjectId, property: ProjectProperty) -> Value<
         },
         ProjectProperty::BuildFile => Value::BuildFile(projects.dir(project)),
         ProjectProperty::ChildProjects => Value::Children(project),
-        ProjectProperty::DefaultTasks => Value::Names(build.tasks().default_tasks(project)),
+        ProjectProperty::DefaultTasks => Value::Names(projects.default_tasks(project)),
         ProjectProperty::Depth => Value::Number(projects.path(project).depth()),
         ProjectProperty::Description => assigned(Value::Null),
         ProjectProperty::DisplayName | ProjectProperty::Project => Value::Project(project),

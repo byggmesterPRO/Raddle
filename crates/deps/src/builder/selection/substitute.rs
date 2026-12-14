@@ -138,12 +138,8 @@ impl<'a> ResolveState<'a> {
         let Target::Module { module, .. } = target else {
             return Ok(None);
         };
-        let publications = self.build.publications();
-        let offers = |project| {
-            let offered = publications.implicit(project);
-            (offered.group, offered.artifact) == (module.group, module.name)
-        };
-        let providers = composite_providers(self.build.projects(), offers).collect::<SmallVec<[ProjectId; 2]>>();
+        let build = (self.build.projects(), self.build.publications());
+        let providers = composite_providers(build, module.group, module.name).collect::<SmallVec<[ProjectId; 2]>>();
         match providers[..] {
             [] => Ok(None),
             [project] => Ok(Some(project)),

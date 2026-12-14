@@ -33,7 +33,7 @@ pub fn plan<'a>(
     excluded: &[impl AsRef<str>],
 ) -> Result<ExecutionPlan<'a>, PlanError> {
     let selector = Selector::new(build, current);
-    let defaults = build.tasks().default_tasks(current);
+    let defaults = build.projects().default_tasks(current);
     let tokens = match (requested.is_empty(), defaults.is_empty()) {
         (false, _) => Either::Left(requested.iter().map(AsRef::as_ref)),
         (true, false) => Either::Right(Either::Left(defaults.iter().map(String::as_str))),

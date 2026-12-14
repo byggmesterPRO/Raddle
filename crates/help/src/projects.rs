@@ -3,8 +3,9 @@ use std::{
     path::MAIN_SEPARATOR,
 };
 
-use raddle_model::{Build, Builtin, Path, ProjectId, Projects, SEPARATOR, allprojects, included_builds};
+use raddle_model::{Build, Builtin, Path, ProjectId, Projects, SEPARATOR};
 use raddle_text::{capitalized, forest, heading, tree};
+use smallvec::SmallVec;
 
 use super::config::COMMAND;
 
@@ -25,23 +26,27 @@ pub fn report(out: &mut impl Write, build: &Build, project: ProjectId) -> fmt::R
     if children.is_empty() {
         out.write_str("No sub-projects\n")?;
     }
-    let mut located = allprojects(projects, project)
-        .filter(|&id| id != project)
-        .collect::<Vec<_>>();
+    let mut located = Vec::new();
+    let mut pending = SmallVec::<[ProjectId; 16]>::from_slice(children);
+    while let Some(id) = pending.pop() {
+        located.push(id);
+        pending.extend_from_slice(projects.children(id));
+    }
     located.sort_by_key(|&id| projects.path(id).as_ref());
     if !located.is_empty() {
         out.write_str("\nProject locations:\n\n")?;
     }
-    let root = included_builds(projects)
-        .find(|&build| allprojects(projects, build).any(|id| id == project))
+    let root = projects
+        .included_builds()
+        .find(|&build| projects.is_within(project, build))
         .unwrap_or(Projects::ROOT);
     located.iter().try_for_each(|&id| {
         let relative = projects.dir(id).strip_prefix(projects.dir(root)).unwrap_or_else(|_| projects.dir(id));
         writeln!(out, "{} - {MAIN_SEPARATOR}{}", projects.display(id), relative.display())
     })?;
-    if project == root && included_builds(projects).next().is_some() {
+    if project == root && projects.included_builds().next().is_some() {
         let (listed, _) = forest(
-            Some(included_builds(projects)).into_iter().flatten(),
+            Some(projects.included_builds()).into_iter().flatten(),
             [],
             |_| None::<ProjectId>,
             |_| None.into_iter().flatten(),
