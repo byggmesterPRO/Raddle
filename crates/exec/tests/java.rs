@@ -31,7 +31,9 @@ fn normalized(dir: &Path, text: &str) -> String {
     let root = root.to_string_lossy();
     let (build, _) = load(dir, StartParameter::default()).expect("build loads");
     let javadoc = build
-        .toolchain()
+        .tasks()
+        .ids()
+        .find_map(|task| build.toolchain(task).ok())
         .map(|toolchain| toolchain.tool(JavaTool::Javadoc).to_string_lossy().into_owned());
     let text = javadoc.map_or_else(|| text.to_owned(), |javadoc| text.replace(&javadoc, "<javadoc>"));
     text.replace("\r\n", "\n")
@@ -387,4 +389,29 @@ const UNNAMED: &str = indoc! {r#"
 fn run_without_main_class_fails_like_gradle() {
     let dir = unpack(UNNAMED).expect("fixture unpacks");
     assert_fixture_snapshot!(UNNAMED, summary(dir.path(), &["run"], &[]));
+}
+
+const UNMATCHED: &str = indoc! {r#"
+    --- gradle.properties
+    org.gradle.java.installations.auto-detect=false
+    org.gradle.java.installations.auto-download=false
+    --- build.toml
+    plugins = ["java"]
+    [java]
+    toolchain = { language-version = 47, vendor = { matching = "nobody" } }
+    --- src/main/java/app/Main.java
+    package app;
+
+    final class Main {}
+"#};
+
+#[test]
+fn missing_toolchains_fail_the_task_like_gradle() {
+    let dir = unpack(UNMATCHED).expect("fixture unpacks");
+    let out = summary(dir.path(), &["compileJava"], &[]);
+    let os = out
+        .split_once("machine (")
+        .and_then(|(_, rest)| rest.split_once(')'))
+        .map_or("", |(os, _)| os);
+    assert_fixture_snapshot!(UNMATCHED, out.replace(&format!("({os})"), "(<os>)"));
 }

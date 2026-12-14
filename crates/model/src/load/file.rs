@@ -2,6 +2,7 @@ mod application;
 mod notation;
 mod publishing;
 mod split;
+mod toolchain;
 
 pub use application::ApplicationFile;
 pub use notation::Unresolved;
@@ -11,11 +12,13 @@ pub use split::{Invalid, UnknownProperty, split};
 use application::Launching;
 use notation::FileNotation;
 use split::OptionsFile;
+use toolchain::Tools;
 
 use std::{collections::BTreeMap, time::Duration};
 
 use enum_map::EnumMap;
 use indexmap::IndexMap;
+use raddle_toolchain::Spec;
 use serde::Deserialize;
 use toml::Spanned;
 
@@ -128,6 +131,9 @@ pub struct TaskFile {
     executable_dir: Option<String>,
     default_jvm_opts: Option<Vec<String>>,
     output_directory: Option<String>,
+    java_compiler: Option<Spec>,
+    javadoc_tool: Option<Spec>,
+    java_launcher: Option<Spec>,
     #[serde(default)]
     inputs: Vec<FileNotation<FilePattern>>,
     #[serde(default)]
@@ -181,6 +187,9 @@ impl TaskFile {
             executable_dir,
             default_jvm_opts,
             output_directory,
+            java_compiler,
+            javadoc_tool,
+            java_launcher,
             inputs,
             sources,
             outputs,
@@ -217,6 +226,9 @@ impl TaskFile {
         self.executable_dir = executable_dir.or(self.executable_dir);
         self.default_jvm_opts = default_jvm_opts.or(self.default_jvm_opts);
         self.output_directory = output_directory.or(self.output_directory);
+        self.java_compiler = java_compiler.or(self.java_compiler);
+        self.javadoc_tool = javadoc_tool.or(self.javadoc_tool);
+        self.java_launcher = java_launcher.or(self.java_launcher);
         self.inputs.extend(inputs);
         self.sources.extend(sources);
         self.outputs.extend(outputs);

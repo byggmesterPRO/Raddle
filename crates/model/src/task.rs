@@ -8,10 +8,9 @@ use strum::{EnumCount, EnumIter};
 use typed_index_collections::TiVec;
 
 use super::{
-    Action, Builtin, FilePattern, FileSource, Path, ProjectId, Properties, Scope, TaskId, Toolchain,
+    Action, Builtin, FilePattern, FileSource, JavaTool, Path, ProjectId, Properties, Scope, Spec, TaskId,
     config::{ENABLED_SPEC, HELP_GROUP, ONLY_IF_SPEC},
     error::MissingValue,
-    java,
     name::TaskType,
 };
 
@@ -115,6 +114,10 @@ impl TaskSpec {
         }
     }
 
+    pub(crate) fn toolchain(&self) -> Option<(JavaTool, Option<&Spec>)> {
+        self.action().and_then(Action::toolchain)
+    }
+
     const fn builtin(&self) -> Option<Builtin> {
         match self.implementation {
             Some(Implementation::Builtin(builtin)) => Some(builtin),
@@ -209,13 +212,6 @@ impl TaskSpec {
             .iter()
             .chain(self.action().map_or_default(Action::destroys))
     }
-}
-
-pub(crate) fn toolchain(tasks: &Tasks) -> Option<Toolchain> {
-    let jdk = tasks
-        .ids()
-        .any(|task| tasks.spec(task).action().is_some_and(Action::uses_jdk));
-    jdk.then(java::toolchain).flatten()
 }
 
 #[derive(Debug)]

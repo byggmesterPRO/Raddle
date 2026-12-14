@@ -11,6 +11,7 @@ regex.workspace = true
 raddle-option.workspace = true
 raddle-rows.workspace = true
 raddle-text.workspace = true
+raddle-toolchain.workspace = true
 derive_more.workspace = true
 dunce.workspace = true
 enum-map.workspace = true

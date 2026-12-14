@@ -9,7 +9,7 @@ use std::{
 };
 
 use raddle_deps::Session;
-use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG};
+use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG, TaskId};
 
 use super::{
     ActionError,
@@ -150,10 +150,10 @@ fn escaped(out: &mut impl Write, word: &str) -> io::Result<()> {
 pub fn command(
     context: (&Build, &Session),
     dir: &Path,
-    task: &str,
+    task: TaskId,
     compile: &Compile,
 ) -> Result<(Process, PathBuf), ActionError> {
-    let toolchain = toolchain(context.0)?;
+    let toolchain = toolchain(context.0, task, JavaTool::Javac)?;
     let javac = toolchain.tool(JavaTool::Javac);
     let Some(language) = compile.language(toolchain) else {
         return Err(ActionError::ToolchainVersion { home: javac });
@@ -181,7 +181,8 @@ pub fn command(
         processors: &processors,
         sourcepath: !arguments.iter().any(|argument| argument == "--module-source-path"),
     };
-    let file = dir.join(TEMPORARY_DIRECTORY).join(task).join(COMPILER_ARGUMENTS_FILE);
+    let name = context.0.tasks().path(task).name().unwrap_or_default();
+    let file = dir.join(TEMPORARY_DIRECTORY).join(name).join(COMPILER_ARGUMENTS_FILE);
     let written = file
         .parent()
         .map_or(Ok(()), fs::create_dir_all)

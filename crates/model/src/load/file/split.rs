@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use super::{
     Action, Command, Compile, FileNotation, FilePattern, FileSource, Implementation, Javadoc, Launching, MissingValue,
-    Reference, Relation, Relations, Resolve, TaskFile, TaskProperty, TaskSpec, TaskType, Unresolved,
+    Reference, Relation, Relations, Resolve, Spec, TaskFile, TaskProperty, TaskSpec, TaskType, Tools, Unresolved,
     config::{JAR_EXTENSION, JAVADOC_DIRECTORY, ZIP_EXTENSION},
     extended,
 };
@@ -82,6 +82,7 @@ struct TypedProperties {
     options: Option<OptionsFile>,
     title: Option<String>,
     launching: Launching,
+    tools: Tools,
 }
 
 impl TypedProperties {
@@ -102,6 +103,7 @@ impl TypedProperties {
         .into_iter()
         .filter_map(|(property, given)| given.then_some(property))
         .chain(self.launching.given())
+        .chain(self.tools.given())
     }
 
     fn into_implementation(
@@ -132,6 +134,7 @@ impl TypedProperties {
             options,
             title,
             launching,
+            tools,
         } = self;
         let missing = |property| Implementation::Invalid(MissingValue::new(task_type, property));
         let from = files(from, resolver)?;
@@ -178,7 +181,7 @@ impl TypedProperties {
                 (_, None) => missing(TaskProperty::DestinationDirectory),
                 (classpath, Some(destination)) => action(Action::JavaCompile(compile(
                     (source, classpath, destination),
-                    options.unwrap_or_default(),
+                    (options.unwrap_or_default(), tools.into_spec()),
                     resolver,
                 )?)),
             }),
@@ -187,8 +190,9 @@ impl TypedProperties {
                 classpath: files(classpath, resolver)?,
                 destination: FilePattern::path(destination_directory.unwrap_or_else(|| JAVADOC_DIRECTORY.to_owned())),
                 title: title.unwrap_or_else(|| resolver.api_title()),
+                toolchain: tools.into_spec(),
             }))),
-            TaskType::JavaExec => Some(launching.java_exec(files(classpath, resolver)?)),
+            TaskType::JavaExec => Some(launching.java_exec(files(classpath, resolver)?, tools.into_spec())),
             TaskType::CreateStartScripts => Some(launching.start_scripts(files(classpath, resolver)?)),
         })
     }
@@ -196,7 +200,7 @@ impl TypedProperties {
 
 fn compile(
     (source, classpath, destination): (Patterns, Notations, String),
-    options: OptionsFile,
+    (options, toolchain): (OptionsFile, Option<Spec>),
     resolver: &impl Resolve,
 ) -> Result<Compile, Unresolved> {
     let OptionsFile {
@@ -216,11 +220,12 @@ fn compile(
         arguments: compiler_args.unwrap_or_default(),
         release,
         compatibility: resolver.compatibility(),
+        toolchain,
     })
 }
 
 pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, Relations), Invalid> {
-    let launching = task.launching();
+    let (launching, tools) = (task.launching(), task.tools());
     let TaskFile {
         description,
         group,
@@ -263,6 +268,7 @@ pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, R
         options,
         title,
         launching,
+        tools,
     };
     let spec = TaskSpec {
         description: description.map(Cow::Owned),

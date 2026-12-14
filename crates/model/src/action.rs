@@ -7,8 +7,8 @@ use std::{
 use serde::Deserialize;
 
 use super::{
-    Compile, FilePattern, FileSource, Javadoc, Launch, PublicationId, RepositoryId, StartScripts, TaskId,
-    name::TaskType,
+    Compile, FilePattern, FileSource, JavaTool, Javadoc, Launch, PublicationId, RepositoryId, Spec, StartScripts,
+    TaskId, name::TaskType,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -83,7 +83,7 @@ pub enum Action {
     },
     JavaCompile(Compile),
     Javadoc(Javadoc),
-    JavaExec(Launch, Vec<String>),
+    JavaExec(Launch, Vec<String>, Option<Spec>),
     CreateStartScripts(StartScripts),
     GenerateMavenPom {
         publication: PublicationId,
@@ -119,7 +119,7 @@ impl Action {
             Self::JavaCompile(compile) => (&compile.classpath, &compile.processors),
             Self::Javadoc(javadoc) => (&javadoc.classpath, &[]),
             Self::Jar { from, .. } => (from, &[]),
-            Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
+            Self::JavaExec(launch, ..) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
                 (&launch.classpath, &[])
             }
             Self::Exec(_)
@@ -186,8 +186,13 @@ impl Action {
         !matches!(self, Self::GenerateModuleMetadata { .. })
     }
 
-    pub(crate) const fn uses_jdk(&self) -> bool {
-        matches!(self, Self::JavaCompile(_) | Self::Javadoc(_) | Self::JavaExec(..))
+    pub(crate) const fn toolchain(&self) -> Option<(JavaTool, Option<&Spec>)> {
+        match self {
+            Self::JavaCompile(compile) => Some((JavaTool::Javac, compile.toolchain.as_ref())),
+            Self::Javadoc(javadoc) => Some((JavaTool::Javadoc, javadoc.toolchain.as_ref())),
+            Self::JavaExec(_, _, launcher) => Some((JavaTool::Java, launcher.as_ref())),
+            _ => None,
+        }
     }
 
     pub(crate) const fn task_type(&self) -> TaskType {
@@ -253,7 +258,7 @@ impl Hash for Action {
                 words(state, [&javadoc.destination]);
                 javadoc.title.hash(state);
             }
-            Self::JavaExec(launch, args) => {
+            Self::JavaExec(launch, args, _) => {
                 launched(state, launch);
                 words(state, args);
             }

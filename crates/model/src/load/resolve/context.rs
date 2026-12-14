@@ -1,8 +1,8 @@
 use typed_index_collections::TiSlice;
 
 use super::{
-    BaseFile, Compatibility, ConfigurationId, Configurations, Path, ProjectId, Projects, Properties, ReferenceError,
-    Scope, TaskId,
+    BaseFile, Compatibility, ConfigurationId, Configurations, JavaFile, Path, ProjectId, Projects, Properties,
+    ReferenceError, Scope, TaskId,
     config::{DEFAULT_VERSION, VERSION},
     file::{Reference, Resolve, Unresolved},
     located_reference, task,
@@ -15,7 +15,7 @@ pub struct Context<'a> {
     pub path: &'a TiSlice<TaskId, Path>,
     pub configurations: &'a Configurations,
     pub owner: ProjectId,
-    pub archives: Option<&'a (BaseFile, Option<Compatibility>)>,
+    pub archives: Option<&'a (BaseFile, Option<JavaFile>)>,
 }
 
 impl Context<'_> {
@@ -41,7 +41,9 @@ impl Resolve for Context<'_> {
     }
 
     fn compatibility(&self) -> Compatibility {
-        self.archives.and_then(|(_, java)| *java).unwrap_or_default()
+        self.archives
+            .and_then(|(_, java)| java.as_ref())
+            .map_or_default(JavaFile::compatibility)
     }
 
     fn api_title(&self) -> String {

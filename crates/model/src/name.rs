@@ -51,6 +51,12 @@ pub enum TaskProperty {
     DefaultJvmOpts,
     #[strum(serialize = "outputDirectory")]
     OutputDirectory,
+    #[strum(serialize = "javaCompiler")]
+    JavaCompiler,
+    #[strum(serialize = "javadocTool")]
+    JavadocTool,
+    #[strum(serialize = "javaLauncher")]
+    JavaLauncher,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, IntoStaticStr, Display)]
@@ -116,18 +122,21 @@ impl TaskType {
                 TaskProperty::Classpath,
                 TaskProperty::DestinationDirectory,
                 TaskProperty::Options,
+                TaskProperty::JavaCompiler,
             ],
             Self::Javadoc => &[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
                 TaskProperty::DestinationDirectory,
                 TaskProperty::Title,
+                TaskProperty::JavadocTool,
             ],
             Self::JavaExec => &[
                 TaskProperty::Classpath,
                 TaskProperty::MainClass,
                 TaskProperty::JvmArgs,
                 TaskProperty::Args,
+                TaskProperty::JavaLauncher,
             ],
             Self::CreateStartScripts => &[
                 TaskProperty::Classpath,

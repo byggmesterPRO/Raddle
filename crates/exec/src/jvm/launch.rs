@@ -5,7 +5,7 @@ use std::{
 };
 
 use raddle_deps::Session;
-use raddle_model::{Build, JavaTool, Launch};
+use raddle_model::{Build, JavaTool, Launch, TaskId};
 
 use super::{
     ActionError,
@@ -16,10 +16,10 @@ use super::{
 pub fn command(
     (build, session): (&Build, &Session),
     dir: &Path,
-    launch: &Launch,
+    (task, launch): (TaskId, &Launch),
     args: &[String],
 ) -> Result<(Process, PathBuf), ActionError> {
-    let java = toolchain(build)?.tool(JavaTool::Java);
+    let java = toolchain(build, task, JavaTool::Java)?.tool(JavaTool::Java);
     let classpath = entries(fingerprint::roots((build, session), dir, &launch.classpath)?)?;
     let mut process = Process::new(&java);
     process.args(&launch.jvm_args);

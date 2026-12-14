@@ -27,14 +27,15 @@ pub use dependency::{
     VersionConstraint,
 };
 pub use error::{CatalogError, LoadError, LoadErrorKind, MissingValue, NotationError, ReferenceError};
-pub(crate) use java::{Compatibility, JavaVersion};
-pub use java::{Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Toolchain};
+pub(crate) use java::{Compatibility, JavaVersion, Toolchains};
+pub use java::{Compile, Javadoc, Language, Launch, StartScripts};
 pub use load::load;
 pub use project::{
     Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties, project_property,
 };
 pub use publishing::{Component, Coordinates, Publication, Publications, PublishingRepository, RepositoryRoot};
 pub use raddle_option::{Argument, Builtin, OptionError, TaskOption, Token};
+pub use raddle_toolchain::{JavaTool, Spec, Toolchain, Unavailable};
 pub use resolution::{
     CapabilityRule, CapabilitySelect, ComponentRequest, FailOn, LockMode, Locking, ResolutionStrategy, SelectionRule,
     Strategies,
@@ -63,7 +64,7 @@ pub struct Build {
     configurations: Configurations,
     strategies: Strategies,
     properties: Properties,
-    toolchain: Option<Toolchain>,
+    toolchains: Toolchains,
     publications: Publications,
 }
 
@@ -93,9 +94,9 @@ impl Build {
         &self.properties
     }
 
-    #[must_use]
-    pub const fn toolchain(&self) -> Option<&Toolchain> {
-        self.toolchain.as_ref()
+    pub fn toolchain(&self, task: TaskId) -> Result<&Toolchain, Unavailable> {
+        let request = self.tasks.spec(task).toolchain().unwrap_or((JavaTool::Java, None));
+        self.toolchains.find(self.tasks.project(task), request)
     }
 
     #[must_use]
@@ -104,7 +105,7 @@ impl Build {
         let Work::Action(Action::JavaCompile(compile)) = self.tasks.spec(task).work() else {
             return None;
         };
-        compile.language(self.toolchain.as_ref()?).map(Language::target_jvm)
+        compile.language(self.toolchain(task).ok()?).map(Language::target_jvm)
     }
 
     #[must_use]
