@@ -4,11 +4,12 @@ use std::{
     process, slice,
 };
 
+use raddle_copy::{Contents, Kind};
 use serde::Deserialize;
 
 use super::{
-    Compile, FilePattern, FileSource, Javadoc, Launch, PublicationId, Publish, StartScripts, TaskId, Test,
-    name::TaskType,
+    Compile, FilePattern, FileSource, Javadoc, Launch, StartScripts, TaskId, Test, name::TaskType,
+    publishing::PublishingAction,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -56,55 +57,42 @@ impl TryFrom<Vec<String>> for Command {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Copied {
+    pub contents: Contents<FileSource>,
+    pub into: FilePattern,
+    pub kind: Kind,
+    pub classifier: Option<String>,
+    pub installation: Option<TaskId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
     Exec(Command),
     Clean(TaskId),
     Delete(Vec<FilePattern>),
-    Copy {
-        from: Vec<FileSource>,
-        into: FilePattern,
-    },
-    Zip {
-        from: Vec<FileSource>,
-        archive: FilePattern,
-    },
-    Jar {
-        from: Vec<FileSource>,
-        archive: FilePattern,
-        classifier: Option<String>,
-    },
+    Copy(Copied),
     JavaCompile(Compile),
     Javadoc(Javadoc),
     JavaExec(Launch, Vec<String>),
     CreateStartScripts(StartScripts),
     Test(Test),
-    GenerateMavenPom {
-        publication: PublicationId,
-        destination: FilePattern,
-    },
-    GenerateModuleMetadata {
-        publication: PublicationId,
-        output: FilePattern,
-    },
-    Publish(Publish),
+    Publishing(PublishingAction),
 }
 
 impl Action {
     pub(crate) fn sources(&self) -> &[FileSource] {
         match self {
-            Self::Copy { from, .. } | Self::Zip { from, .. } => from,
+            Self::Copy(copied) if copied.kind != Kind::Jar => copied.contents.sources(),
             Self::JavaCompile(compile) => &compile.source,
             Self::Javadoc(javadoc) => &javadoc.source,
             Self::Test(test) => test.classes(),
             Self::Exec(_)
             | Self::Clean(_)
             | Self::Delete(_)
-            | Self::Jar { .. }
+            | Self::Copy(_)
             | Self::JavaExec(..)
             | Self::CreateStartScripts(_)
-            | Self::GenerateMavenPom { .. }
-            | Self::GenerateModuleMetadata { .. }
-            | Self::Publish(_) => &[],
+            | Self::Publishing(_) => &[],
         }
     }
 
@@ -112,7 +100,11 @@ impl Action {
         let (classpath, processors): (&[FileSource], &[FileSource]) = match self {
             Self::JavaCompile(compile) => (&compile.classpath, &compile.processors),
             Self::Javadoc(javadoc) => (&javadoc.classpath, &[]),
-            Self::Jar { from, .. } => (from, &[]),
+            Self::Copy(Copied {
+                contents,
+                kind: Kind::Jar,
+                ..
+            }) => (contents.sources(), &[]),
             Self::Test(test) => (test.classpath(), &[]),
             Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
                 (&launch.classpath, &[])
@@ -120,33 +112,25 @@ impl Action {
             Self::Exec(_)
             | Self::Clean(_)
             | Self::Delete(_)
-            | Self::Copy { .. }
-            | Self::Zip { .. }
-            | Self::GenerateMavenPom { .. }
-            | Self::GenerateModuleMetadata { .. }
-            | Self::Publish(_) => (&[], &[]),
+            | Self::Copy(_)
+            | Self::Publishing(_) => (&[], &[]),
         };
         classpath.iter().chain(processors)
     }
 
-    pub(crate) const fn outputs(&self) -> &[FilePattern] {
+    pub(crate) fn outputs(&self) -> &[FilePattern] {
         match self {
             Self::Test(test) => test.reports(),
-            Self::Copy { into: output, .. }
-            | Self::Zip { archive: output, .. }
-            | Self::Jar { archive: output, .. }
+            Self::Copy(Copied { into: output, .. })
             | Self::JavaCompile(Compile {
                 destination: output, ..
             })
             | Self::Javadoc(Javadoc {
                 destination: output, ..
             })
-            | Self::CreateStartScripts(StartScripts { output, .. })
-            | Self::GenerateMavenPom {
-                destination: output, ..
-            }
-            | Self::GenerateModuleMetadata { output, .. } => slice::from_ref(output),
-            Self::Exec(_) | Self::Clean(_) | Self::Delete(_) | Self::JavaExec(..) | Self::Publish(_) => &[],
+            | Self::CreateStartScripts(StartScripts { output, .. }) => slice::from_ref(output),
+            Self::Publishing(action) => action.output().map_or_default(slice::from_ref),
+            Self::Exec(_) | Self::Clean(_) | Self::Delete(_) | Self::JavaExec(..) => &[],
         }
     }
 
@@ -155,56 +139,42 @@ impl Action {
             Self::Delete(paths) => paths,
             Self::Exec(_)
             | Self::Clean(_)
-            | Self::Copy { .. }
-            | Self::Zip { .. }
-            | Self::Jar { .. }
+            | Self::Copy(_)
             | Self::JavaCompile(_)
             | Self::Javadoc(_)
             | Self::JavaExec(..)
             | Self::CreateStartScripts(_)
             | Self::Test(_)
-            | Self::GenerateMavenPom { .. }
-            | Self::GenerateModuleMetadata { .. }
-            | Self::Publish(_) => &[],
+            | Self::Publishing(_) => &[],
         }
     }
 
     #[must_use]
     pub fn classifier(&self) -> Option<&str> {
-        if let Self::Jar { classifier, .. } = self {
-            classifier.as_deref()
-        } else {
-            None
-        }
+        let Self::Copy(copied) = self else { return None };
+        copied.classifier.as_deref()
     }
 
     #[must_use]
     pub const fn can_be_up_to_date(&self) -> bool {
-        !matches!(self, Self::GenerateModuleMetadata { .. })
+        !matches!(self, Self::Publishing(action) if action.is_untracked())
     }
 
     pub(crate) const fn uses_jdk(&self) -> bool {
         matches!(self, Self::JavaCompile(_) | Self::Javadoc(_) | Self::JavaExec(..) | Self::Test(_))
     }
 
-    pub(crate) const fn task_type(&self) -> TaskType {
+    pub(crate) fn task_type(&self) -> TaskType {
         match self {
             Self::Exec(_) => TaskType::Exec,
             Self::Clean(_) | Self::Delete(_) => TaskType::Delete,
-            Self::Copy { .. } => TaskType::Copy,
-            Self::Zip { .. } => TaskType::Zip,
-            Self::Jar { .. } => TaskType::Jar,
+            Self::Copy(copied) => copied.kind.into(),
             Self::JavaCompile(_) => TaskType::JavaCompile,
             Self::Javadoc(_) => TaskType::Javadoc,
             Self::JavaExec(..) => TaskType::JavaExec,
             Self::CreateStartScripts(_) => TaskType::CreateStartScripts,
             Self::Test(_) => TaskType::Test,
-            Self::GenerateMavenPom { .. } => TaskType::GenerateMavenPom,
-            Self::GenerateModuleMetadata { .. } => TaskType::GenerateModuleMetadata,
-            Self::Publish(Publish { repository: None, .. }) => TaskType::PublishToMavenLocal,
-            Self::Publish(Publish {
-                repository: Some(_), ..
-            }) => TaskType::PublishToMavenRepository,
+            Self::Publishing(action) => action.task_type(),
         }
     }
 }
@@ -214,19 +184,12 @@ impl Hash for Action {
         words(state, [<&str>::from(self.task_type())]);
         match self {
             Self::Exec(command) => command.hash(state),
-            Self::Clean(_) | Self::Publish(_) => {}
-            Self::GenerateMavenPom {
-                destination: output, ..
-            }
-            | Self::GenerateModuleMetadata { output, .. } => words(state, [output]),
+            Self::Clean(_) => {}
+            Self::Publishing(action) => words(state, action.output()),
             Self::Delete(paths) => words(state, paths),
-            Self::Copy { from, into: output }
-            | Self::Zip { from, archive: output }
-            | Self::Jar {
-                from, archive: output, ..
-            } => {
-                sources(state, from);
-                words(state, [output]);
+            Self::Copy(Copied { contents, into, .. }) => {
+                copied(state, contents);
+                words(state, [into]);
             }
             Self::JavaCompile(compile) => {
                 sources(state, &compile.source);
@@ -267,6 +230,20 @@ impl Hash for Action {
             }
         }
     }
+}
+
+fn copied(state: &mut impl Hasher, contents: &Contents<FileSource>) {
+    let specs = contents.specs();
+    state.write(&u64::try_from(specs.len()).unwrap_or(u64::MAX).to_le_bytes());
+    specs.for_each(|(spec, from)| {
+        sources(state, from);
+        words(state, [spec.destination()]);
+        let (file, directory) = spec.permissions();
+        [file, directory]
+            .map(|permissions| permissions.map_or(u64::MAX, |permissions| u64::from(permissions.mode())))
+            .iter()
+            .for_each(|mode| state.write(&mode.to_le_bytes()));
+    });
 }
 
 fn launched(state: &mut impl Hasher, launch: &Launch) {

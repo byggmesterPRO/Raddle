@@ -7,7 +7,8 @@ use serde::Deserialize;
 use super::{
     Action, Command, Compile, FileNotation, FilePattern, FileSource, Implementation, Javadoc, Launching, MissingValue,
     Notations, Reference, Relation, Relations, Resolve, TaskFile, TaskProperty, TaskSpec, TaskType, Testing, Unresolved,
-    config::{JAR_EXTENSION, JAVADOC_DIRECTORY, ZIP_EXTENSION},
+    config::JAVADOC_DIRECTORY,
+    copy::Copying,
     extended, files,
 };
 
@@ -62,10 +63,7 @@ pub enum Invalid {
 struct TypedProperties {
     command: Option<Command>,
     delete: Option<Vec<String>>,
-    from: Option<Vec<FileNotation<String>>>,
-    into: Option<String>,
-    archive: Option<String>,
-    archive_classifier: Option<String>,
+    copying: Copying,
     source: Patterns,
     classpath: Notations,
     destination_directory: Option<String>,
@@ -80,17 +78,16 @@ impl TypedProperties {
         [
             (TaskProperty::Command, self.command.is_some()),
             (TaskProperty::Delete, self.delete.is_some()),
-            (TaskProperty::From, self.from.is_some()),
-            (TaskProperty::Into, self.into.is_some()),
-            (TaskProperty::Archive, self.archive.is_some()),
-            (TaskProperty::ArchiveClassifier, self.archive_classifier.is_some()),
+        ]
+        .into_iter()
+        .chain(self.copying.given().map(|property| (property, true)))
+        .chain([
             (TaskProperty::Source, self.source.is_some()),
             (TaskProperty::Classpath, self.classpath.is_some()),
             (TaskProperty::DestinationDirectory, self.destination_directory.is_some()),
             (TaskProperty::Options, self.options.is_some()),
             (TaskProperty::Title, self.title.is_some()),
-        ]
-        .into_iter()
+        ])
         .filter_map(|(property, given)| given.then_some(property))
         .chain(self.launching.given())
         .chain(self.testing.given())
@@ -114,10 +111,7 @@ impl TypedProperties {
         let Self {
             command,
             delete,
-            from,
-            into,
-            archive,
-            archive_classifier,
+            copying,
             source,
             classpath,
             destination_directory,
@@ -127,14 +121,15 @@ impl TypedProperties {
             testing,
         } = self;
         let missing = |property| Implementation::Invalid(MissingValue::new(task_type, property));
-        let from = files(from, resolver)?;
         let action = |action| Implementation::Action(action);
         Ok(match task_type {
             TaskType::DefaultTask
             | TaskType::GenerateMavenPom
             | TaskType::GenerateModuleMetadata
             | TaskType::PublishToMavenRepository
-            | TaskType::PublishToMavenLocal => None,
+            | TaskType::PublishToMavenLocal
+            | TaskType::GenerateIvyDescriptor
+            | TaskType::PublishToIvyRepository => None,
             TaskType::Exec => Some(command.map_or_else(
                 || missing(TaskProperty::Command),
                 |command| action(Action::Exec(command)),
@@ -142,30 +137,9 @@ impl TypedProperties {
             TaskType::Delete => Some(action(Action::Delete(
                 delete.into_iter().flatten().map(FilePattern::path).collect(),
             ))),
-            TaskType::Copy => Some(match into {
-                None => missing(TaskProperty::Into),
-                Some(into) => action(Action::Copy {
-                    from,
-                    into: FilePattern::path(into),
-                }),
-            }),
-            TaskType::Zip => Some(match archive.or_else(|| resolver.archive(ZIP_EXTENSION, None)) {
-                None => missing(TaskProperty::Archive),
-                Some(archive) => action(Action::Zip {
-                    from,
-                    archive: FilePattern::path(archive),
-                }),
-            }),
-            TaskType::Jar => Some(
-                match archive.or_else(|| resolver.archive(JAR_EXTENSION, archive_classifier.as_deref())) {
-                    None => missing(TaskProperty::Archive),
-                    Some(archive) => action(Action::Jar {
-                        from,
-                        archive: FilePattern::path(archive),
-                        classifier: archive_classifier,
-                    }),
-                },
-            ),
+            TaskType::Copy | TaskType::Sync | TaskType::Zip | TaskType::Tar | TaskType::Jar => {
+                copying.implementation(task_type, resolver)?
+            }
             TaskType::JavaCompile => Some(match (classpath, destination_directory) {
                 (None, _) => missing(TaskProperty::Classpath),
                 (_, None) => missing(TaskProperty::DestinationDirectory),
@@ -215,16 +189,13 @@ fn compile(
 
 pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, Relations), Invalid> {
     let (launching, testing) = (task.launching(), task.testing());
+    let copying = task.copying();
     let TaskFile {
         description,
         group,
         task_type,
         command,
         delete,
-        from,
-        into,
-        archive,
-        archive_classifier,
         source,
         classpath,
         destination_directory,
@@ -247,10 +218,7 @@ pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, R
     let typed = TypedProperties {
         command,
         delete,
-        from,
-        into,
-        archive,
-        archive_classifier,
+        copying,
         source,
         classpath,
         destination_directory,

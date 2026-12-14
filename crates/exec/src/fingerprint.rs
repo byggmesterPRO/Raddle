@@ -8,8 +8,9 @@ use std::{
 use blake3::{Hash, Hasher};
 use glob::Pattern;
 use parking_lot::Mutex;
+use raddle_copy::CopyError;
 use raddle_deps::{File as Root, Session};
-use raddle_model::{Action, Build, FileSource, Projects, TaskSpec};
+use raddle_model::{Action, Build, FileSource, Projects, PublishingAction, TaskSpec};
 use walkdir::WalkDir;
 
 use super::{
@@ -66,7 +67,7 @@ pub fn inputs(
     let mut hasher = Hasher::new();
     action.hash(&mut Feed(&mut hasher));
     tests.iter().for_each(|pattern| word(&mut hasher, pattern));
-    if let Action::GenerateMavenPom { publication, .. } = action {
+    if let Action::Publishing(PublishingAction::GenerateMavenPom(publication, _)) = action {
         raddle_publish::pom(build, *publication)?.hash(&mut Feed(&mut hasher));
     }
     hasher.update(&u64::try_from(spec.outputs().count()).unwrap_or(u64::MAX).to_le_bytes());
@@ -219,7 +220,7 @@ fn is_tracked(dir: &Path, path: &Path) -> bool {
 }
 
 const fn unreadable(path: PathBuf, source: io::Error) -> ActionError {
-    ActionError::Fingerprint { path, source }
+    ActionError::Copy(CopyError::Read { path, source })
 }
 
 struct Feed<'h>(&'h mut Hasher);

@@ -6,34 +6,23 @@ use std::{
     time::SystemTime,
 };
 
-use raddle_deps::{Checksum, maven_local};
-use raddle_model::{Build, Publication, Publish, PublishingRepository, RepositoryRoot, TaskId};
+use raddle_deps::maven_local;
+use raddle_model::{Build, Publication, Publish};
 use roxmltree::Document;
 
 use super::{
-    component::{self, Artifact, FileName},
+    component::{self, FileName},
     config::{
-        CHECKSUMS, GROUP_SEPARATOR, LOCAL_METADATA_FILE, MAVEN_LOCAL, METADATA_FILE, MODULE_EXTENSION, POM_EXTENSION,
-        SNAPSHOT, VERSION_SEPARATOR,
+        CHECKSUMS, GROUP_SEPARATOR, LOCAL_METADATA_FILE, METADATA_FILE, MODULE_EXTENSION, POM_EXTENSION, SNAPSHOT,
+        VERSION_SEPARATOR,
     },
-    error::{Failure, PublishError},
+    error::Failure,
     metadata::{self, Metadata, Published, Snapshot, Stamp},
-    validate, write,
+    put, validate,
 };
 
-pub fn publish(build: &Build, publish: &Publish) -> Result<(), PublishError> {
-    let publications = build.publications();
-    let publication = publications.get(publish.publication);
-    let repository = publish.repository.map(|id| publications.repository(id));
-    deploy(build, publish, publication, repository).map_err(|cause| PublishError::Publish {
-        publication: publication.name().to_owned(),
-        repository: repository.map_or(MAVEN_LOCAL, PublishingRepository::name).to_owned(),
-        cause,
-    })
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Target {
+pub enum Target {
     Local,
     Remote,
 }
@@ -47,19 +36,11 @@ impl Target {
     }
 
     fn put(self, path: &Path, content: impl FnOnce(&mut BufWriter<File>) -> io::Result<()>) -> Result<(), Failure> {
-        write(path, content)?;
-        if self == Self::Local {
-            return Ok(());
-        }
-        let digests = Checksum::digests(path, CHECKSUMS.into_iter()).map_err(|source| Failure::Read {
-            path: path.to_path_buf(),
-            source,
-        })?;
-        CHECKSUMS.into_iter().try_for_each(|kind| {
-            digests(kind).map_or(Ok(()), |digest| {
-                write(&path.with_added_extension(kind.name()), |out| write!(out, "{digest}"))
-            })
-        })
+        let checksums: &[_] = match self {
+            Self::Local => &[],
+            Self::Remote => &CHECKSUMS,
+        };
+        put(path, checksums, content)
     }
 
     fn snapshot(self, directory: &Path) -> Result<Snapshot, Failure> {
@@ -78,35 +59,26 @@ impl Target {
     }
 }
 
-fn generated<'b>(build: &'b Build, task: TaskId, extension: &'static str) -> impl Iterator<Item = Artifact<'b>> {
-    component::task_artifacts(build, task).map(move |artifact| Artifact { extension, ..artifact })
-}
-
-fn deploy(
+pub fn deploy(
     build: &Build,
     publish: &Publish,
     publication: &Publication,
-    repository: Option<&PublishingRepository>,
+    (target, directory): (Target, Option<&Path>),
 ) -> Result<(), Failure> {
     let coordinates = publication.coordinates();
     let mut artifacts = component::component_artifacts(build, publication);
     let (main, pom) = (component::main_artifact(&artifacts), artifacts.len());
-    artifacts.extend(generated(build, publish.pom, POM_EXTENSION));
+    artifacts.extend(component::generated(build, publish.descriptor, POM_EXTENSION));
     artifacts.extend(
         publish
             .metadata
             .into_iter()
-            .flat_map(|task| generated(build, task, MODULE_EXTENSION)),
+            .flat_map(|task| component::generated(build, task, MODULE_EXTENSION)),
     );
     let artifacts = validate::publication(publication.name(), &coordinates, artifacts)?;
-    let target = if repository.is_some() {
-        Target::Remote
-    } else {
-        Target::Local
-    };
-    let root = match repository.map(PublishingRepository::root) {
-        Some(RepositoryRoot::Directory(dir)) => Cow::Borrowed(dir.as_path()),
-        Some(RepositoryRoot::MavenLocal) | None => Cow::Owned(maven_local(build).map_err(Failure::MavenLocal)?),
+    let root = match directory {
+        Some(dir) => Cow::Borrowed(dir),
+        None => Cow::Owned(maven_local(build).map_err(Failure::MavenLocal)?),
     };
     let mut module = root.into_owned();
     coordinates

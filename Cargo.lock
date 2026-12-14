@@ -2248,6 +2248,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "raddle-copy"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "itertools",
+ "rustc-hash",
+ "serde",
+ "tar",
+ "thiserror",
+ "walkdir",
+ "zip",
+]
+
+[[package]]
 name = "raddle-deps"
 version = "0.1.0"
 dependencies = [
@@ -2299,6 +2313,7 @@ dependencies = [
  "parking_lot",
  "postcard",
  "proptest",
+ "raddle-copy",
  "raddle-deps",
  "raddle-help",
  "raddle-model",
@@ -2350,6 +2365,7 @@ dependencies = [
  "itertools",
  "java-properties",
  "miette",
+ "raddle-copy",
  "raddle-option",
  "raddle-rows",
  "raddle-testing",

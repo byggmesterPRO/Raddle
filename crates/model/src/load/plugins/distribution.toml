@@ -1,0 +1,25 @@
+[tasks.distZip]
+type = "Zip"
+description = "Bundles the project as a distribution."
+group = "distribution"
+
+[tasks.distTar]
+type = "Tar"
+description = "Bundles the project as a distribution."
+group = "distribution"
+
+[tasks.installDist]
+type = "Sync"
+description = "Installs the project as a distribution as-is."
+group = "distribution"
+
+[tasks.assembleDist]
+description = "Assembles the main distributions"
+group = "distribution"
+depends-on = ["distZip", "distTar"]
+
+[tasks.assemble]
+depends-on = ["distZip", "distTar"]
+
+[configurations.archives]
+artifacts = ["distZip", "distTar"]

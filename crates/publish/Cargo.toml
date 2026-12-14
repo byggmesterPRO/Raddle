@@ -1,6 +1,6 @@
 [package]
 name = "raddle-publish"
-description = "maven publishing of a raddle build: poms, gradle module metadata and repository layout"
+description = "maven and ivy publishing of a raddle build: poms, ivy descriptors, gradle module metadata and repository layouts"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

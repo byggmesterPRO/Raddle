@@ -16,7 +16,7 @@ mod publishing;
 mod resolution;
 mod task;
 
-pub use action::{Action, Command};
+pub use action::{Action, Command, Copied};
 pub use config::{IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR};
 pub use dependency::{
     Addition, ArtifactSelection, AttributeRule, AttributeSchema, AttributeValue, CapabilityRequest, CapabilityRules,
@@ -34,7 +34,8 @@ pub use project::{
     Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties, project_property,
 };
 pub use publishing::{
-    Component, Coordinates, Publication, Publications, Publish, PublishingRepository, RepositoryRoot,
+    Component, Coordinates, Publication, PublicationKind, Publications, Publish, PublishingAction,
+    PublishingRepository, RepositoryRoot, is_identifier,
 };
 pub use raddle_option::{Argument, Builtin, OptionError, TaskOption, Token};
 pub use resolution::{

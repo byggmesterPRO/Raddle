@@ -1,3 +1,5 @@
+mod archives;
+
 use std::{
     borrow::Cow,
     error::Error,
@@ -13,6 +15,8 @@ use raddle_plan::plan;
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
 use walkdir::WalkDir;
 use zip::ZipArchive;
+
+use archives::{tarred, zipped};
 
 const NOTHING: &[&str] = &[];
 
@@ -986,4 +990,82 @@ fn only_if_skips_tasks_and_fails_on_unreadable_files() {
         .collect::<Vec<_>>()
         .join("\n");
     assert_fixture_snapshot!(ONLY_IF, format!("{all}\ncopied: {copied}\n{broken}"));
+}
+
+const DISTRIBUTION: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    --- build.toml
+    plugins = ["distribution"]
+    version = "1.0"
+    [tasks.distZip]
+    from = ["extra.txt"]
+    [tasks.bundle]
+    type = "Tar"
+    from = ["src/main/dist/docs"]
+    into = "root"
+    archive = "out/bundle.tar"
+    file-permissions = "600"
+    with = [{ into = "/bin", from = ["scripts"], file-permissions = "rwxr-x---" }]
+    [tasks.clash]
+    type = "Tar"
+    from = ["src/main/dist"]
+    archive = "out/clash.tar"
+    with = [{ from = ["more"] }]
+    --- extra.txt
+    extra
+    --- scripts/run
+    run
+    --- more/README.txt
+    again
+    --- src/main/dist/README.txt
+    readme
+    --- src/main/dist/docs/guide.txt
+    guide
+"#};
+
+fn listed(dir: &Path) -> String {
+    WalkDir::new(dir)
+        .min_depth(1)
+        .sort_by_file_name()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            Some(
+                entry
+                    .path()
+                    .strip_prefix(dir)
+                    .ok()?
+                    .to_string_lossy()
+                    .replace(MAIN_SEPARATOR, "/"),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn distribution_plugin_bundles_and_installs_like_gradle() {
+    let dir = unpack(DISTRIBUTION).expect("fixture unpacks");
+    let built = summary(dir.path(), &["assembleDist", "installDist", "bundle"], OPTIONS);
+    let tar = fs::read(dir.path().join("build/distributions/demo-1.0.tar")).expect("tar is written");
+    let install = dir.path().join("build/install/demo");
+    fs::write(install.join("stale.txt"), "stale").expect("stale file is written");
+    fs::create_dir_all(install.join("old/empty")).expect("stale directory is created");
+    let synced = summary(dir.path(), &["installDist"], OPTIONS);
+    let unchanged = summary(dir.path(), &["assembleDist", "installDist"], OPTIONS);
+    let clash = summary(dir.path(), &["clash"], OPTIONS);
+    let out = [
+        built,
+        zipped(&dir.path().join("build/distributions/demo-1.0.zip")),
+        tarred(&dir.path().join("build/distributions/demo-1.0.tar")),
+        format!("whole tar records: {}", tar.len() % 10_240 == 0),
+        tarred(&dir.path().join("out/bundle.tar")),
+        synced,
+        listed(&install),
+        unchanged,
+        clash,
+        format!("clash removed: {}", !dir.path().join("out/clash.tar").exists()),
+    ];
+    assert_fixture_snapshot!(DISTRIBUTION, out.join("\n"));
 }

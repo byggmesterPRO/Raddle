@@ -58,13 +58,5 @@ fn created(directory: PathBuf) -> Result<PathBuf, ActionError> {
 }
 
 fn entries(roots: Vec<Root<'_>>) -> Result<Vec<PathBuf>, ActionError> {
-    let entries = roots.into_iter().try_fold(Vec::new(), |mut entries, root| {
-        match root {
-            Root::Path(path) => entries.push(path),
-            Root::Pattern(dir, pattern) if pattern.is_path() => entries.push(dir.join(pattern.as_ref())),
-            root @ Root::Pattern(..) => entries.extend(fingerprint::files([root])?),
-        }
-        Ok::<_, ActionError>(entries)
-    })?;
-    Ok(entries.into_iter().unique().collect())
+    Ok(operations::expand(roots)?.into_iter().unique().collect())
 }

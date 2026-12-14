@@ -1,14 +1,14 @@
 use std::{borrow::Borrow, fmt, marker::PhantomData};
 
-use derive_more::Into;
 use itertools::Itertools;
+use raddle_copy::Kind;
 use serde::Deserialize;
 use strum::{Display, IntoStaticStr};
 use thiserror::Error;
 
 use super::{
     Path, TaskOption,
-    config::{FORBIDDEN, FORBIDDEN_AT_EDGE, GROUP_SEPARATOR, INCLUDE_HINT, SEPARATOR},
+    config::{FORBIDDEN, FORBIDDEN_AT_EDGE, GROUP_SEPARATOR},
 };
 
 pub(crate) fn implicit_group<'a>(path: &'a Path, root: &'a str) -> impl fmt::Display + 'a {
@@ -29,7 +29,14 @@ pub enum TaskProperty {
     Delete,
     From,
     Into,
+    With,
+    #[strum(serialize = "filePermissions")]
+    FilePermissions,
+    #[strum(serialize = "dirPermissions")]
+    DirPermissions,
     Archive,
+    #[strum(serialize = "archiveBaseName")]
+    ArchiveBaseName,
     #[strum(serialize = "archiveClassifier")]
     ArchiveClassifier,
     Source,
@@ -65,7 +72,9 @@ pub enum TaskType {
     Exec,
     Delete,
     Copy,
+    Sync,
     Zip,
+    Tar,
     Jar,
     JavaCompile,
     Javadoc,
@@ -80,6 +89,10 @@ pub enum TaskType {
     PublishToMavenRepository,
     #[serde(skip)]
     PublishToMavenLocal,
+    #[serde(skip)]
+    GenerateIvyDescriptor,
+    #[serde(skip)]
+    PublishToIvyRepository,
 }
 
 impl TaskType {
@@ -89,7 +102,9 @@ impl TaskType {
             Self::Exec => "raddle.Exec",
             Self::Delete => "raddle.Delete",
             Self::Copy => "raddle.Copy",
+            Self::Sync => "raddle.Sync",
             Self::Zip => "raddle.Zip",
+            Self::Tar => "raddle.Tar",
             Self::Jar => "raddle.Jar",
             Self::JavaCompile => "raddle.JavaCompile",
             Self::Javadoc => "raddle.Javadoc",
@@ -100,6 +115,8 @@ impl TaskType {
             Self::GenerateModuleMetadata => "raddle.GenerateModuleMetadata",
             Self::PublishToMavenRepository => "raddle.PublishToMavenRepository",
             Self::PublishToMavenLocal => "raddle.PublishToMavenLocal",
+            Self::GenerateIvyDescriptor => "raddle.GenerateIvyDescriptor",
+            Self::PublishToIvyRepository => "raddle.PublishToIvyRepository",
         }
     }
 
@@ -109,16 +126,14 @@ impl TaskType {
             | Self::GenerateMavenPom
             | Self::GenerateModuleMetadata
             | Self::PublishToMavenRepository
-            | Self::PublishToMavenLocal => &[],
+            | Self::PublishToMavenLocal
+            | Self::GenerateIvyDescriptor
+            | Self::PublishToIvyRepository => &[],
             Self::Exec => &[TaskProperty::Command],
             Self::Delete => &[TaskProperty::Delete],
-            Self::Copy => &[TaskProperty::From, TaskProperty::Into],
-            Self::Zip => &[TaskProperty::From, TaskProperty::Archive],
-            Self::Jar => &[
-                TaskProperty::From,
-                TaskProperty::Archive,
-                TaskProperty::ArchiveClassifier,
-            ],
+            Self::Copy | Self::Sync => COPIED.split_at(COPIED.len() - 3).0,
+            Self::Zip | Self::Tar => COPIED.split_at(COPIED.len() - 1).0,
+            Self::Jar => COPIED,
             Self::JavaCompile => &[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
@@ -160,6 +175,29 @@ impl TaskType {
             &[TaskOption::Rerun, TaskOption::Tests]
         } else {
             &[TaskOption::Rerun]
+        }
+    }
+}
+
+const COPIED: &[TaskProperty] = &[
+    TaskProperty::From,
+    TaskProperty::Into,
+    TaskProperty::With,
+    TaskProperty::FilePermissions,
+    TaskProperty::DirPermissions,
+    TaskProperty::Archive,
+    TaskProperty::ArchiveBaseName,
+    TaskProperty::ArchiveClassifier,
+];
+
+impl From<Kind> for TaskType {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Copy => Self::Copy,
+            Kind::Sync => Self::Sync,
+            Kind::Zip => Self::Zip,
+            Kind::Tar => Self::Tar,
+            Kind::Jar => Self::Jar,
         }
     }
 }
@@ -234,34 +272,6 @@ pub enum NameError {
     Forbidden { description: &'static str, name: String },
     #[error("The {description} '{name}' must not start or end with a '{FORBIDDEN_AT_EDGE}'.")]
     Edge { description: &'static str, name: String },
-}
-
-#[derive(Debug, Error)]
-#[error("{0} {INCLUDE_HINT}")]
-pub struct IncludeError(NameError);
-
-#[derive(Debug, Deserialize, Into)]
-#[serde(try_from = "String")]
-pub struct Include(Path);
-
-impl TryFrom<String> for Include {
-    type Error = IncludeError;
-
-    fn try_from(text: String) -> Result<Self, IncludeError> {
-        let text = text
-            .strip_prefix(SEPARATOR)
-            .unwrap_or(&text)
-            .trim_end_matches(SEPARATOR);
-        if text.is_empty() {
-            return Ok(Self(Path::ROOT));
-        }
-        text.split(SEPARATOR)
-            .try_fold(Path::ROOT, |path, segment| {
-                validate(segment, Project::DESCRIPTION).map(|()| path.child(segment))
-            })
-            .map(Self)
-            .map_err(IncludeError)
-    }
 }
 
 pub fn validate(name: &str, description: &'static str) -> Result<(), NameError> {

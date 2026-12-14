@@ -4,7 +4,10 @@ use std::{
     path::{Path as FsPath, PathBuf},
 };
 
+use derive_more::Into;
 use raddle_rows::Rows;
+use serde::Deserialize;
+use thiserror::Error;
 use typed_index_collections::{TiSlice, TiVec};
 
 mod project_property;
@@ -13,7 +16,39 @@ mod properties;
 pub use project_property::{project_properties, project_property};
 pub use properties::{Network, Properties, Property, Scope, StartParameter, Writes};
 
-use super::{Build, LoadError, LoadErrorKind, Path, ProjectId, config, name::implicit_group};
+use super::{
+    Build, LoadError, LoadErrorKind, Path, ProjectId, config,
+    config::{INCLUDE_HINT, SEPARATOR},
+    name::{NameError, Noun, Project, implicit_group, validate},
+};
+
+#[derive(Debug, Error)]
+#[error("{0} {INCLUDE_HINT}")]
+pub struct IncludeError(NameError);
+
+#[derive(Debug, Deserialize, Into)]
+#[serde(try_from = "String")]
+pub struct Include(Path);
+
+impl TryFrom<String> for Include {
+    type Error = IncludeError;
+
+    fn try_from(text: String) -> Result<Self, IncludeError> {
+        let text = text
+            .strip_prefix(SEPARATOR)
+            .unwrap_or(&text)
+            .trim_end_matches(SEPARATOR);
+        if text.is_empty() {
+            return Ok(Self(Path::ROOT));
+        }
+        text.split(SEPARATOR)
+            .try_fold(Path::ROOT, |path, segment| {
+                validate(segment, Project::DESCRIPTION).map(|()| path.child(segment))
+            })
+            .map(Self)
+            .map_err(IncludeError)
+    }
+}
 
 #[derive(Debug)]
 pub struct Projects {
