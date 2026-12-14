@@ -23,6 +23,7 @@ pub enum TaskOption {
     Rerun,
     SinglePath,
     Task,
+    Tests,
 }
 
 impl fmt::Display for TaskOption {
@@ -42,6 +43,7 @@ impl TaskOption {
             Self::Rerun => "rerun",
             Self::SinglePath => "single-path",
             Self::Task => "task",
+            Self::Tests => "tests",
         }
     }
 
@@ -57,13 +59,21 @@ impl TaskOption {
             Self::Rerun => "Causes the task to be re-run even if up-to-date.",
             Self::SinglePath => "Show at most one path to each dependency",
             Self::Task => "The task to show help for.",
+            Self::Tests => {
+                "Sets test class or method name to be included (in addition to the test task filters), '*' is supported."
+            }
         }
     }
 
     const fn takes_value(self) -> bool {
         matches!(
             self,
-            Self::Configuration | Self::Dependency | Self::InsightConfiguration | Self::Property | Self::Task
+            Self::Configuration
+                | Self::Dependency
+                | Self::InsightConfiguration
+                | Self::Property
+                | Self::Task
+                | Self::Tests
         )
     }
 }
@@ -149,7 +159,7 @@ pub fn parse<'t>(
             .filter(|(seen, value)| *seen == option && value.is_some())
             .count()
     };
-    let repeated = TaskOption::iter().find(|&option| values(option) > 1);
+    let repeated = TaskOption::iter().find(|&option| option != TaskOption::Tests && values(option) > 1);
     repeated.map_or(Ok(arguments), |option| Err(OptionError::Multiple(option.name())))
 }
 

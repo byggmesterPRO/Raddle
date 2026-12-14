@@ -14,7 +14,7 @@ use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG};
 use super::{
     ActionError,
     config::{CLASSPATH_SEPARATOR, COMPILER_ARGUMENTS_FILE, PROCESSING_VERSION, TEMPORARY_DIRECTORY, UNSHARED_TABLE},
-    created, entries, fingerprint, launched, toolchain,
+    created, entries, escaped, fingerprint, launched, toolchain,
 };
 
 struct Main;
@@ -136,15 +136,6 @@ impl<W: Write> Arguments<W, Sources> {
             .try_for_each(|source| self.joined(iter::once(source.to_string_lossy())))?;
         Ok(self.out)
     }
-}
-
-fn escaped(out: &mut impl Write, word: &str) -> io::Result<()> {
-    word.as_bytes()
-        .split_inclusive(|byte| matches!(byte, b'\\' | b'"'))
-        .try_for_each(|chunk| match chunk.split_last() {
-            Some((&last @ (b'\\' | b'"'), head)) => out.write_all(head).and_then(|()| out.write_all(&[b'\\', last])),
-            _ => out.write_all(chunk),
-        })
 }
 
 pub fn command(

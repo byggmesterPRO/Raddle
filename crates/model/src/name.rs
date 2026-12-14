@@ -7,7 +7,7 @@ use strum::{Display, IntoStaticStr};
 use thiserror::Error;
 
 use super::{
-    Path,
+    Path, TaskOption,
     config::{FORBIDDEN, FORBIDDEN_AT_EDGE, GROUP_SEPARATOR, INCLUDE_HINT, SEPARATOR},
 };
 
@@ -51,6 +51,12 @@ pub enum TaskProperty {
     DefaultJvmOpts,
     #[strum(serialize = "outputDirectory")]
     OutputDirectory,
+    #[strum(serialize = "testClassesDirs")]
+    TestClassesDirs,
+    Reports,
+    Filter,
+    #[strum(serialize = "ignoreFailures")]
+    IgnoreFailures,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, IntoStaticStr, Display)]
@@ -65,6 +71,7 @@ pub enum TaskType {
     Javadoc,
     JavaExec,
     CreateStartScripts,
+    Test,
     #[serde(skip)]
     GenerateMavenPom,
     #[serde(skip)]
@@ -88,6 +95,7 @@ impl TaskType {
             Self::Javadoc => "raddle.Javadoc",
             Self::JavaExec => "raddle.JavaExec",
             Self::CreateStartScripts => "raddle.CreateStartScripts",
+            Self::Test => "raddle.Test",
             Self::GenerateMavenPom => "raddle.GenerateMavenPom",
             Self::GenerateModuleMetadata => "raddle.GenerateModuleMetadata",
             Self::PublishToMavenRepository => "raddle.PublishToMavenRepository",
@@ -137,6 +145,21 @@ impl TaskType {
                 TaskProperty::DefaultJvmOpts,
                 TaskProperty::OutputDirectory,
             ],
+            Self::Test => &[
+                TaskProperty::TestClassesDirs,
+                TaskProperty::Classpath,
+                TaskProperty::Reports,
+                TaskProperty::Filter,
+                TaskProperty::IgnoreFailures,
+            ],
+        }
+    }
+
+    pub(crate) const fn options(self) -> &'static [TaskOption] {
+        if matches!(self, Self::Test) {
+            &[TaskOption::Rerun, TaskOption::Tests]
+        } else {
+            &[TaskOption::Rerun]
         }
     }
 }

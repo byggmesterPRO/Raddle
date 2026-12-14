@@ -10,10 +10,7 @@ use raddle_model::Path;
 use raddle_plan::NodeId;
 use typed_index_collections::TiVec;
 
-use super::{
-    Outcome,
-    job::{Chunk, Stream},
-};
+use super::Outcome;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LogLevel {
@@ -30,6 +27,24 @@ impl LogLevel {
     #[must_use]
     pub fn shows(self, level: Self) -> bool {
         self <= level
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stream {
+    Out,
+    Err,
+}
+
+pub struct Chunk {
+    pub(super) node: NodeId,
+    stream: Stream,
+    bytes: Vec<u8>,
+}
+
+impl Chunk {
+    pub(super) const fn new(node: NodeId, stream: Stream, bytes: Vec<u8>) -> Self {
+        Self { node, stream, bytes }
     }
 }
 

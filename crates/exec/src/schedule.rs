@@ -17,10 +17,10 @@ use typed_index_collections::TiVec;
 use super::{
     Options, Outcome, Summary, action,
     config::RECYCLED,
-    console::Console,
+    console::{Chunk, Console},
     error::{ActionError, Invalid, Predicate, Stalled, TaskFailure},
     history::{Entry, Files, Tasks},
-    job::{Chunk, Done, Job, Message, Shared},
+    job::{Done, Job, Message, Shared},
     readiness::Readiness,
 };
 
@@ -46,6 +46,7 @@ pub fn run<'a>(
             session,
             cache: options.build_cache,
             state,
+            level: options.log_level,
         };
         let queue = &queue;
         (0..options.workers.get()).for_each(|_| {
@@ -220,6 +221,7 @@ impl<'a: 'p, 'p> Scheduler<'a, 'p> {
             action,
             previous: self.history.get(tasks.path(task).as_ref()),
             rerun: self.options.rerun || self.plan.reruns(node),
+            tests: self.plan.tests(node),
         };
         if jobs.send(job).is_ok() {
             self.running += 1;

@@ -32,18 +32,19 @@ raddle build -x test --parallel --continue
 
 ## Crates
 
-| crate     | gradle counterpart                                                                    |
-| --------- | ------------------------------------------------------------------------------------- |
-| `model`   | settings, project tree, task container, `Path`, name validation                       |
-| `plan`    | task selection, `NameMatcher`, `DefaultExecutionPlan`, `DetermineExecutionPlanAction` |
-| `exec`    | task executer chain, up-to-date checks, worker scheduling                             |
-| `help`    | `help`, `tasks` and `projects` reports                                                |
-| `text`    | report headings and tree rendering                                                    |
-| `option`  | built-in task options and their command line parsing                                  |
-| `rows`    | compact row tables keyed by typed ids                                                 |
-| `publish` | `MavenPublishPlugin`, `GenerateMavenPom`, `GenerateModuleMetadata`, maven publishers  |
-| `cli`     | command line, build result and failure reporting                                      |
-| `testing` | fixture and snapshot helpers                                                          |
+| crate         | gradle counterpart                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `model`       | settings, project tree, task container, `Path`, name validation                                      |
+| `plan`        | task selection, `NameMatcher`, `DefaultExecutionPlan`, `DetermineExecutionPlanAction`                |
+| `exec`        | task executer chain, up-to-date checks, worker scheduling                                            |
+| `help`        | `help`, `tasks` and `projects` reports                                                               |
+| `text`        | report headings and tree rendering                                                                   |
+| `option`      | built-in task options and their command line parsing                                                 |
+| `rows`        | compact row tables keyed by typed ids                                                                |
+| `publish`     | `MavenPublishPlugin`, `GenerateMavenPom`, `GenerateModuleMetadata`, maven publishers                 |
+| `cli`         | command line, build result and failure reporting                                                     |
+| `testing`     | fixture and snapshot helpers                                                                         |
+| `testing-jvm` | `Test`, JUnit Platform launching, `TestSelectionMatcher`, `JUnitXmlResultWriter`, test event logging |
 
 ## Status
 
@@ -76,7 +77,8 @@ raddle build -x test --parallel --continue
 - [ ] publishing: `ivy-publish`
 - [x] `java` plugin: `main` and `test` source sets with `compileJava`, `processResources`, `classes`, `jar`, `compileTestJava`, `processTestResources`, `testClasses`, the `implementation`, `compileOnly`, `runtimeOnly`, `annotationProcessor`, classpath and `apiElements`/`runtimeElements` configurations with jvm attributes, `assemble` building the jar, task types `JavaCompile` (javac from `JAVA_HOME` or the `PATH` with gradle's arguments file, `source`, `classpath`, `destination-directory`, `options.annotation-processor-path`, `options.header-output-directory`, `options.generated-source-output-directory`, `options.compiler-args`, `options.release`), `Javadoc` (javadoc next to javac with gradle's options file, `source`, `classpath`, `destination-directory`, `title`) and `Jar` with its manifest and `archive-classifier`, the `java` extension with `source-compatibility`, `target-compatibility`, `with-javadoc-jar` and `with-sources-jar`, the `javadoc` task and the `org.gradle.jvm.version` attribute on classpaths and elements through `target-jvm-from`
 - [ ] java compilation: incremental compile, modules, cross-project `buildNeeded` and `buildDependents`
-- [ ] `test`: test execution, junit and testng, reports
+- [x] `test`: the java plugin's `test` task of type `Test` in `check`, after `jar`, running the JUnit Platform console launcher on the test runtime classpath in a forked JVM, with gradle's class detection, `test-classes-dirs`, `classpath`, `reports` (`junit-xml`, `html`), `ignore-failures`, `filter` with `include-tests-matching` and `exclude-tests-matching`, the `--tests` option, per-class `TEST-*.xml` results in gradle's JUnit XML format, a summary HTML index, gradle's `FAILED` events with short exception lines, the `N tests completed, M failed` summary and gradle's failing, no-matching and no-discovered-tests failures
+- [ ] `test`: JUnit 4 and TestNG, test suites, the full HTML report, test logging options, forking options and parallel forks
 - [x] `application` plugin: the `[application]` extension with `main-class`, `application-name`, `application-default-jvm-args` and `executable-dir`, the `run` task of type `JavaExec` (`java` from `JAVA_HOME`, or next to the `javac` on the `PATH`, with `classpath`, `main-class`, `jvm-args` and `args`) and the `startScripts` task of type `CreateStartScripts` (gradle's unix and windows start scripts with `classpath`, `main-class`, `application-name`, `executable-dir`, `default-jvm-opts` and `output-directory`)
 - [ ] `distribution` plugin: `distZip`, `distTar`, `installDist`, `assembleDist` and the application's distribution
 - [ ] java toolchains

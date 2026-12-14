@@ -4,7 +4,7 @@ use serde::Deserialize;
 use typed_index_collections::TiVec;
 
 use super::{
-    ConfigurationId, Configurations, ProjectId, PublicationId, RepositoryId,
+    ConfigurationId, Configurations, ProjectId, PublicationId, RepositoryId, TaskId,
     config::{IDENTIFIER_CHARACTERS, JAVA_VARIANTS, MODULE_SEPARATOR},
 };
 
@@ -117,6 +117,14 @@ impl Publication {
 pub enum RepositoryRoot {
     Directory(PathBuf),
     MavenLocal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Publish {
+    pub publication: PublicationId,
+    pub repository: Option<RepositoryId>,
+    pub pom: TaskId,
+    pub metadata: Option<TaskId>,
 }
 
 #[derive(Debug)]

@@ -44,6 +44,7 @@ publishToMavenLocal - Publishes all Maven publications produced by this project 
 Verification tasks
 ------------------
 check - Runs all checks.
+test - Runs the test suite.
 
 Rules
 -----

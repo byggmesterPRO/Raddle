@@ -190,6 +190,24 @@ pub struct StartScripts {
     pub output: FilePattern,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub struct TestFilter {
+    #[serde(default)]
+    pub include_tests_matching: Vec<String>,
+    #[serde(default)]
+    pub exclude_tests_matching: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Test {
+    pub classes: Vec<FileSource>,
+    pub classpath: Vec<FileSource>,
+    pub reports: [FilePattern; 2],
+    pub filter: TestFilter,
+    pub ignore_failures: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, IntoStaticStr)]
 #[strum(serialize_all = "lowercase")]
 pub enum JavaTool {

@@ -2,6 +2,7 @@ mod application;
 mod notation;
 mod publishing;
 mod split;
+mod testing;
 
 pub use application::ApplicationFile;
 pub use notation::Unresolved;
@@ -9,8 +10,9 @@ pub use publishing::{Publishing, PublishingFile, publications};
 pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
-use notation::FileNotation;
+use notation::{FileNotation, Notations, files};
 use split::OptionsFile;
+use testing::{ReportsFile, Testing};
 
 use std::{collections::BTreeMap, time::Duration};
 
@@ -22,7 +24,7 @@ use toml::Spanned;
 use super::{
     Action, Command, Compatibility, Compile, ConfigurationId, Convention, FilePattern, FileSource, Javadoc, Launch,
     LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation, Repository, Scope,
-    StartScripts, TaskId, TaskSpec, config,
+    StartScripts, TaskId, TaskSpec, Test, TestFilter, config,
     dependencies::{
         AttributesSchemaFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile, JavaFile,
         LockingFile, ModuleFile, RepositoryFile, TransformFile,
@@ -128,6 +130,10 @@ pub struct TaskFile {
     executable_dir: Option<String>,
     default_jvm_opts: Option<Vec<String>>,
     output_directory: Option<String>,
+    test_classes_dirs: Notations,
+    reports: Option<ReportsFile>,
+    filter: Option<TestFilter>,
+    ignore_failures: Option<bool>,
     #[serde(default)]
     inputs: Vec<FileNotation<FilePattern>>,
     #[serde(default)]
@@ -181,6 +187,10 @@ impl TaskFile {
             executable_dir,
             default_jvm_opts,
             output_directory,
+            test_classes_dirs,
+            reports,
+            filter,
+            ignore_failures,
             inputs,
             sources,
             outputs,
@@ -217,6 +227,10 @@ impl TaskFile {
         self.executable_dir = executable_dir.or(self.executable_dir);
         self.default_jvm_opts = default_jvm_opts.or(self.default_jvm_opts);
         self.output_directory = output_directory.or(self.output_directory);
+        self.test_classes_dirs = test_classes_dirs.or(self.test_classes_dirs);
+        self.reports = ReportsFile::merged(self.reports, reports);
+        self.filter = filter.or(self.filter);
+        self.ignore_failures = ignore_failures.or(self.ignore_failures);
         self.inputs.extend(inputs);
         self.sources.extend(sources);
         self.outputs.extend(outputs);

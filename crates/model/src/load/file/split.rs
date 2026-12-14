@@ -6,12 +6,10 @@ use serde::Deserialize;
 
 use super::{
     Action, Command, Compile, FileNotation, FilePattern, FileSource, Implementation, Javadoc, Launching, MissingValue,
-    Reference, Relation, Relations, Resolve, TaskFile, TaskProperty, TaskSpec, TaskType, Unresolved,
+    Notations, Reference, Relation, Relations, Resolve, TaskFile, TaskProperty, TaskSpec, TaskType, Testing, Unresolved,
     config::{JAR_EXTENSION, JAVADOC_DIRECTORY, ZIP_EXTENSION},
-    extended,
+    extended, files,
 };
-
-type Notations = Option<Vec<FileNotation<String>>>;
 
 type Patterns = Option<Vec<FileNotation<FilePattern>>>;
 
@@ -39,14 +37,6 @@ impl OptionsFile {
             release: configuration.release.or(self.release),
         }
     }
-}
-
-fn files(notations: Notations, resolver: &impl Resolve) -> Result<Vec<FileSource>, Unresolved> {
-    notations
-        .into_iter()
-        .flatten()
-        .map(|notation| notation.source(FilePattern::path, resolver))
-        .collect()
 }
 
 fn patterns(notations: Patterns, resolver: &impl Resolve) -> Result<Vec<FileSource>, Unresolved> {
@@ -82,6 +72,7 @@ struct TypedProperties {
     options: Option<OptionsFile>,
     title: Option<String>,
     launching: Launching,
+    testing: Testing,
 }
 
 impl TypedProperties {
@@ -102,6 +93,7 @@ impl TypedProperties {
         .into_iter()
         .filter_map(|(property, given)| given.then_some(property))
         .chain(self.launching.given())
+        .chain(self.testing.given())
     }
 
     fn into_implementation(
@@ -132,6 +124,7 @@ impl TypedProperties {
             options,
             title,
             launching,
+            testing,
         } = self;
         let missing = |property| Implementation::Invalid(MissingValue::new(task_type, property));
         let from = files(from, resolver)?;
@@ -190,6 +183,7 @@ impl TypedProperties {
             }))),
             TaskType::JavaExec => Some(launching.java_exec(files(classpath, resolver)?)),
             TaskType::CreateStartScripts => Some(launching.start_scripts(files(classpath, resolver)?)),
+            TaskType::Test => Some(testing.test(files(classpath, resolver)?, resolver)?),
         })
     }
 }
@@ -220,7 +214,7 @@ fn compile(
 }
 
 pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, Relations), Invalid> {
-    let launching = task.launching();
+    let (launching, testing) = (task.launching(), task.testing());
     let TaskFile {
         description,
         group,
@@ -263,6 +257,7 @@ pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, R
         options,
         title,
         launching,
+        testing,
     };
     let spec = TaskSpec {
         description: description.map(Cow::Owned),

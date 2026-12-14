@@ -130,10 +130,10 @@ impl TaskSpec {
     }
 
     #[must_use]
-    pub const fn options(&self) -> &'static [TaskOption] {
+    pub fn options(&self) -> &'static [TaskOption] {
         match self.builtin() {
             Some(builtin) => builtin.options(),
-            None => &[TaskOption::Rerun],
+            None => self.action().map_or(TaskType::DefaultTask, Action::task_type).options(),
         }
     }
 
@@ -201,7 +201,7 @@ impl TaskSpec {
     }
 
     pub fn outputs(&self) -> impl Iterator<Item = &FilePattern> + Clone {
-        self.outputs.iter().chain(self.action().and_then(Action::outputs))
+        self.outputs.iter().chain(self.action().map_or_default(Action::outputs))
     }
 
     fn destroys(&self) -> impl Iterator<Item = &FilePattern> + Clone {

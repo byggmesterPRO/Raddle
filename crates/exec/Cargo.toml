@@ -12,6 +12,7 @@ raddle-deps.workspace = true
 raddle-plan.workspace = true
 raddle-help.workspace = true
 raddle-publish.workspace = true
+raddle-testing-jvm.workspace = true
 raddle-text.workspace = true
 blake3.workspace = true
 crossbeam-channel.workspace = true

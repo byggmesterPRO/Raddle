@@ -60,12 +60,12 @@ pub fn roots<'a>(
 pub fn inputs(
     (build, session): (&Build, &Session),
     dir: &Path,
-    spec: &TaskSpec,
-    action: &Action,
+    (spec, action, tests): (&TaskSpec, &Action, &[&str]),
     cache: &Mutex<Files>,
 ) -> Result<Hash, ActionError> {
     let mut hasher = Hasher::new();
     action.hash(&mut Feed(&mut hasher));
+    tests.iter().for_each(|pattern| word(&mut hasher, pattern));
     if let Action::GenerateMavenPom { publication, .. } = action {
         raddle_publish::pom(build, *publication)?.hash(&mut Feed(&mut hasher));
     }
