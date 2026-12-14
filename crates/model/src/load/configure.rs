@@ -14,12 +14,12 @@ use scope::Scope;
 use script::{Buildscripts, Classpaths};
 
 use super::{
-    Catalog, Configuration, ConfigurationId, Configurations, Dependency, FilePattern, LoadError, LoadErrorKind,
-    Module, Options, Path, ProjectId, Projects, ReferenceError, Repository, TaskId, VersionConstraint, config,
+    Catalog, Configuration, ConfigurationId, Configurations, Dependency, FilePattern, LoadError, LoadErrorKind, Module,
+    Options, Path, ProjectId, Projects, ReferenceError, Repository, TaskId,
     dependencies::StrategyFile,
     dependencies::{
         AttributesSchemaFile, BuildscriptFile, CatalogEntry, ComponentFile, ConfigurationFile, DependencyFile,
-        DependencyNotation, ExclusiveFile, ModuleFile, Requested, RepositoryFile, ScriptFile, TransformFile,
+        DependencyNotation, ExclusiveFile, ModuleFile, RepositoryFile, Requested, ScriptFile, TransformFile,
     },
     dependency::position,
     dependency::{AttributeSchema, ComponentRule, Content, Exclusive, Transform},
@@ -99,14 +99,14 @@ pub fn configurations(
         &configurations,
         links.iter().map(|(parents, _)| parents.as_slice()),
     )?;
-    let configurations = Configurations::new(
+    let configurations = Configurations::from((
         configurations,
-        links.iter().map(|(parents, _)| parents.iter().copied()).collect(),
+        &links.iter().map(|(parents, _)| parents.iter().copied()).collect(),
         links.iter().map(|(_, tasks)| tasks.iter().copied()).collect(),
         Rows::grouped(count, pairs),
         (repositories.into_iter().collect(), names.into_iter().collect()),
         (catalog, scripts),
-    );
+    ));
     let strategies = strategies_of(strategies, modules, jvm);
     Ok((configurations, strategies))
 }

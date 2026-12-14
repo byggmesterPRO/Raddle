@@ -10,7 +10,11 @@ use super::{
 
 pub type Resolving<'a> = (&'a [Repository], &'a [String], Option<(&'a [Content], &'a [Exclusive])>);
 
-type Requested = (String, (Option<String>, Option<String>, Option<String>), (bool, bool, Option<&'static str>));
+type Requested = (
+    String,
+    (Option<String>, Option<String>, Option<String>),
+    (bool, bool, Option<&'static str>),
+);
 
 pub(crate) type Declared = (
     Vec<Vec<(Repository, Content)>>,
@@ -63,14 +67,13 @@ pub(crate) fn declare(
     (0..requests.len()).for_each(|index| {
         let (declared, rest) = requests.split_at_mut(index);
         rest[0].iter_mut().for_each(|request| {
-            let ancestor = iter::successors(parents[ProjectId::from(index)], |&parent| parents[parent]).find_map(
-                |ancestor| {
+            let ancestor =
+                iter::successors(parents[ProjectId::from(index)], |&parent| parents[parent]).find_map(|ancestor| {
                     declared
                         .get(usize::from(ancestor))?
                         .iter()
                         .find(|known| known.provides(request))
-                },
-            );
+                });
             request.on_classpath(ancestor);
         });
     });
@@ -85,10 +88,8 @@ pub(crate) fn declare(
                 .filter_map(move |request| Some((owner, request.marker?)))
         })
         .collect();
-    let (repositories, contents): (Vec<Vec<_>>, Vec<Vec<_>>) = located
-        .into_iter()
-        .map(|located| located.into_iter().unzip())
-        .unzip();
+    let (repositories, contents): (Vec<Vec<_>>, Vec<Vec<_>>) =
+        located.into_iter().map(|located| located.into_iter().unzip()).unzip();
     let scripts = Scripts {
         repositories: repositories.into_iter().collect::<Rows<_, _>>(),
         names: names.into_iter().collect(),

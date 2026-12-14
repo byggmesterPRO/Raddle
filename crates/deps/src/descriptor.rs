@@ -128,7 +128,7 @@ pub fn selectors<'a>(arena: &'a Bump, requests: &'a [CapabilityRequest]) -> &'a 
 }
 
 pub fn configuration_attributes(build: &Build, id: ConfigurationId) -> impl Iterator<Item = Attribute<'_>> {
-    let declared = build.configurations().get(id).attributes();
+    let declared = build.configurations()[id].attributes();
     let inferred = build
         .target_jvm(id)
         .unwrap_or_default()

@@ -197,7 +197,7 @@ fn release_and_compatibility_reach_javac_and_jvm_attributes_like_gradle() {
     let (build, current) = load(dir.path(), StartParameter::default()).expect("build loads");
     let configurations = build.configurations();
     let attributes = configurations.of(current).filter_map(|id| {
-        let configuration = configurations.get(id);
+        let configuration = &configurations[id];
         configuration
             .attributes()
             .iter()

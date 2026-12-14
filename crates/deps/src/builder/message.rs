@@ -114,7 +114,7 @@ impl<'a> ResolveState<'a> {
         let unattributed = project.into_iter().flat_map(move |project| {
             configurations
                 .of(project)
-                .map(|id| configurations.get(id))
+                .map(|id| &configurations[id])
                 .filter(|configuration| configuration.is_consumable() && configuration.attributes().is_empty())
                 .map(|configuration| (configuration.name(), &[][..]))
         });
@@ -130,7 +130,7 @@ impl<'a> ResolveState<'a> {
             (Variant::Module(index), Resolved::Module(metadata)) => metadata.variants[index].attributes,
             (Variant::Runtime, Resolved::Module(metadata)) => metadata.attributes,
             (Variant::Configuration(configuration), _) => {
-                let project = self.build.configurations().get(configuration).project();
+                let project = self.build.configurations()[configuration].project();
                 let (ids, variants) = self.variants[usize::from(project)];
                 ids.iter()
                     .position(|&id| id == configuration)
@@ -143,7 +143,7 @@ impl<'a> ResolveState<'a> {
     pub fn variant_name(&self, node: NodeId) -> &str {
         let state = &self.nodes[node];
         match state.variant {
-            Variant::Configuration(configuration) => self.build.configurations().get(configuration).name(),
+            Variant::Configuration(configuration) => self.build.configurations()[configuration].name(),
             Variant::Runtime => RUNTIME_VARIANT,
             Variant::Platform => PLATFORM_VARIANT,
             Variant::Module(index) => match self.components[state.component].resolved {

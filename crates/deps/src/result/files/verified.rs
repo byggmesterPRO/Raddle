@@ -233,7 +233,7 @@ impl<'b, 'r> Sink<'b, 'r> {
         if failures.is_empty() || mode == Some(VERIFICATION_LENIENT) {
             return Ok(self.files);
         }
-        let title = configurations.get(configuration).display(build.projects());
+        let title = configurations[configuration].display(build.projects());
         Err(ResolveError::Unverified(render(
             title,
             &mut failures,

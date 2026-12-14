@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 use super::{
     AttributeValue, Declared, NotationError, RichVersion, VersionConstraint,
-    config::{ARTIFACT_SEPARATOR, MODULE_SEPARATOR, PLUGIN_MARKER_SUFFIX},
+    config::{ARTIFACT_SEPARATOR, BANNED_LOG4J, MODULE_SEPARATOR, PLUGIN_MARKER_SUFFIX},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -14,6 +14,15 @@ pub struct Module {
 }
 
 impl Module {
+    #[must_use]
+    pub(crate) fn banned() -> (Self, VersionConstraint) {
+        let (group, name, required, rejected) = BANNED_LOG4J;
+        (
+            Self::new(group.to_owned(), name.to_owned()),
+            VersionConstraint::banned(required, rejected),
+        )
+    }
+
     #[must_use]
     pub const fn new(group: String, name: String) -> Self {
         Self { group, name }

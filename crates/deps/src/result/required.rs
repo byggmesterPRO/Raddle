@@ -13,9 +13,7 @@ use super::{
 
 pub fn failed(build: &Build, configuration: ConfigurationId, failures: Box<[Required]>) -> ResolveError {
     ResolveError::Failed {
-        configuration: build
-            .configurations()
-            .get(configuration)
+        configuration: build.configurations()[configuration]
             .display(build.projects())
             .to_string()
             .into_boxed_str(),
@@ -35,7 +33,7 @@ pub fn failures<'r>(
     build: &Build,
     configuration: ConfigurationId,
 ) -> Result<Resolution<'r>, Box<[Required]>> {
-    let project = build.configurations().get(configuration).project();
+    let project = build.configurations()[configuration].project();
     let root = build.projects().display(project).to_string();
     resolution.into_failures(|resolution, index| paths(resolution, index, &root))
 }

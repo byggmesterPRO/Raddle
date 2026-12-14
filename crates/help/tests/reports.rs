@@ -391,7 +391,7 @@ fn resolution_strategies_apply_like_gradle() {
     let failures = configurations
         .of(Projects::ROOT)
         .map(|id| match raddle_deps::files(&build, id) {
-            Ok(_) => format!("{}: ok", configurations.get(id).name()),
+            Ok(_) => format!("{}: ok", configurations[id].name()),
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),
         })
@@ -508,7 +508,7 @@ fn module_metadata_variants_resolve_like_gradle() {
     let files = configurations
         .of(Projects::ROOT)
         .map(|id| match raddle_deps::files(&build, id) {
-            Ok(files) => format!("{}: {} files", configurations.get(id).name(), files.len()),
+            Ok(files) => format!("{}: {} files", configurations[id].name(), files.len()),
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),
         })
@@ -571,7 +571,7 @@ fn component_selection_rules_reject_like_gradle() {
     let out = configurations
         .of(Projects::ROOT)
         .map(|id| match raddle_deps::files(&build, id) {
-            Ok(_) => format!("{}: ok", configurations.get(id).name()),
+            Ok(_) => format!("{}: ok", configurations[id].name()),
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),
         })
@@ -695,7 +695,7 @@ fn projects_conflict_with_modules_by_coordinates_like_gradle() {
     let failures = configurations
         .of(Projects::ROOT)
         .map(|id| match raddle_deps::files(&build, id) {
-            Ok(_) => format!("{}: ok", configurations.get(id).name()),
+            Ok(_) => format!("{}: ok", configurations[id].name()),
             Err(error) => error.to_string(),
         })
         .collect::<Vec<_>>()
@@ -1010,7 +1010,7 @@ fn unique_maven_snapshots_resolve_like_gradle() {
                         raddle_deps::File::Pattern(..) => None,
                     })
                     .collect::<Vec<_>>();
-                format!("{}: {}", configurations.get(id).name(), names.join(" "))
+                format!("{}: {}", configurations[id].name(), names.join(" "))
             }
             Err(error) => error.to_string(),
         })

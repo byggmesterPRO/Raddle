@@ -51,7 +51,7 @@ pub struct ResolveState<'a> {
 impl<'a> ResolveState<'a> {
     pub fn new(build: &'a Build, arena: &'a Bump, root: ConfigurationId, locks: &'a [Dependency<'a>]) -> Self {
         let configurations = build.configurations();
-        let project = configurations.get(root).project();
+        let project = configurations[root].project();
         let consumer = ArenaVec::from_iter_in(configuration_attributes(build, root), arena).into_bump_slice();
         Self {
             build,
@@ -112,7 +112,7 @@ impl<'a> ResolveState<'a> {
             .find(|&node| self.nodes[node].variant == variant);
         known.unwrap_or_else(|| {
             let transitive = match variant {
-                Variant::Configuration(configuration) => self.build.configurations().get(configuration).is_transitive(),
+                Variant::Configuration(configuration) => self.build.configurations()[configuration].is_transitive(),
                 Variant::Module(index) => match self.components[component].resolved {
                     Resolved::Module(metadata) => metadata.variants[index].ivy.is_none_or(|ivy| ivy.transitive),
                     Resolved::Pending | Resolved::Project | Resolved::Virtual | Resolved::Failed(_) => true,

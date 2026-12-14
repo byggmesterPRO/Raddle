@@ -66,7 +66,7 @@ impl<'a> Filter<'a> {
 fn regenerate(build: &Build, configuration: ConfigurationId) -> String {
     let projects = build.projects();
     let path = projects
-        .path(build.configurations().get(configuration).project())
+        .path(build.configurations()[configuration].project())
         .to_string();
     let separator = if path.ends_with(MODULE_SEPARATOR) { "" } else { ":" };
     format!("# To regenerate this file, run: ./gradlew {path}{separator}{LOCK_TASK} --write-locks")
@@ -78,7 +78,7 @@ pub fn load<'a>(
     configuration: ConfigurationId,
 ) -> Result<Option<Lock<'a>>, Failure> {
     let configurations = build.configurations();
-    let declared = configurations.get(configuration);
+    let declared = &configurations[configuration];
     let (project, name) = (declared.project(), declared.name());
     let strategies = build.strategies();
     let locking = strategies.locking(project);
@@ -239,7 +239,7 @@ pub fn check(build: &Build, configuration: ConfigurationId, resolution: &mut Res
         .map(|(module, version)| format!("{module}{MODULE_SEPARATOR}{version}"))
         .collect::<Vec<_>>();
     entries.sort_unstable();
-    let declared = build.configurations().get(configuration);
+    let declared = &build.configurations()[configuration];
     let locking = build.strategies().locking(declared.project());
     if let Err(failure) = file::update(
         locking.file(),

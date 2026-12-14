@@ -31,7 +31,7 @@ pub fn report(
             .filter(|&id| configurations.hierarchy(id).any(Configuration::is_declarable))
             .collect::<Vec<_>>(),
         Some(name) => {
-            let candidates = configurations.of(project).map(|id| (configurations.get(id).name(), id));
+            let candidates = configurations.of(project).map(|id| (configurations[id].name(), id));
             match NameMatcher::new(name).map(|matcher| matcher.find(candidates)) {
                 Ok(Ok(id)) => vec![id],
                 Ok(Err(mismatch)) => {
@@ -68,7 +68,7 @@ pub fn report(
 }
 
 fn section(out: &mut impl Write, build: &Build, id: ConfigurationId, legend: &mut Legend) -> fmt::Result {
-    let configuration = build.configurations().get(id);
+    let configuration = &build.configurations()[id];
     out.write_str(configuration.name())?;
     if let Some(description) = configuration
         .description()

@@ -32,11 +32,9 @@ impl Component {
         let names = match self {
             Self::Java => JAVA_VARIANTS,
         };
-        names.into_iter().filter_map(move |name| {
-            configurations
-                .of(project)
-                .find(|&id| configurations.get(id).name() == name)
-        })
+        names
+            .into_iter()
+            .filter_map(move |name| configurations.of(project).find(|&id| configurations[id].name() == name))
     }
 }
 

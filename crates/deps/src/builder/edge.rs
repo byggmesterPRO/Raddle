@@ -124,11 +124,7 @@ impl<'a> ResolveState<'a> {
         let node = self.node(target, variant);
         if node == ROOT {
             if self.aborted.is_none() {
-                let root = self
-                    .build
-                    .configurations()
-                    .get(self.root)
-                    .display(self.build.projects());
+                let root = self.build.configurations()[self.root].display(self.build.projects());
                 self.aborted = Some(self.fail(Failure::RootVariant(root.to_string())));
             }
             return;

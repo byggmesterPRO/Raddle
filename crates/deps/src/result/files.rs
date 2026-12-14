@@ -40,7 +40,7 @@ pub fn into_files<'b: 'r, 'r>(
 ) -> Result<Vec<File<'b>>, ResolveError> {
     let failed = |failures| required::failed(build, configuration, failures);
     let resolution = required::failures(resolution, build, configuration).map_err(failed)?;
-    let project = build.configurations().get(configuration).owner();
+    let project = build.configurations()[configuration].owner();
     let registrations = transform::registrations(resolution.arena(), build.strategies().transforms(project));
     let text = verified::text(build)?;
     let document = text.as_deref().map(verification::parse).transpose()?;
@@ -134,7 +134,7 @@ pub fn into_files<'b: 'r, 'r>(
         files,
         &pending,
         registrations,
-        (build, build.configurations().get(configuration).project()),
+        (build, build.configurations()[configuration].project()),
     )
     .map_err(|failure| failed(required::single(failure)))
 }
@@ -169,7 +169,7 @@ fn applied<'b>(
 
 fn declared_files(build: &Build, configuration: ConfigurationId) -> impl Iterator<Item = File<'_>> {
     let configurations = build.configurations();
-    let dir = build.projects().dir(configurations.get(configuration).project());
+    let dir = build.projects().dir(configurations[configuration].project());
     configurations
         .dependencies(configuration)
         .filter_map(|dependency| match dependency {

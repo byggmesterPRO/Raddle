@@ -7,17 +7,17 @@ use std::fmt::{self, Write};
 use raddle_rows::Rows;
 use typed_index_collections::TiVec;
 
+pub use declare::Resolving;
+pub(crate) use declare::{Declared, declare};
 pub use error::PluginError;
 use error::{InvalidRequest, Unrunnable};
-pub(crate) use declare::{Declared, declare};
-pub use declare::Resolving;
 use repository::described;
 
 use super::{
     ConfigurationId, Content, Exclusive, IvyRepository, IvyRoot, ProjectId, Repository,
     config::{
-        self, CORE_NAMESPACE, CORE_SOURCE, MODULE_SEPARATOR, NOT_CORE, NOT_FOUND, NOT_IN_NAMESPACE, PLUGIN_ID_SEPARATOR,
-        PLUGIN_MARKER_SUFFIX, REPOSITORIES_SOURCE, SEARCHED, UNRESOLVED_ARTIFACT, UNVERSIONED,
+        self, CORE_NAMESPACE, CORE_SOURCE, MODULE_SEPARATOR, NOT_CORE, NOT_FOUND, NOT_IN_NAMESPACE,
+        PLUGIN_ID_SEPARATOR, PLUGIN_MARKER_SUFFIX, REPOSITORIES_SOURCE, SEARCHED, UNRESOLVED_ARTIFACT, UNVERSIONED,
     },
 };
 

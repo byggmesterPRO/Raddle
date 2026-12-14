@@ -110,7 +110,7 @@ impl Build {
     }
 
     pub fn target_jvm(&self, configuration: ConfigurationId) -> Result<Option<u32>, Calculation> {
-        let Some(task) = self.configurations.get(configuration).target_jvm else {
+        let Some(task) = self.configurations[configuration].target_jvm else {
             return Ok(None);
         };
         let Work::Action(Action::JavaCompile(compile)) = self.tasks.spec(task).work() else {

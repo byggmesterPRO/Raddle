@@ -6,7 +6,7 @@ mod rules;
 mod script;
 mod version;
 
-use std::{iter, path::PathBuf, slice};
+use std::{iter, ops::Index, path::PathBuf, slice};
 
 use itertools::Either;
 use serde::Deserialize;
@@ -100,14 +100,26 @@ pub struct Configurations {
     scripts: Scripts,
 }
 
-impl Configurations {
-    pub(crate) fn new(
-        declared: TiVec<ConfigurationId, Configuration>,
-        extends_from: Rows<ConfigurationId, ConfigurationId>,
-        artifacts: Rows<ConfigurationId, TaskId>,
-        dependencies: Rows<ConfigurationId, Dependency>,
-        (repositories, repository_names): (Rows<ProjectId, Repository>, Rows<ProjectId, String>),
-        (catalog, buildscripts): (Catalog, Buildscripts),
+pub(crate) type Parts<'r> = (
+    TiVec<ConfigurationId, Configuration>,
+    &'r Rows<ConfigurationId, ConfigurationId>,
+    Rows<ConfigurationId, TaskId>,
+    Rows<ConfigurationId, Dependency>,
+    (Rows<ProjectId, Repository>, Rows<ProjectId, String>),
+    (Catalog, Buildscripts),
+);
+
+impl Index<ConfigurationId> for Configurations {
+    type Output = Configuration;
+
+    fn index(&self, id: ConfigurationId) -> &Configuration {
+        &self.declared[id]
+    }
+}
+
+impl From<Parts<'_>> for Configurations {
+    fn from(
+        (declared, extends_from, artifacts, dependencies, (repositories, repository_names), (catalog, buildscripts)): Parts<'_>,
     ) -> Self {
         let (scripts, markers) = declare(buildscripts, |project| classpath(&declared, project));
         let parents = declared
@@ -126,7 +138,9 @@ impl Configurations {
             scripts,
         }
     }
+}
 
+impl Configurations {
     pub fn of(&self, project: ProjectId) -> impl Iterator<Item = ConfigurationId> {
         let start: usize = self
             .declared
@@ -137,11 +151,6 @@ impl Configurations {
             .partition_point(|configuration| (configuration.is_script(), configuration.project) <= (false, project))
             .into();
         (start..end).map(ConfigurationId::from)
-    }
-
-    #[must_use]
-    pub fn get(&self, id: ConfigurationId) -> &Configuration {
-        &self.declared[id]
     }
 
     pub fn variants(&self, project: ProjectId) -> impl Iterator<Item = ConfigurationId> {
@@ -260,7 +269,10 @@ impl Configurations {
     pub fn buildscript<E: From<PluginError>>(
         &self,
         project: ProjectId,
-        (found, resolve): (impl FnMut(ConfigurationId) -> bool, impl FnOnce(ConfigurationId) -> Result<(), E>),
+        (found, resolve): (
+            impl FnMut(ConfigurationId) -> bool,
+            impl FnOnce(ConfigurationId) -> Result<(), E>,
+        ),
     ) -> Result<(), E> {
         let classpath = classpath(&self.declared, project);
         self.scripts.resolve(project, found)?;

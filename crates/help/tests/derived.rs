@@ -88,7 +88,7 @@ fn pom_variants_derive_like_gradle() {
                         raddle_deps::File::Pattern(..) => None,
                     })
                     .collect::<Vec<_>>();
-                format!("{}: {}", configurations.get(id).name(), names.join(" "))
+                format!("{}: {}", configurations[id].name(), names.join(" "))
             }
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),
@@ -213,7 +213,7 @@ fn component_statuses_select_like_gradle() {
                         raddle_deps::File::Pattern(..) => None,
                     })
                     .collect::<Vec<_>>();
-                format!("{}: {}", configurations.get(id).name(), names.join(" "))
+                format!("{}: {}", configurations[id].name(), names.join(" "))
             }
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),

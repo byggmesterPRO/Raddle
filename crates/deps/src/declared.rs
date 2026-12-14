@@ -127,7 +127,7 @@ pub fn project_variants<'a>(arena: &'a Bump, build: &'a Build) -> &'a [ProjectVa
     arena.alloc_slice_fill_iter(build.projects().ids().map(|project| {
         let ids = ArenaVec::from_iter_in(configurations.variants(project), arena).into_bump_slice();
         let variants = arena.alloc_slice_fill_iter(ids.iter().map(|&id| {
-            let configuration = configurations.get(id);
+            let configuration = &configurations[id];
             Variant {
                 name: configuration.name(),
                 attributes: ArenaVec::from_iter_in(configuration_attributes(build, id), arena).into_bump_slice(),

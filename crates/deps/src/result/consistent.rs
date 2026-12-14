@@ -10,11 +10,11 @@ use super::{
 
 pub fn source(build: &Build, configuration: ConfigurationId) -> Result<Option<ConfigurationId>, Failure> {
     let configurations = build.configurations();
-    let Some(source) = configurations.get(configuration).consistent_with() else {
+    let Some(source) = configurations[configuration].consistent_with() else {
         return Ok(None);
     };
-    let display = |id| configurations.get(id).display(build.projects());
-    if !configurations.get(source).is_resolvable() {
+    let display = |id| configurations[id].display(build.projects());
+    if !configurations[source].is_resolvable() {
         return Err(Failure::Local(format!(
             "You can't use {} as a consistent resolution source for {} because it isn't a resolvable configuration.",
             display(source),
@@ -25,18 +25,15 @@ pub fn source(build: &Build, configuration: ConfigurationId) -> Result<Option<Co
     let mut next = Some(source);
     while let Some(current) = next {
         if chain.contains(&current) {
-            let names = chain
-                .iter()
-                .map(|&id| configurations.get(id).name())
-                .collect::<Vec<_>>();
+            let names = chain.iter().map(|&id| configurations[id].name()).collect::<Vec<_>>();
             return Err(Failure::Local(format!(
                 "Cycle detected in consistent resolution sources: {} -> {}",
                 names.join(" -> "),
-                configurations.get(configuration).name()
+                configurations[configuration].name()
             )));
         }
         chain.push(current);
-        next = configurations.get(current).consistent_with();
+        next = configurations[current].consistent_with();
     }
     Ok(Some(source))
 }
@@ -49,7 +46,7 @@ pub fn constraints<'a>(
     let reason = bumpalo::format!(
         in arena,
         "version resolved in {} by consistent resolution",
-        build.configurations().get(source).display(build.projects())
+        build.configurations()[source].display(build.projects())
     )
     .into_bump_str();
     let mut seen: Vec<(Coordinates<'a>, &'a str)> = Vec::new();

@@ -3,8 +3,6 @@ use typed_index_collections::{TiSlice, TiVec};
 use super::{
     BuildscriptFile, Catalog, Configuration, ConfigurationId, Content, Dependency, DependencyNotation, Exclusive,
     Failure, Link, Module, ProjectId, Projects, Repository, RepositoryFile, Requested, Scope, ScriptFile, StrategyFile,
-    VersionConstraint,
-    config::BANNED_LOG4J,
 };
 
 pub type Declared = (
@@ -66,7 +64,11 @@ impl<'a> Buildscripts<'a> {
             .collect::<Vec<_>>();
         let located = located
             .into_iter()
-            .chain(plugins.iter().map(|repository| repository.located(root, &mut plugin_names)))
+            .chain(
+                plugins
+                    .iter()
+                    .map(|repository| repository.located(root, &mut plugin_names)),
+            )
             .collect();
         names.append(&mut plugin_names);
         self.repositories.push(located);
@@ -83,22 +85,33 @@ impl<'a> Buildscripts<'a> {
 
     pub fn configure(
         self,
-        (configurations, links): (&mut TiVec<ConfigurationId, Configuration>, &mut TiVec<ConfigurationId, Link>),
+        (configurations, links): (
+            &mut TiVec<ConfigurationId, Configuration>,
+            &mut TiVec<ConfigurationId, Link>,
+        ),
     ) -> Classpaths<'a> {
         let projects = self.projects;
         let parents = projects
             .ids()
-            .map(|project| projects.ids().find(|&known| projects.children(known).contains(&project)))
+            .map(|project| {
+                projects
+                    .ids()
+                    .find(|&known| projects.children(known).contains(&project))
+            })
             .collect();
         let mut ids = Vec::with_capacity(self.declared.len());
         let mut notations = Vec::new();
         self.declared.into_iter().for_each(|(project, classpath, markers)| {
-            let configuration = configurations.push_and_get_key(Configuration::classpath(project));
+            let configuration = configurations.push_and_get_key(Configuration::script(project, None));
             links.push(unlocked());
             notations.extend(classpath.into_iter().map(|notation| (project, configuration, notation)));
             let detached = markers.into_iter().zip(1..).map(|(marker, index)| {
                 links.push(unlocked());
-                (project, configurations.push_and_get_key(Configuration::detached(project, index)), marker)
+                (
+                    project,
+                    configurations.push_and_get_key(Configuration::script(project, Some(index))),
+                    marker,
+                )
             });
             notations.extend(detached);
             ids.push(configuration);
@@ -132,10 +145,9 @@ impl Classpaths<'_> {
             ids,
             notations,
         } = self;
-        let (group, name, required, rejected) = BANNED_LOG4J;
         pairs.extend(ids.into_iter().map(|classpath| {
-            let module = Module::new(group.to_owned(), name.to_owned());
-            (classpath, Dependency::Constraint(module, VersionConstraint::banned(required, rejected), None))
+            let (module, version) = Module::banned();
+            (classpath, Dependency::Constraint(module, version, None))
         }));
         notations
             .into_iter()

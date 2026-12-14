@@ -29,16 +29,22 @@ pub struct Configuration {
 }
 
 impl Configuration {
-    pub(crate) fn classpath(project: ProjectId) -> Self {
-        let attributes = CLASSPATH_ATTRIBUTES
-            .iter()
-            .map(|&(name, value)| (name.to_owned(), AttributeValue::Text(value.to_owned())))
-            .collect();
-        Self::scripted((project, CLASSPATH_CONFIGURATION.to_owned()), attributes, Script::Classpath)
-    }
-
-    pub(crate) fn detached(project: ProjectId, index: usize) -> Self {
-        Self::scripted((project, format!("{DETACHED_CONFIGURATION}{index}")), Vec::new(), Script::Marker)
+    pub(crate) fn script(project: ProjectId, marker: Option<usize>) -> Self {
+        match marker {
+            None => Self::scripted(
+                (project, CLASSPATH_CONFIGURATION.to_owned()),
+                CLASSPATH_ATTRIBUTES
+                    .iter()
+                    .map(|&(name, value)| (name.to_owned(), AttributeValue::Text(value.to_owned())))
+                    .collect(),
+                Script::Classpath,
+            ),
+            Some(index) => Self::scripted(
+                (project, format!("{DETACHED_CONFIGURATION}{index}")),
+                Vec::new(),
+                Script::Marker,
+            ),
+        }
     }
 
     fn scripted(

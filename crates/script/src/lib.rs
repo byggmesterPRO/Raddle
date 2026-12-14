@@ -20,7 +20,11 @@ pub fn apply(build: &Build) -> Result<(), ScriptError> {
             project,
             (
                 |marker| raddle_deps::files(build, marker).is_ok(),
-                |classpath| raddle_deps::files(build, classpath).map(drop).map_err(ScriptError::from),
+                |classpath| {
+                    raddle_deps::files(build, classpath)
+                        .map(drop)
+                        .map_err(ScriptError::from)
+                },
             ),
         )
     })

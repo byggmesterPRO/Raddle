@@ -39,7 +39,7 @@ fn render(fixture: &str, jdks: &[&str]) -> String {
             let jvm = build
                 .configurations()
                 .of(Projects::ROOT)
-                .find(|&id| build.configurations().get(id).name() == "compileClasspath")
+                .find(|&id| build.configurations()[id].name() == "compileClasspath")
                 .map(|id| {
                     build
                         .target_jvm(id)

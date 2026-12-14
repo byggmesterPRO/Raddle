@@ -328,7 +328,7 @@ fn consistent_resolution_aligns_versions_like_gradle() {
         .filter_map(|name| {
             configurations
                 .of(Projects::ROOT)
-                .find(|&id| configurations.get(id).name() == name)
+                .find(|&id| configurations[id].name() == name)
         })
         .map(|id| match raddle_deps::files(&build, id) {
             Ok(_) => "ok".to_owned(),

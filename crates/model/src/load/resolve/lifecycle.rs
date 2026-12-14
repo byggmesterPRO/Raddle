@@ -15,7 +15,7 @@ pub fn link(
     let needs = |project: ProjectId| {
         configurations
             .of(project)
-            .filter(|&id| configurations.get(id).name() == TEST_RUNTIME_CLASSPATH)
+            .filter(|&id| configurations[id].name() == TEST_RUNTIME_CLASSPATH)
             .flat_map(|id| configurations.dependencies(id))
             .filter_map(move |dependency| match dependency {
                 Declared::Project(target, ..) if target != project => Some(target),

@@ -78,13 +78,13 @@ impl<'a> ResolveState<'a> {
     }
 
     fn schema(&self) -> Schema<'a> {
-        let project = self.build.configurations().get(self.root).owner();
+        let project = self.build.configurations()[self.root].owner();
         let strategies = self.build.strategies();
         Schema::new(strategies.has_jvm_ecosystem(project), strategies.schema(project))
     }
 
     fn target_schema(&self, target: ComponentId) -> Schema<'a> {
-        let project = self.build.configurations().get(self.root).owner();
+        let project = self.build.configurations()[self.root].owner();
         let strategies = self.build.strategies();
         let producer = match self.components[target].key {
             ComponentKey::Project { project, .. } => strategies.has_jvm_ecosystem(project),

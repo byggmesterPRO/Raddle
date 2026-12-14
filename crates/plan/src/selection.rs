@@ -40,7 +40,7 @@ impl<'a> Selector<'a> {
 
     pub fn configuration(&self, project: ProjectId, name: &str) -> Result<(), OptionError> {
         let configurations = self.build.configurations();
-        let candidates = configurations.of(project).map(|id| (configurations.get(id).name(), id));
+        let candidates = configurations.of(project).map(|id| (configurations[id].name(), id));
         match NameMatcher::new(name).map(|matcher| matcher.find(candidates)) {
             Ok(Ok(_)) => Ok(()),
             Ok(Err(mismatch)) => Err(OptionError::Invalid(mismatch.describe(

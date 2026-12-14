@@ -1,6 +1,10 @@
 use super::{DependencyNotation, Deserialize, RepositoryFile};
 
-pub type Requested = (String, (Option<String>, Option<String>, Option<String>), (bool, bool, Option<&'static str>));
+pub type Requested = (
+    String,
+    (Option<String>, Option<String>, Option<String>),
+    (bool, bool, Option<&'static str>),
+);
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]

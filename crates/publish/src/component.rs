@@ -34,7 +34,7 @@ pub fn variants<'a>(build: &'a Build, publication: &'a Publication) -> impl Iter
         .into_iter()
         .flat_map(move |component| component.variants(configurations, publication.project()))
         .map(move |configuration| {
-            let name = configurations.get(configuration).name();
+            let name = configurations[configuration].name();
             Variant {
                 name,
                 configuration,

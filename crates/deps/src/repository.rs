@@ -65,7 +65,7 @@ impl<'b> Repositories<'b> {
             .unwrap_or_else(|| strategies.repository_content(project));
         Self {
             declared,
-            filters: Filters::new(content, (configurations.get(configuration).name(), consumer)),
+            filters: Filters::new(content, (configurations[configuration].name(), consumer)),
             local: declared
                 .contains(&Repository::MavenLocal)
                 .then(|| local::location(build)),

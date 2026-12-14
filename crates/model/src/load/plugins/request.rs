@@ -37,7 +37,10 @@ pub fn requests(
                 let external = plugin.is_none() && problem.is_none();
                 let marker = marker(&id, (&target, &artifact)).filter(|_| external);
                 let marker = marker.transpose().map_err(|error| (Rejected::Reference(error), span))?;
-                requests.push(((id, (version, target, artifact), (apply, plugin.is_some(), problem)), marker));
+                requests.push((
+                    (id, (version, target, artifact), (apply, plugin.is_some(), problem)),
+                    marker,
+                ));
                 let applied = match plugin {
                     Some(plugin) => applying(applied, plugin),
                     None => applied,
@@ -69,10 +72,7 @@ fn marker(
     Some(marker.map(DependencyNotation::Module))
 }
 
-fn duplicates(
-    declared: &[Declared],
-    text: &str,
-) -> Result<(), (Rejected, SourceSpan)> {
+fn duplicates(declared: &[Declared], text: &str) -> Result<(), (Rejected, SourceSpan)> {
     declared
         .iter()
         .enumerate()

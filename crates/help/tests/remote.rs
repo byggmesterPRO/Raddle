@@ -185,7 +185,7 @@ fn repository_content_filters_like_gradle() {
                         raddle_deps::File::Pattern(..) => None,
                     })
                     .collect::<Vec<_>>();
-                format!("{}: {}", configurations.get(id).name(), names.join(" "))
+                format!("{}: {}", configurations[id].name(), names.join(" "))
             }
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),
@@ -266,7 +266,7 @@ fn contents(dir: &Path, home: &Path, network: (bool, bool)) -> String {
                 .map(|text| text.trim().to_owned())
                 .collect::<Vec<_>>()
                 .join(" ");
-            format!("{}: {read}", configurations.get(id).name())
+            format!("{}: {read}", configurations[id].name())
         })
         .collect::<Vec<_>>()
         .join(", ")

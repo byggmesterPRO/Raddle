@@ -117,7 +117,7 @@ fn dependency_verification_checks_like_gradle() {
                         raddle_deps::File::Pattern(..) => None,
                     })
                     .collect::<Vec<_>>();
-                format!("{}: {}", configurations.get(id).name(), names.join(" "))
+                format!("{}: {}", configurations[id].name(), names.join(" "))
             }
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),
@@ -164,7 +164,7 @@ fn metadata_verification_checks_like_gradle() {
                         raddle_deps::File::Pattern(..) => None,
                     })
                     .collect::<Vec<_>>();
-                format!("{}: {}", configurations.get(id).name(), names.join(" "))
+                format!("{}: {}", configurations[id].name(), names.join(" "))
             }
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),
@@ -417,7 +417,7 @@ fn signature_verification_checks_like_gradle() {
     let files = configurations
         .of(Projects::ROOT)
         .map(|id| match raddle_deps::files_in(&build, id, &session) {
-            Ok(files) => format!("{}: {} files", configurations.get(id).name(), files.len()),
+            Ok(files) => format!("{}: {} files", configurations[id].name(), files.len()),
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),
         })

@@ -235,9 +235,11 @@ impl<'a> ResolveState<'a> {
             (Variant::Module(index), Resolved::Module(metadata)) => {
                 metadata.variants[index].ivy.map_or(&[][..], |ivy| ivy.excludes)
             }
-            (Variant::Configuration(configuration), _) => {
-                self.excludes.get(usize::from(configuration)).copied().unwrap_or_default()
-            }
+            (Variant::Configuration(configuration), _) => self
+                .excludes
+                .get(usize::from(configuration))
+                .copied()
+                .unwrap_or_default(),
             _ => &[],
         }
     }

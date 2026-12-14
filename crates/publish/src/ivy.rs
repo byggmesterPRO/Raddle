@@ -110,7 +110,7 @@ fn dependency<'a>(build: &'a Build, from: &'a str, declared: Declared<'a>) -> Re
                 artifact,
                 version,
             } = component::project_coordinates(build, project)?;
-            let to = target.map_or(DEFAULT_CONF, |target| conf(build.configurations().get(target).name()));
+            let to = target.map_or(DEFAULT_CONF, |target| conf(build.configurations()[target].name()));
             Dependency {
                 org: group,
                 name: artifact,

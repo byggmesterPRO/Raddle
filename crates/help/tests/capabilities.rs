@@ -114,7 +114,7 @@ fn capability_conflicts_resolve_like_gradle() {
                         raddle_deps::File::Pattern(..) => None,
                     })
                     .collect::<Vec<_>>();
-                format!("{}: {}", configurations.get(id).name(), names.join(" "))
+                format!("{}: {}", configurations[id].name(), names.join(" "))
             }
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),
@@ -206,7 +206,7 @@ fn requested_capabilities_select_variants_like_gradle() {
                         raddle_deps::File::Pattern(..) => None,
                     })
                     .collect::<Vec<_>>();
-                format!("{}: {}", configurations.get(id).name(), names.join(" "))
+                format!("{}: {}", configurations[id].name(), names.join(" "))
             }
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),
@@ -303,7 +303,7 @@ fn substitutions_select_variants_and_artifacts_like_gradle() {
                         raddle_deps::File::Pattern(..) => None,
                     })
                     .collect::<Vec<_>>();
-                format!("{}: {}", configurations.get(id).name(), names.join(" "))
+                format!("{}: {}", configurations[id].name(), names.join(" "))
             }
             Err(error) => std::iter::successors(std::error::Error::source(&error), |&cause| cause.source())
                 .fold(error.to_string(), |message, cause| format!("{message}\n> {cause}")),

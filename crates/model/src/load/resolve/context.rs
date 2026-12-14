@@ -72,7 +72,7 @@ impl Resolve for Context<'_> {
             reference,
             self.configurations
                 .of(self.owner)
-                .find(|&id| self.configurations.get(id).name() == name)
+                .find(|&id| self.configurations[id].name() == name)
                 .ok_or_else(|| ReferenceError::Configuration(name.to_owned())),
         )
     }

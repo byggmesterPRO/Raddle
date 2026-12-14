@@ -29,7 +29,7 @@ pub fn report(
     let java = build.strategies().has_jvm_ecosystem(project).then(|| {
         configurations
             .of(project)
-            .map(|id| configurations.get(id))
+            .map(|id| &configurations[id])
             .find(|configuration| {
                 configuration.name() == COMPILE_CLASSPATH
                     && !configuration.is_consumable()
@@ -49,7 +49,7 @@ pub fn report(
     if dependency.trim_matches(|c: char| c <= ' ').is_empty() {
         return Err(Problem::Invalid(OptionError::dependency(dependency).to_string()));
     }
-    let candidates = configurations.of(project).map(|id| (configurations.get(id).name(), id));
+    let candidates = configurations.of(project).map(|id| (configurations[id].name(), id));
     let id = match NameMatcher::new(name).map(|matcher| matcher.find(candidates)) {
         Ok(Ok(id)) => id,
         Ok(Err(mismatch)) => {
@@ -65,10 +65,10 @@ pub fn report(
         return Ok(writeln!(
             out,
             "No dependencies matching given input were found in {}",
-            configurations.get(id).display(build.projects())
+            configurations[id].display(build.projects())
         )?);
     }
-    let configuration = configurations.get(id).name();
+    let configuration = configurations[id].name();
     let mut repeated = false;
     entries.iter().enumerate().try_for_each(|(index, entry)| {
         if index > 0 {

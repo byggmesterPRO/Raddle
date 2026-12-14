@@ -28,7 +28,7 @@ impl ResolveState<'_> {
 
     pub fn rooted(mut self) -> Self {
         let configuration = self.root;
-        let project = self.build.configurations().get(configuration).project();
+        let project = self.build.configurations()[configuration].project();
         let module = self.module(ModuleKey::Project(project));
         self.modules[module].root = true;
         let component = self.version(module, self.project(project));

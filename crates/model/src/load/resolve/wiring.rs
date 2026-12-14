@@ -60,7 +60,7 @@ fn build_dependencies(
             );
             targets.for_each(|target| {
                 tasks.extend(configurations.artifacts(target));
-                if configurations.get(target).is_transitive() {
+                if configurations[target].is_transitive() {
                     pending.push(target);
                 }
             });
