@@ -1,11 +1,10 @@
-use std::{fmt::Write, io, num::NonZeroUsize};
+use std::{fmt::Write, num::NonZeroUsize};
 
 use proptest::{prelude::*, sample::Index};
-use raddle_console::{ConsoleOutput, LogLevel, Output};
 use raddle_exec::{Options, execute};
 use raddle_model::{StartParameter, load};
 use raddle_plan::{ExecutionPlan, PlanError, plan};
-use raddle_testing::unpack;
+use raddle_testing::{quietly, unpack};
 
 const NOTHING: &[&str] = &[];
 
@@ -118,9 +117,9 @@ proptest! {
                     workers: NonZeroUsize::new(workers).unwrap_or(NonZeroUsize::MIN),
                     keep_going,
                     rerun: false,
-                                    build_cache: None,
+                    build_cache: None,
                 };
-                let summary = execute(&build, &plan, options, &mut Output::new((LogLevel::Quiet, ConsoleOutput::Plain), (&mut io::sink(), &mut io::sink()), (false, false))).expect("history is writable");
+                let summary = quietly(|output| execute(&build, &plan, options, output)).expect("history is writable");
                 prop_assert!(summary.is_success(), "{summary}");
             }
             Ok(_) => {}

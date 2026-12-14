@@ -2,16 +2,15 @@ use std::{
     borrow::Cow,
     error::Error,
     fmt::Write,
-    fs, io, iter,
+    fs, iter,
     num::NonZeroUsize,
     path::{MAIN_SEPARATOR, Path},
 };
 
-use raddle_console::{ConsoleOutput, LogLevel, Output};
 use raddle_exec::{Options, execute};
 use raddle_model::{StartParameter, load};
 use raddle_plan::plan;
-use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
+use raddle_testing::{assert_fixture_snapshot, indoc, quietly, unpack};
 use walkdir::WalkDir;
 use zip::ZipArchive;
 
@@ -36,7 +35,7 @@ fn summaries(fixture: &str, requested: &[&str], options: &[Options]) -> String {
 fn summary(dir: &Path, requested: &[&str], options: Options) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, requested, NOTHING).expect("plan builds");
-    let summary = execute(&build, &plan, options, &mut Output::new((LogLevel::Quiet, ConsoleOutput::Plain), (&mut io::sink(), &mut io::sink()), (false, false))).expect("history is writable");
+    let summary = quietly(|output| execute(&build, &plan, options, output)).expect("history is writable");
     let statistics = summary.to_string();
     summary.into_failures().iter().fold(statistics, |mut out, failure| {
         let mut causes = iter::successors(failure.source(), |&cause| cause.source());

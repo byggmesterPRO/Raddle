@@ -19,7 +19,7 @@ use wait_timeout::ChildExt;
 use super::{
     ActionError, Outcome, TaskFailure,
     config::BUFFER,
-    history::{Change, Entry, Files, Record},
+    history::{Entry, Files, Record},
 };
 
 #[derive(Clone, Copy)]
@@ -28,7 +28,7 @@ pub struct Job<'a> {
     pub(super) task: TaskId,
     pub(super) action: &'a Action,
     pub(super) previous: Option<&'a Record>,
-    pub(super) rerun: Option<Change<'static>>,
+    pub(super) rerun: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -39,6 +39,7 @@ pub struct Shared<'p, 'a> {
     pub(super) session: &'p Session,
     pub(super) cache: Option<&'p Path>,
     pub(super) state: &'p Path,
+    pub(super) rerun_tasks: bool,
     pub(super) info: bool,
 }
 
@@ -47,7 +48,7 @@ impl Shared<'_, '_> {
         if self.info {
             let mut bytes = self.recycled.try_recv().unwrap_or_default();
             bytes.clear();
-            write!(bytes, "{message}").ok();
+            write!(bytes, "{message}").unwrap_or_else(drop);
             let chunk = Chunk {
                 node,
                 stream: Target::Out,

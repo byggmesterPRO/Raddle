@@ -2,7 +2,7 @@ use std::{
     borrow::Cow,
     fmt, fs,
     io::ErrorKind,
-    mem,
+    iter,
     path::{Path, PathBuf},
     time::SystemTime,
 };
@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     HistoryError,
-    config::{HISTORY_FILE, STATE_DIR},
+    config::{HISTORY_FILE, MAX_OUT_OF_DATE_MESSAGES, STATE_DIR},
 };
 
 pub type Fingerprint = (PathBuf, [u8; 32]);
@@ -59,20 +59,28 @@ impl Snapshot {
         task: &'s TaskPath,
         previous: &'s Record,
         outputs: &'s [Fingerprint],
-    ) -> impl Iterator<Item = Change<'s>> + Clone {
-        let outputs = diff(&previous.outputs, outputs).map(|(path, kind)| Change::Output(path, kind));
-        let added = |change: &Change| matches!(change, Change::Output(_, Kind::Added));
-        let all = previous
-            .failed
-            .then_some(Change::Failed)
-            .into_iter()
-            .chain((previous.actions != self.actions).then_some(Change::Actions(task)))
-            .chain(outputs.clone().filter(move |change| !added(change)))
-            .chain(outputs.filter(added))
-            .chain(inputs(Property::Inputs, &previous.inputs, &self.inputs))
-            .chain(inputs(Property::Sources, &previous.sources, &self.sources));
-        let first = all.clone().next().map(|change| mem::discriminant(&change));
-        all.filter(move |change| Some(mem::discriminant(change)) == first)
+    ) -> Option<Changes<'s>> {
+        if previous.failed {
+            return Some(Changes::from(Change::Failed));
+        }
+        if previous.actions != self.actions {
+            return Some(Changes::from(Change::Actions(task)));
+        }
+        let mut found = Slots::default();
+        let output = |(path, kind): (&'s Path, Kind)| (Change::Output(path, kind), kind == Kind::Added);
+        found.gather(diff(&previous.outputs, outputs).map(output));
+        if found.is_empty() {
+            let properties = [
+                (Property::Inputs, &previous.inputs, &self.inputs),
+                (Property::Sources, &previous.sources, &self.sources),
+            ];
+            properties.into_iter().for_each(|(property, previous, current)| {
+                let input =
+                    |(path, kind): (&'s Path, Kind)| (Change::Input(property, path, kind), kind == Kind::Removed);
+                found.gather(diff(previous, current).map(input));
+            });
+        }
+        found.into_changes()
     }
 
     pub fn record(self, outputs: Vec<Fingerprint>) -> Record {
@@ -106,6 +114,7 @@ pub enum Property {
 
 #[derive(Debug, Clone, Copy)]
 pub enum Change<'s> {
+    Untracked(&'static str),
     NoOutputs,
     RerunTasks,
     UpToDateWhen,
@@ -119,6 +128,7 @@ pub enum Change<'s> {
 impl fmt::Display for Change<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
+            Self::Untracked(reason) => write!(f, "Task is untracked because: {reason}"),
             Self::NoOutputs => f.write_str("Task has not declared any outputs despite executing actions."),
             Self::RerunTasks => f.write_str("Executed with '--rerun-tasks'."),
             Self::UpToDateWhen => f.write_str("Task.upToDateWhen is false."),
@@ -133,23 +143,61 @@ impl fmt::Display for Change<'_> {
     }
 }
 
-fn inputs<'s>(
-    property: Property,
-    previous: &'s [Fingerprint],
-    current: &'s [Fingerprint],
-) -> impl Iterator<Item = Change<'s>> + Clone {
-    let changes = diff(previous, current).map(move |(path, kind)| Change::Input(property, path, kind));
-    let removed = |change: &Change| matches!(change, Change::Input(_, _, Kind::Removed));
-    changes
-        .clone()
-        .filter(move |change| !removed(change))
-        .chain(changes.filter(removed))
+#[derive(Debug, Clone, Copy)]
+pub struct Changes<'s> {
+    first: Change<'s>,
+    rest: [Option<Change<'s>>; MAX_OUT_OF_DATE_MESSAGES],
+}
+
+impl<'s> From<Change<'s>> for Changes<'s> {
+    fn from(first: Change<'s>) -> Self {
+        Self {
+            first,
+            rest: [None; MAX_OUT_OF_DATE_MESSAGES],
+        }
+    }
+}
+
+impl fmt::Display for Changes<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let [shown @ .., more] = self.rest;
+        iter::once(self.first)
+            .chain(shown.into_iter().flatten())
+            .try_for_each(|change| write!(f, "\n  {change}"))?;
+        more.map_or(Ok(()), |_| f.write_str("\n  and more..."))
+    }
+}
+
+#[derive(Default)]
+struct Slots<'s>([Option<Change<'s>>; MAX_OUT_OF_DATE_MESSAGES + 1]);
+
+impl<'s> Slots<'s> {
+    fn push(&mut self, change: Change<'s>) {
+        if let Some(slot) = self.0.iter_mut().find(|slot| slot.is_none()) {
+            *slot = Some(change);
+        }
+    }
+
+    fn gather(&mut self, changes: impl Iterator<Item = (Change<'s>, bool)>) {
+        let mut later = Self::default();
+        changes.for_each(|(change, deferred)| if deferred { later.push(change) } else { self.push(change) });
+        later.0.into_iter().flatten().for_each(|change| self.push(change));
+    }
+
+    const fn is_empty(&self) -> bool {
+        self.0[0].is_none()
+    }
+
+    fn into_changes(self) -> Option<Changes<'s>> {
+        let [first, rest @ ..] = self.0;
+        first.map(|first| Changes { first, rest })
+    }
 }
 
 fn diff<'s>(
     previous: &'s [Fingerprint],
     current: &'s [Fingerprint],
-) -> impl Iterator<Item = (&'s Path, Kind)> + Clone {
+) -> impl Iterator<Item = (&'s Path, Kind)> {
     previous
         .iter()
         .merge_join_by(current, |(old, _), (new, _)| old.cmp(new))
@@ -207,4 +255,48 @@ pub fn save(root: &Path, history: &History) -> Result<(), HistoryError> {
 
 fn location(root: &Path) -> PathBuf {
     root.join(STATE_DIR).join(HISTORY_FILE)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use raddle_model::Path as TaskPath;
+
+    use super::{Fingerprint, Record, Snapshot};
+
+    #[test]
+    fn changes_follow_gradles_order_and_limit() {
+        let task = TaskPath::parse(":x").expect("task path parses");
+        let file = |name: &str, hash: u8| (PathBuf::from(name), [hash; 32]);
+        let files = |names: &[(&str, u8)]| {
+            names.iter().map(|&(name, hash)| file(name, hash)).collect::<Vec<Fingerprint>>()
+        };
+        let snapshot = |inputs: &[(&str, u8)]| Snapshot::new([0; 32], files(inputs), Vec::new());
+        let previous = snapshot(&[("a", 0), ("b", 0), ("c", 0)]).record(files(&[("o", 0), ("p", 0)]));
+        let shown = |current: &Snapshot, outputs: &[Fingerprint], previous: &Record| {
+            current
+                .changes(&task, previous, outputs)
+                .map_or_else(String::new, |changes| changes.to_string())
+        };
+        let outputs = files(&[("n", 0), ("p", 1)]);
+        let unchanged = files(&[("o", 0), ("p", 0)]);
+        let inputs = snapshot(&[("a", 1), ("c", 0), ("d", 0), ("e", 0)]);
+        assert_eq!(
+            [
+                shown(&inputs, &outputs, &previous),
+                shown(&inputs, &unchanged, &previous),
+                shown(&snapshot(&[("a", 0), ("b", 0), ("c", 0)]), &unchanged, &previous),
+            ],
+            [
+                "\n  Output property 'outputs' file o has been removed.\n  \
+                 Output property 'outputs' file p has changed.\n  \
+                 Output property 'outputs' file n has been added.",
+                "\n  Input property 'inputs' file a has changed.\n  \
+                 Input property 'inputs' file d has been added.\n  \
+                 Input property 'inputs' file e has been added.\n  and more...",
+                "",
+            ]
+        );
+    }
 }

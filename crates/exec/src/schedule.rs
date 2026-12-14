@@ -21,7 +21,7 @@ use super::{
     config::RECYCLED,
     console::{self, Console},
     error::{ActionError, Invalid, Predicate, Stalled, TaskFailure},
-    history::{Change, Entry, Files, Tasks},
+    history::{Entry, Files, Tasks},
     job::{Chunk, Done, Job, Message, Shared},
     readiness::Readiness,
 };
@@ -51,6 +51,7 @@ pub fn run<'a>(
             session,
             cache: options.build_cache,
             state,
+            rerun_tasks: options.rerun,
             info,
         };
         let queue = &queue;
@@ -227,13 +228,12 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
 
     fn submit(&mut self, node: NodeId, action: &'p Action, jobs: &Sender<Job<'p>>) {
         let (task, tasks) = (self.plan.tasks()[node], self.build.tasks());
-        let rerun = self.options.rerun.then_some(Change::RerunTasks);
         let job = Job {
             node,
             task,
             action,
             previous: self.history.get(tasks.path(task).as_ref()),
-            rerun: rerun.or(self.plan.reruns(node).then_some(Change::UpToDateWhen)),
+            rerun: self.plan.reruns(node),
         };
         if jobs.send(job).is_ok() {
             self.running += 1;

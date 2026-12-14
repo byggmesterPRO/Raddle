@@ -5,7 +5,7 @@ use std::{
 
 use super::{
     logging::{ConsoleOutput, LogLevel},
-    style::{Painted, Style},
+    style::{Painted, Palette, Style},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,15 +14,22 @@ pub enum Target {
     Err,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status<S> {
+    Plain,
+    Outcome(S),
+    Failed(S),
+}
+
 pub struct Sink<'s> {
     writer: &'s mut dyn Write,
-    colored: bool,
+    palette: Palette,
 }
 
 impl Sink<'_> {
     #[must_use]
     pub const fn paint<T>(&self, style: Style, text: T) -> Painted<T> {
-        style.paint(text, self.colored)
+        style.paint(text, self.palette)
     }
 }
 
@@ -41,6 +48,7 @@ pub struct Output<'w> {
     verbose: bool,
     separate: bool,
     terminals: (bool, bool),
+    colors: bool,
     out: Sink<'w>,
     err: Option<Sink<'w>>,
 }
@@ -50,20 +58,20 @@ impl<'w> Output<'w> {
         (level, console): (LogLevel, ConsoleOutput),
         (out, err): (&'w mut dyn Write, &'w mut dyn Write),
         terminals: (bool, bool),
+        colors: bool,
     ) -> Self {
+        let sink = |writer| Sink {
+            writer,
+            palette: Palette::Plain,
+        };
         let mut output = Self {
             level,
             verbose: true,
             separate: false,
             terminals,
-            out: Sink {
-                writer: out,
-                colored: false,
-            },
-            err: (!(terminals.0 && terminals.1)).then_some(Sink {
-                writer: err,
-                colored: false,
-            }),
+            colors,
+            out: sink(out),
+            err: (!(terminals.0 && terminals.1)).then(|| sink(err)),
         };
         output.configure(level, console);
         output
@@ -72,15 +80,21 @@ impl<'w> Output<'w> {
     pub fn configure(&mut self, level: LogLevel, console: ConsoleOutput) {
         let ((out, err), verbose) = match console {
             ConsoleOutput::Plain => ((false, false), true),
-            ConsoleOutput::Auto => (self.terminals, !(self.terminals.0 || self.terminals.1)),
+            ConsoleOutput::Auto => (self.terminals, !self.terminals.0),
             ConsoleOutput::Colored | ConsoleOutput::Verbose => ((true, true), true),
             ConsoleOutput::Rich => ((true, true), false),
         };
+        let palette = |styled: bool| match (styled, self.colors) {
+            (false, _) => Palette::Plain,
+            (true, false) => Palette::Bold,
+            (true, true) => Palette::Colored,
+        };
+        let (out, err) = (palette(out), palette(err));
         self.level = level;
         self.verbose = verbose;
-        self.out.colored = out;
+        self.out.palette = out;
         if let Some(sink) = &mut self.err {
-            sink.colored = err;
+            sink.palette = err;
         }
     }
 
@@ -101,23 +115,22 @@ impl<'w> Output<'w> {
         };
         Sink {
             writer: &mut *sink.writer,
-            colored: sink.colored,
+            palette: sink.palette,
         }
     }
 
     pub fn header(
         &mut self,
         description: impl fmt::Display,
-        status: Option<impl fmt::Display>,
-        failed: bool,
+        status: Status<impl fmt::Display>,
         content: bool,
     ) -> io::Result<()> {
         let spacer = if self.separate || content { "\n" } else { "" };
         self.separate = content;
-        let (title, state) = if failed {
-            (Style::FailureHeader, Style::Failure)
-        } else {
-            (Style::Header, Style::Info)
+        let (title, state, status) = match status {
+            Status::Plain => (Style::Header, Style::Info, None),
+            Status::Outcome(status) => (Style::Header, Style::Info, Some(status)),
+            Status::Failed(status) => (Style::FailureHeader, Style::Failure, Some(status)),
         };
         let mut out = self.sink(Target::Out);
         write!(out, "{spacer}{}", out.paint(title, format_args!("> {description}")))?;
@@ -137,16 +150,16 @@ impl<'w> Output<'w> {
 mod tests {
     use std::io::Write;
 
-    use super::{ConsoleOutput, LogLevel, Output, Target};
+    use super::{ConsoleOutput, LogLevel, Output, Status, Target};
 
-    fn render(console: ConsoleOutput, terminals: (bool, bool)) -> (String, String, bool) {
+    fn render(console: ConsoleOutput, terminals: (bool, bool), colors: bool) -> (String, String, bool) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let mut output = Output::new((LogLevel::Lifecycle, console), (&mut out, &mut err), terminals);
+        let mut output = Output::new((LogLevel::Lifecycle, console), (&mut out, &mut err), terminals, colors);
         let verbose = output.is_verbose();
         output
-            .header("Task :a", Some("FAILED"), true, false)
+            .header("Task :a", Status::Failed("FAILED"), false)
             .and_then(|()| writeln!(output.sink(Target::Err), "error"))
-            .and_then(|()| output.header("Task :b", None::<&str>, false, true))
+            .and_then(|()| output.header("Task :b", Status::<&str>::Plain, true))
             .expect("output is writable");
         let text = |bytes: Vec<u8>| String::from_utf8_lossy(&bytes).into_owned();
         (text(out), text(err), verbose)
@@ -154,11 +167,13 @@ mod tests {
 
     #[test]
     fn console_modes_follow_gradles_console_configuration() {
-        let plain = render(ConsoleOutput::Plain, (false, false));
-        let auto = render(ConsoleOutput::Auto, (false, false));
-        let merged = render(ConsoleOutput::Plain, (true, true));
-        let rich = render(ConsoleOutput::Rich, (false, false));
-        let terminal = render(ConsoleOutput::Auto, (true, false));
+        let plain = render(ConsoleOutput::Plain, (false, false), true);
+        let auto = render(ConsoleOutput::Auto, (false, false), true);
+        let merged = render(ConsoleOutput::Plain, (true, true), true);
+        let rich = render(ConsoleOutput::Rich, (false, false), true);
+        let terminal = render(ConsoleOutput::Auto, (true, false), true);
+        let stderr = render(ConsoleOutput::Auto, (false, true), true);
+        let uncolored = render(ConsoleOutput::Rich, (false, false), false);
         assert_eq!(plain, auto);
         assert_eq!(plain, ("> Task :a FAILED\n\n> Task :b\n".to_owned(), "error\n".to_owned(), true));
         assert_eq!(merged.0, "> Task :a FAILED\nerror\n\n> Task :b\n");
@@ -171,5 +186,7 @@ mod tests {
             )
         );
         assert_eq!((terminal.0 == rich.0, terminal.2), (true, false));
+        assert_eq!((stderr.0 == plain.0, stderr.2), (true, true));
+        assert_eq!(uncolored.0, "\x1b[1m> Task :a\x1b[m FAILED\n\n\x1b[1m> Task :b\x1b[m\n");
     }
 }

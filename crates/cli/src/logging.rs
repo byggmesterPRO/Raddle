@@ -4,11 +4,20 @@ use clap::{ArgAction, ArgMatches, Args, Command, FromArgMatches, arg};
 use miette::{Result, miette};
 use raddle_console::{ConsoleOutput, LogLevel};
 use raddle_model::{Properties, Scope};
+use strum::EnumString;
 
 use super::config::{
     CONSOLE_PROPERTY, LEVEL_FLAGS, LOG_LEVEL_HINT, LOG_LEVEL_NAMES, LOG_LEVEL_PROPERTY, WARNING_MODE_PROPERTY,
-    WARNING_MODES,
 };
+
+#[derive(Debug, Clone, Copy, EnumString)]
+#[strum(ascii_case_insensitive)]
+enum WarningMode {
+    All,
+    Fail,
+    Summary,
+    None,
+}
 
 #[derive(Debug, Default)]
 pub struct Logging {
@@ -40,7 +49,7 @@ impl Logging {
         });
         let console = property(CONSOLE_PROPERTY)
             .map(|value| ConsoleOutput::from_str(value).map_err(|_| invalid(CONSOLE_PROPERTY, value)));
-        if let Some(value) = property(WARNING_MODE_PROPERTY).filter(|value| !is_warning_mode(value)) {
+        if let Some(value) = property(WARNING_MODE_PROPERTY).filter(|value| WarningMode::from_str(value).is_err()) {
             return Err(invalid(WARNING_MODE_PROPERTY, value));
         }
         let (level, console) = (self.level.map(Ok).or(level), self.console.map(Ok).or(console));
@@ -51,18 +60,12 @@ impl Logging {
     }
 }
 
-fn is_warning_mode(value: &str) -> bool {
-    WARNING_MODES.iter().any(|mode| value.eq_ignore_ascii_case(mode))
-}
-
-fn console(value: &str) -> Result<ConsoleOutput, String> {
-    ConsoleOutput::from_str(value).map_err(|_| format!("Argument value '{value}' given for --console option is invalid"))
-}
-
-fn warning_mode(value: &str) -> Result<(), String> {
-    is_warning_mode(value)
-        .then_some(())
-        .ok_or_else(|| format!("Argument value '{value}' given for --warning-mode option is invalid"))
+fn option<T: FromStr + 'static>(
+    name: &'static str,
+) -> impl Fn(&str) -> Result<T, String> + Clone + Send + Sync + 'static {
+    move |value| {
+        T::from_str(value).map_err(|_| format!("Argument value '{value}' given for --{name} option is invalid"))
+    }
 }
 
 impl FromArgMatches for Logging {
@@ -104,14 +107,14 @@ impl Args for Logging {
                     "Specifies which type of console output to generate. \
                      Supported values are 'plain', 'colored', 'auto' (default), 'rich', or 'verbose'.",
                 )
-                .value_parser(console)
+                .value_parser(option::<ConsoleOutput>("console"))
                 .overrides_with("console"),
             arg!(--"warning-mode" <VALUE>)
                 .help(
                     "Specifies which mode of warnings to generate. \
                      Supported values are 'all', 'fail', 'summary' (default), or 'none'.",
                 )
-                .value_parser(warning_mode)
+                .value_parser(option::<WarningMode>("warning-mode"))
                 .overrides_with("warning-mode"),
         ])
     }

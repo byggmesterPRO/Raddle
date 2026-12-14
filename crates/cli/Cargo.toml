@@ -16,6 +16,7 @@ raddle-text.workspace = true
 clap.workspace = true
 itertools.workspace = true
 miette.workspace = true
+strum.workspace = true
 
 [dev-dependencies]
 raddle-testing.workspace = true

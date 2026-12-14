@@ -38,7 +38,7 @@ fn logged(dir: &Path, options: Options, console: (LogLevel, ConsoleOutput)) -> S
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, &["assemble"], NOTHING).expect("plan builds");
     let (mut out, mut err) = (Vec::new(), io::sink());
-    let mut output = Output::new(console, (&mut out, &mut err), (false, false));
+    let mut output = Output::new(console, (&mut out, &mut err), (false, false), true);
     let summary = execute(&build, &plan, options, &mut output).expect("history is writable");
     let root = dunce::canonicalize(dir).expect("fixture dir resolves");
     let text = format!("{}{summary}\n", String::from_utf8_lossy(&out));

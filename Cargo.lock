@@ -2247,6 +2247,7 @@ dependencies = [
  "raddle-plan",
  "raddle-testing",
  "raddle-text",
+ "strum",
 ]
 
 [[package]]
@@ -2432,6 +2433,7 @@ version = "0.1.0"
 dependencies = [
  "indoc",
  "insta",
+ "raddle-console",
  "tempfile",
 ]
 

@@ -5,7 +5,7 @@ use std::{
 };
 
 use itertools::Itertools;
-use raddle_console::{LogLevel, Output, Target};
+use raddle_console::{LogLevel, Output, Status, Target};
 use raddle_model::{BUILD_FILE, Build, ProjectId, Projects, SETTINGS_FILE, TaskId};
 use raddle_plan::ExecutionPlan;
 
@@ -25,7 +25,7 @@ pub fn evaluated(build: &Build, output: &mut Output<'_>) -> io::Result<()> {
     writeln!(out, "Included projects: [{included}]")?;
     projects.ids().try_for_each(|project| {
         let path = projects.path(project);
-        output.header(format_args!("Configure project {path}"), None::<&str>, false, true)?;
+        output.header(format_args!("Configure project {path}"), Status::<&str>::Plain, true)?;
         let (display, script) = (projects.display(project), file(project, BUILD_FILE));
         writeln!(output.sink(Target::Out), "Evaluating {display} using build file '{script}'.")
     })?;

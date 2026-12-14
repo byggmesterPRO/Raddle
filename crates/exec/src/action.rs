@@ -1,7 +1,6 @@
 use std::{path::Path, process::Command as Process};
 
 use blake3::Hash;
-use itertools::Either;
 use raddle_deps::Session;
 use raddle_model::{Action, Build, Path as TaskPath, TaskSpec};
 use raddle_plan::NodeId;
@@ -10,7 +9,7 @@ use super::{
     ActionError, Exited, Outcome, TaskFailure, cache,
     console::{self, Log, Skip},
     fingerprint,
-    history::{Change, Entry, Record, Snapshot},
+    history::{Change, Changes, Entry, Record, Snapshot},
     job::{self, Done, Execution, Job, Shared},
     jvm::{javac, javadoc, launch, scripts},
     operations,
@@ -69,7 +68,7 @@ pub fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
                 outcome: Outcome::UpToDate,
                 entry: Entry::Kept,
             }),
-            Check::Stale(snapshot, key) => stale(run, (snapshot, key), rerun.is_some(), shared),
+            Check::Stale(snapshot, key) => stale(run, (snapshot, key), rerun || shared.rerun_tasks, shared),
         })
         .map_err(|cause| TaskFailure {
             task: tasks.path(task),
@@ -88,7 +87,7 @@ pub fn panicked<'a>(build: &'a Build, job: Job) -> Done<'a> {
     }
 }
 
-fn check(run: TaskRun, rerun: Option<Change<'static>>, shared: Shared<'_, '_>) -> Result<Check, ActionError> {
+fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, ActionError> {
     let TaskRun {
         node,
         task,
@@ -110,24 +109,25 @@ fn check(run: TaskRun, rerun: Option<Change<'static>>, shared: Shared<'_, '_>) -
     let disabled = (!spec.cacheable()).then_some(action.caching_disabled());
     let caching = console::caching(task, shared.cache.is_some(), disabled, outputs);
     shared.log(node, caching.unwrap_or(Log::CacheKey(task, key)));
-    let reason = (!outputs)
+    let up_to_date_when = rerun || !action.can_be_up_to_date();
+    let reason = (!outputs && !up_to_date_when)
         .then_some(Change::NoOutputs)
-        .or(rerun)
-        .or((!action.can_be_up_to_date()).then_some(Change::UpToDateWhen))
+        .or(shared.rerun_tasks.then_some(Change::RerunTasks))
+        .or(up_to_date_when.then_some(Change::UpToDateWhen))
         .or(previous.is_none().then_some(Change::NoHistory));
     let previous = previous.filter(|_| reason.is_none());
     let current = previous
         .map(|_| fingerprint::outputs(dir, spec, shared.files))
         .transpose()?
         .unwrap_or_default();
-    let changes = previous.map_or(Either::Left(reason.into_iter()), |previous| {
-        Either::Right(snapshot.changes(task, previous, &current))
+    let changed = previous.map_or(reason.map(Changes::from), |previous| {
+        snapshot.changes(task, previous, &current)
     });
-    if changes.clone().next().is_none() {
+    let Some(changes) = changed else {
         shared.log(node, Log::Skipping(task, Skip::UpToDate));
         return Ok(Check::UpToDate);
-    }
-    shared.log(node, console::stale(task, changes));
+    };
+    shared.log(node, console::stale(task, &changes));
     Ok(Check::Stale(snapshot, key))
 }
 

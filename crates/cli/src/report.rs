@@ -9,12 +9,12 @@ use std::{
 };
 
 use miette::Result;
-use raddle_console::{LogLevel, Output, Sink, Style, Target};
+use raddle_console::{LogLevel, Output, Sink, Status, Style, Target};
 use raddle_exec::{BuildFailure, Summary};
 use raddle_model::{Builtin, Path as TaskPath};
 use raddle_text::{prefixed, terse};
 
-use super::config::{CAUSE_INDENT, DIVIDER};
+use super::config::{CAUSE_INDENT, CAUSE_PREFIX, DIVIDER};
 
 pub fn finish(outcome: Result<Option<Summary<'_>>>, output: &mut Output<'_>, elapsed: Duration) -> ExitCode {
     let (succeeded, statistics) = match outcome {
@@ -70,7 +70,7 @@ pub fn finish(outcome: Result<Option<Summary<'_>>>, output: &mut Output<'_>, ela
 pub fn missing_build(dir: &Path, output: &mut Output<'_>) -> io::Result<()> {
     if output.shows(LogLevel::Lifecycle) {
         let help = Builtin::Help.name();
-        output.header(format_args!("Task {}{help}", TaskPath::ROOT), None::<&str>, false, false)?;
+        output.header(format_args!("Task {}{help}", TaskPath::ROOT), Status::<&str>::Plain, false)?;
     }
     write!(output.sink(Target::Out), "{}", raddle_help::missing_build(dir))
 }
@@ -104,8 +104,10 @@ fn failures_report(out: &mut Sink<'_>, failures: &[BuildFailure]) -> io::Result<
     }
 }
 
-fn details(out: &mut impl Write, failure: &dyn Error) -> io::Result<()> {
+fn details(out: &mut Sink<'_>, failure: &dyn Error) -> io::Result<()> {
     writeln!(out, "\n* What went wrong:\n{failure}")?;
-    iter::successors(failure.source(), |&cause| cause.source())
-        .try_for_each(|cause| writeln!(out, "> {}", prefixed(cause, CAUSE_INDENT)))
+    iter::successors(failure.source(), |&cause| cause.source()).try_for_each(|cause| {
+        let prefix = out.paint(Style::Info, CAUSE_PREFIX);
+        writeln!(out, "{prefix}{}", prefixed(cause, CAUSE_INDENT))
+    })
 }

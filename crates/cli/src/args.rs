@@ -14,7 +14,7 @@ use raddle_exec::Summary;
 use raddle_model::{Build, Builtin, LoadErrorKind, ProjectId, StartParameter};
 
 use super::{
-    config::{BUILD_CACHE, END_OF_OPTIONS},
+    config::{BUILD_CACHE, END_OF_OPTIONS, NO_COLOR},
     lifecycle,
     logging::Logging,
     options::{Execution, options},
@@ -81,7 +81,8 @@ impl Launch {
         let elapsed = || started.elapsed();
         let (mut stdout, mut stderr) = (io::stdout(), io::stderr());
         let terminals = (stdout.is_terminal(), stderr.is_terminal());
-        let mut output = Output::new(self.logging.initial(), (&mut stdout, &mut stderr), terminals);
+        let colors = env::var_os(NO_COLOR).is_none_or(|value| value.is_empty());
+        let mut output = Output::new(self.logging.initial(), (&mut stdout, &mut stderr), terminals, colors);
         let user_home = start.user_home();
         match self.load(start.into_parameter(user_home.as_deref()), &mut output) {
             Ok(Some((build, current))) => {
