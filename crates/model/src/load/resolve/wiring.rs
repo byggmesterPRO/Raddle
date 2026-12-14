@@ -1,6 +1,6 @@
 use std::iter;
 
-use itertools::Either;
+use itertools::{Either, Itertools};
 
 use super::{
     ConfigurationId, Configurations, FileSource, Projects, Publications, TaskId, TaskSpec, dependency::Declared,
@@ -39,8 +39,8 @@ fn build_dependencies(
             let (project, target) = match dependency {
                 Declared::Project(project, target, _) => (project, target),
                 Declared::Module { module, .. } => {
-                    let Some(project) = publications.composite_substitute(projects, module.group(), module.name())
-                    else {
+                    let providers = publications.composite_providers(projects, module.group(), module.name());
+                    let Ok(project) = providers.exactly_one() else {
                         return;
                     };
                     (project, None)

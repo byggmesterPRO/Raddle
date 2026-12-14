@@ -57,3 +57,44 @@ fn included_build_projects_substitute_modules_in_reports_like_gradle() {
             .replace(MAIN_SEPARATOR, "/")
     );
 }
+
+const NOT_UNIQUE: &str = indoc! {r#"
+    --- app/settings.toml
+    name = "app"
+    include-build = ["../a", "../b"]
+    --- app/build.toml
+    [configurations.runtimeClasspath]
+    [dependencies]
+    runtimeClasspath = ["org.demo:lib:1.0"]
+    --- a/settings.toml
+    name = "lib"
+    --- a/build.toml
+    group = "org.demo"
+    [configurations.default]
+    --- b/settings.toml
+    name = "lib"
+    --- b/build.toml
+    group = "org.demo"
+    [configurations.default]
+"#};
+
+#[test]
+fn modules_offered_by_several_included_projects_fail_like_gradle() {
+    let dir = unpack(NOT_UNIQUE).expect("fixture unpacks");
+    let (build, _) = load(&dir.path().join("app"), StartParameter::default()).expect("build loads");
+    let report = raddle_help::render(
+        &build,
+        Projects::ROOT,
+        &Invocation::Dependencies {
+            configuration: Some("runtimeClasspath"),
+        },
+    );
+    let configurations = build.configurations();
+    let failures = configurations
+        .of(Projects::ROOT)
+        .filter_map(|id| raddle_deps::files(&build, id).err())
+        .map(|error| error.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert_fixture_snapshot!(NOT_UNIQUE, format!("{report}\n{failures}"));
+}

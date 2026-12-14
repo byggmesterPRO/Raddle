@@ -1,6 +1,6 @@
 use std::path::MAIN_SEPARATOR;
 
-use raddle_model::{Relation, StartParameter, included_builds, load, project_property};
+use raddle_model::{Relation, StartParameter, load, project_property};
 use raddle_testing::{assert_fixture_snapshot, indoc, unpack};
 use strum::IntoEnumIterator;
 
@@ -11,7 +11,7 @@ fn render(fixture: &str) -> String {
         Err(error) => format!("error: {error}"),
         Ok((build, current)) => {
             let projects = build.projects();
-            let builds = included_builds(projects).map(|root| format!("included: {}\n", projects.path(root)));
+            let builds = projects.included_builds().map(|root| format!("included: {}\n", projects.path(root)));
             let listed = projects.ids().map(|id| {
                 let group = project_property(&build, id, "group");
                 let root = project_property(&build, id, "rootProject");

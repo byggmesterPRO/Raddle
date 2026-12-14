@@ -120,8 +120,8 @@ fn layout(start: &FsPath) -> Result<project::Layout, LoadError> {
         }
         .into());
     }
-    let definitions = file::definitions(root, settings.map_or_default(|(_, settings)| settings))?;
-    project::Layout::new(definitions)?.checked()
+    let (main, included) = file::definitions(root, settings.map_or_default(|(_, settings)| settings))?;
+    project::Layout::new(main, included)?.checked()
 }
 
 #[derive(Default)]

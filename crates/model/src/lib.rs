@@ -31,8 +31,7 @@ pub(crate) use java::{Compatibility, JavaVersion};
 pub use java::{Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Toolchain};
 pub use load::load;
 pub use project::{
-    Network, Projects, Properties, Property, Scope, StartParameter, Writes, included_builds, project_properties,
-    project_property,
+    Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties, project_property,
 };
 pub use publishing::{Component, Coordinates, Publication, Publications, PublishingRepository, RepositoryRoot};
 pub use raddle_option::{Argument, Builtin, OptionError, TaskOption, Token};

@@ -223,6 +223,7 @@ pub struct EdgeState<'a> {
 pub enum Rule<'a> {
     Unruled,
     Selected(&'a [(SelectionCause, Option<&'a str>)]),
+    Failed(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

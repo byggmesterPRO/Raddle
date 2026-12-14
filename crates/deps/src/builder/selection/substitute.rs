@@ -47,7 +47,10 @@ impl<'a> ResolveState<'a> {
         }
         let ruled = self.ruled(requested, target, &mut reasons);
         let target = ruled.map_or(target, |(ruled, _)| Some(ruled));
-        let composite = self.composite(target.unwrap_or(requested));
+        let composite = match self.composite(requested, target.unwrap_or(requested)) {
+            Ok(composite) => composite,
+            Err(failure) => return (dependency, false, Rule::Failed(failure)),
+        };
         if composite.is_some() {
             reasons.push((SelectionCause::CompositeBuild, None));
         }
@@ -129,13 +132,20 @@ impl<'a> ResolveState<'a> {
             })
     }
 
-    fn composite(&self, target: Target<'a>) -> Option<ProjectId> {
+    fn composite(&mut self, requested: Target<'a>, target: Target<'a>) -> Result<Option<ProjectId>, usize> {
         let Target::Module { module, .. } = target else {
-            return None;
+            return Ok(None);
         };
-        self.build
+        let providers = self
+            .build
             .publications()
-            .composite_substitute(self.build.projects(), module.group, module.name)
+            .composite_providers(self.build.projects(), module.group, module.name)
+            .collect::<SmallVec<[ProjectId; 2]>>();
+        match providers[..] {
+            [] => Ok(None),
+            [project] => Ok(Some(project)),
+            _ => Err(self.not_unique(requested, target, &providers)),
+        }
     }
 }
 

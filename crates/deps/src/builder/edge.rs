@@ -1,5 +1,5 @@
 use super::{
-    entities::{ComponentId, ComponentKey, EdgeId, ModuleId, NodeId, ROOT, Resolved, Variant},
+    entities::{ComponentId, ComponentKey, EdgeId, ModuleId, NodeId, ROOT, Resolved, Rule, Variant},
     error::Failure,
     exclude::ExcludeSpec,
     state::ResolveState,
@@ -7,6 +7,9 @@ use super::{
 
 impl<'a> ResolveState<'a> {
     pub fn target_component(&self, edge: EdgeId) -> Option<ComponentId> {
+        if matches!(self.edges[edge].rule, Rule::Failed(_)) {
+            return None;
+        }
         let selector = &self.selectors[self.edges[edge].selector?];
         if selector.requires_selection
             || matches!(selector.result, Some(Err(_)))
@@ -172,6 +175,9 @@ impl<'a> ResolveState<'a> {
     pub fn failure(&self, edge: EdgeId) -> Option<usize> {
         let state = &self.edges[edge];
         if let Some(failure) = state.failure {
+            return Some(failure);
+        }
+        if let Rule::Failed(failure) = state.rule {
             return Some(failure);
         }
         let selector = &self.selectors[state.selector?];

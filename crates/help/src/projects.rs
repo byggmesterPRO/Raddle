@@ -3,7 +3,7 @@ use std::{
     path::MAIN_SEPARATOR,
 };
 
-use raddle_model::{Build, Builtin, Path, ProjectId, Projects, SEPARATOR, included_builds};
+use raddle_model::{Build, Builtin, Path, ProjectId, SEPARATOR};
 use raddle_text::{capitalized, forest, heading, tree};
 use smallvec::SmallVec;
 
@@ -36,36 +36,35 @@ pub fn report(out: &mut impl Write, build: &Build, project: ProjectId) -> fmt::R
     if !located.is_empty() {
         out.write_str("\nProject locations:\n\n")?;
     }
-    let root = projects.dir(Projects::ROOT);
+    let root = projects.build_root(project);
     located.iter().try_for_each(|&id| {
-        let relative = projects.dir(id).strip_prefix(root).unwrap_or_else(|_| projects.dir(id));
+        let relative = projects.dir(id).strip_prefix(projects.dir(root)).unwrap_or_else(|_| projects.dir(id));
         writeln!(out, "{} - {MAIN_SEPARATOR}{}", projects.display(id), relative.display())
     })?;
-    let builds = included_builds(projects).collect::<SmallVec<[ProjectId; 8]>>();
-    if !builds.is_empty() && (project == Projects::ROOT || builds.contains(&project)) {
+    if project == root && projects.included_builds().next().is_some() {
         let (listed, _) = forest(
-            builds.iter().copied(),
+            Some(projects.included_builds()).into_iter().flatten(),
             [],
             |_| None::<ProjectId>,
-            |_| [].iter().copied(),
+            |_| None.into_iter().flatten(),
             |out, build, _| write!(out, "Included build '{}'", projects.path(build)),
         );
         write!(out, "\nIncluded builds:\n\n{listed}")?;
     }
     let example = children.first().copied().unwrap_or(project);
-    let tasks = Builtin::Tasks.name();
-    let separator = if AsRef::<str>::as_ref(projects.path(example)).ends_with(SEPARATOR) {
+    let local = if example == root {
         ""
     } else {
-        ":"
+        projects.path(example).relative_to(projects.path(root))
     };
+    let tasks = Builtin::Tasks.name();
+    let separator = if local.is_empty() { "" } else { ":" };
     write!(
         out,
         "\nTo see a list of the tasks of a project, run {COMMAND} <project-path>:{tasks}\n\
-         For example, try running {COMMAND} {}{separator}{tasks}\n",
-        projects.path(example),
+         For example, try running {COMMAND} {SEPARATOR}{local}{separator}{tasks}\n",
     )?;
-    if project == Projects::ROOT {
+    if project == root {
         return Ok(());
     }
     let all = Builtin::Projects.name();

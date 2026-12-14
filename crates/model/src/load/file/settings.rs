@@ -34,44 +34,57 @@ struct ConfiguredBuildFile {
     name: Option<String>,
 }
 
-pub fn definitions(root: &FsPath, settings: SettingsFile) -> Result<Vec<Definition>, LoadError> {
+pub fn definitions(root: &FsPath, settings: SettingsFile) -> Result<(Definition, Vec<Definition>), LoadError> {
     let SettingsFile {
         name,
         include,
         include_build,
     } = settings;
-    let main = (Path::ROOT, root.to_path_buf(), root_name(root, name)?, paths(include));
-    include_build.into_iter().try_fold(vec![main], |mut builds, file| {
-        let (dir, name) = match file {
-            IncludedBuildFile::Dir(dir) => (dir, None),
-            IncludedBuildFile::Configured(ConfiguredBuildFile { path, name }) => (path, name),
-        };
-        let dir = resolved(root, &dir);
-        if builds.iter().any(|(_, known, ..)| *known == dir) {
-            return Ok(builds);
-        }
-        let name = name.unwrap_or_else(|| file_name(&dir));
-        if name == BUILD_SRC {
-            return Err(IncludedBuildError::ReservedName(dir).into());
-        }
-        let path = Path::ROOT.child(&name);
-        if let Some((_, existing, ..)) = builds.iter().find(|(known, ..)| *known == path) {
-            let existing = existing.to_path_buf();
-            return Err(IncludedBuildError::SamePath { dir, path, existing }.into());
-        }
-        if !dir.exists() {
-            return Err(IncludedBuildError::Missing(dir).into());
-        }
-        if !dir.is_dir() {
-            return Err(IncludedBuildError::NotDirectory(dir).into());
-        }
-        let settings = read::<SettingsFile>(&dir.join(SETTINGS_FILE))?;
-        let SettingsFile { name: project, include, .. } = settings.map_or_default(|(_, settings)| settings);
-        let project = root_name(&dir, project)?;
-        builds.push((path, dir, project, paths(include)));
-        Ok(builds)
-    })
+    let main = Definition::new(Path::ROOT, root.to_path_buf(), root_name(root, name)?, include);
+    let registered = include_build
+        .into_iter()
+        .try_fold(Vec::new(), |builds, file| register(root, builds, file))?;
+    let included = registered
+        .into_iter()
+        .map(|(path, dir)| {
+            let settings = read::<SettingsFile>(&dir.join(SETTINGS_FILE))?;
+            let SettingsFile { name, include, .. } = settings.map_or_default(|(_, settings)| settings);
+            let name = root_name(&dir, name)?;
+            Ok(Definition::new(path, dir, name, include))
+        })
+        .collect::<Result<_, LoadError>>()?;
+    Ok((main, included))
 }
+
+fn register(root: &FsPath, mut builds: Registered, file: IncludedBuildFile) -> Result<Registered, LoadError> {
+    let (dir, name) = match file {
+        IncludedBuildFile::Dir(dir) => (dir, None),
+        IncludedBuildFile::Configured(ConfiguredBuildFile { path, name }) => (path, name),
+    };
+    let dir = resolved(root, &dir);
+    if dir == root || builds.iter().any(|(_, known)| *known == dir) {
+        return Ok(builds);
+    }
+    let name = name.unwrap_or_else(|| file_name(&dir));
+    if name == BUILD_SRC {
+        return Err(IncludedBuildError::ReservedName(dir).into());
+    }
+    let path = Path::ROOT.child(&name);
+    if let Some((_, existing)) = builds.iter().find(|(known, _)| *known == path) {
+        let existing = existing.to_path_buf();
+        return Err(IncludedBuildError::SamePath { dir, path, existing }.into());
+    }
+    if !dir.exists() {
+        return Err(IncludedBuildError::Missing(dir).into());
+    }
+    if !dir.is_dir() {
+        return Err(IncludedBuildError::NotDirectory(dir).into());
+    }
+    builds.push((path, dir));
+    Ok(builds)
+}
+
+type Registered = Vec<(Path, PathBuf)>;
 
 fn root_name(dir: &FsPath, name: Option<Name<Project>>) -> Result<String, LoadError> {
     name.map_or_else(
@@ -85,8 +98,4 @@ fn root_name(dir: &FsPath, name: Option<Name<Project>>) -> Result<String, LoadEr
 
 fn file_name(dir: &FsPath) -> String {
     dir.file_name().map_or_default(|name| name.to_string_lossy().into_owned())
-}
-
-fn paths(include: Vec<Include>) -> Vec<Path> {
-    include.into_iter().map(Into::into).collect()
 }
