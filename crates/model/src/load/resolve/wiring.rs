@@ -40,8 +40,11 @@ fn build_dependencies(
             let (project, target) = match dependency {
                 Declared::Project(project, target, _) => (project, target),
                 Declared::Module { module, .. } => {
-                    let providers = composite_providers((projects, publications), module.group(), module.name());
-                    let Ok(project) = providers.exactly_one() else {
+                    let offers = |project| {
+                        let offered = publications.implicit(project);
+                        offered.group == module.group() && offered.artifact == module.name()
+                    };
+                    let Ok(project) = composite_providers(projects, offers).exactly_one() else {
                         return;
                     };
                     (project, None)

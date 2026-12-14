@@ -4,14 +4,13 @@ use enum_map::{Enum, EnumMap};
 use raddle_option::{self as option, Argument, OptionError, TaskOption};
 use raddle_rows::Rows;
 use serde::Deserialize;
-use strum::{EnumCount, EnumIter};
+use strum::EnumIter;
 use typed_index_collections::TiVec;
 
 use super::{
-    Action, Builtin, FilePattern, FileSource, Path, ProjectId, Properties, Scope, TaskId, Toolchain,
+    Action, Builtin, FilePattern, FileSource, Path, ProjectId, Properties, Role, Scope, TaskId,
     config::{ENABLED_SPEC, HELP_GROUP, ONLY_IF_SPEC},
     error::MissingValue,
-    java,
     name::TaskType,
 };
 
@@ -21,12 +20,6 @@ pub enum Relation {
     MustRunAfter,
     ShouldRunAfter,
     FinalizedBy,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumCount)]
-pub enum Role {
-    Destroyer,
-    Producer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -211,19 +204,13 @@ impl TaskSpec {
     }
 }
 
-pub(crate) fn toolchain(tasks: &Tasks) -> Option<Toolchain> {
-    let jdk = tasks
-        .ids()
-        .any(|task| tasks.spec(task).action().is_some_and(Action::uses_jdk));
-    jdk.then(java::toolchain).flatten()
-}
-
 #[derive(Debug)]
 pub struct Tasks {
     path: TiVec<TaskId, Path>,
     project: TiVec<TaskId, ProjectId>,
     spec: TiVec<TaskId, TaskSpec>,
     relations: EnumMap<Relation, Rows<TaskId, TaskId>>,
+    defaults: (Rows<ProjectId, String>, Rows<ProjectId, &'static str>),
 }
 
 impl Tasks {
@@ -232,6 +219,7 @@ impl Tasks {
         project: TiVec<TaskId, ProjectId>,
         spec: TiVec<TaskId, TaskSpec>,
         relations: EnumMap<Relation, Rows<TaskId, TaskId>>,
+        defaults: (Rows<ProjectId, String>, Rows<ProjectId, &'static str>),
     ) -> Self {
         debug_assert!(path.len() == project.len() && path.len() == spec.len());
         debug_assert!(relations.values().all(|column| column.len() == path.len()));
@@ -240,6 +228,7 @@ impl Tasks {
             project,
             spec,
             relations,
+            defaults,
         }
     }
 
@@ -265,6 +254,16 @@ impl Tasks {
     #[must_use]
     pub fn related(&self, id: TaskId, relation: Relation) -> &[TaskId] {
         self.relations[relation].get(id)
+    }
+
+    #[must_use]
+    pub fn default_tasks(&self, project: ProjectId) -> &[String] {
+        self.defaults.0.get(project)
+    }
+
+    #[must_use]
+    pub fn rules(&self, project: ProjectId) -> &[&'static str] {
+        self.defaults.1.get(project)
     }
 }
 

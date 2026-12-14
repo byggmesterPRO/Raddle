@@ -1,6 +1,8 @@
+use std::iter;
+
 use fixedbitset::FixedBitSet;
 use itertools::Itertools;
-use raddle_model::{Build, OptionError, Path, ProjectId, Projects, SEPARATOR, TaskId};
+use raddle_model::{Build, OptionError, Path, ProjectId, Projects, SEPARATOR, TaskId, allprojects, included_builds};
 
 use super::{
     config::{CONFIGURATION, CONFIGURATIONS},
@@ -72,7 +74,7 @@ impl<'a> Selector<'a> {
     fn child(&self, project: ProjectId, name: &str, request: Request) -> Result<ProjectId, PlanError> {
         let projects = self.build.projects();
         let children = || {
-            let builds = (project == Projects::ROOT).then(|| projects.included_builds());
+            let builds = (project == Projects::ROOT).then(|| included_builds(projects));
             builds
                 .into_iter()
                 .flatten()
@@ -89,10 +91,11 @@ impl<'a> Selector<'a> {
 
     fn tasks(&self, scope: Scope, name: &str, request: Request) -> Result<Vec<TaskId>, PlanError> {
         let tasks = self.build.tasks();
+        let members = scope.members(self.build.projects());
         let in_scope = || {
             tasks
                 .ids()
-                .filter(|&task| scope.contains(self.build.projects(), tasks.project(task)))
+                .filter(|&task| members.contains(tasks.project(task).into()))
         };
         let named = |name: &str| {
             let owner = scope.project();
@@ -152,10 +155,10 @@ impl Scope {
         }
     }
 
-    fn contains(self, projects: &Projects, project: ProjectId) -> bool {
+    fn members(self, projects: &Projects) -> FixedBitSet {
         match self {
-            Self::Project(owner) => project == owner,
-            Self::Subprojects(ancestor) => projects.is_within(project, ancestor),
+            Self::Project(owner) => iter::once(owner).map(usize::from).collect(),
+            Self::Subprojects(ancestor) => allprojects(projects, ancestor).map(usize::from).collect(),
         }
     }
 }

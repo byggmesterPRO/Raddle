@@ -15,7 +15,7 @@ pub use project_property::{project_properties, project_property};
 pub use properties::{Network, Properties, Property, Scope, StartParameter, Writes};
 
 use super::{
-    Build, LoadError, LoadErrorKind, Path, ProjectId, Publications, ReferenceError,
+    Build, LoadError, LoadErrorKind, Path, ProjectId, ReferenceError,
     config::{self, BUILD_SRC, GROUP_SEPARATOR, SEPARATOR},
     name::{Include, NameError},
 };
@@ -30,8 +30,6 @@ pub struct Projects {
     dir: TiVec<ProjectId, PathBuf>,
     parent: TiVec<ProjectId, Option<ProjectId>>,
     children: Rows<ProjectId, ProjectId>,
-    default_tasks: Rows<ProjectId, String>,
-    rules: Rows<ProjectId, &'static str>,
     status: TiVec<ProjectId, &'static str>,
 }
 
@@ -57,11 +55,6 @@ impl Projects {
         &self.dir[id]
     }
 
-    #[must_use]
-    pub fn default_tasks(&self, id: ProjectId) -> &[String] {
-        self.default_tasks.get(id)
-    }
-
     pub(crate) fn find(&self, from: ProjectId, path: Path) -> Result<ProjectId, ReferenceError> {
         let root = self.build_root(from);
         let build = &self.path[root];
@@ -77,27 +70,18 @@ impl Projects {
         })
     }
 
-    #[must_use]
-    pub fn rules(&self, id: ProjectId) -> &[&'static str] {
-        self.rules.get(id)
-    }
-
-    pub(crate) fn status(&self, id: ProjectId) -> &'static str {
+    fn status(&self, id: ProjectId) -> &'static str {
         self.status[id]
     }
 
-    pub(crate) fn parent(&self, id: ProjectId) -> Option<ProjectId> {
+    fn parent(&self, id: ProjectId) -> Option<ProjectId> {
         self.parent[id]
     }
 
-    pub(crate) fn build_root(&self, id: ProjectId) -> ProjectId {
+    fn build_root(&self, id: ProjectId) -> ProjectId {
         iter::successors(Some(id), |&project| self.parent[project])
             .last()
             .unwrap_or(id)
-    }
-
-    pub fn included_builds(&self) -> impl Iterator<Item = ProjectId> {
-        self.included.iter().map(|&(root, _)| root)
     }
 
     #[must_use]
@@ -105,8 +89,7 @@ impl Projects {
         self.children.get(id)
     }
 
-    #[must_use]
-    pub fn is_within(&self, id: ProjectId, ancestor: ProjectId) -> bool {
+    fn is_within(&self, id: ProjectId, ancestor: ProjectId) -> bool {
         iter::successors(Some(id), |&project| self.parent[project]).any(|project| project == ancestor)
     }
 
@@ -179,19 +162,14 @@ impl Layout {
         self.root_name
     }
 
-    pub(crate) fn into_projects(
-        self,
-        default_tasks: TiVec<ProjectId, Vec<String>>,
-        rules: TiVec<ProjectId, Vec<&'static str>>,
-        status: TiVec<ProjectId, &'static str>,
-    ) -> Projects {
+    pub(crate) fn into_projects(self, status: TiVec<ProjectId, &'static str>) -> Projects {
         let Self {
             root_name,
             included,
             path,
             dir,
         } = self;
-        debug_assert!(path.len() == dir.len() && path.len() == default_tasks.len());
+        debug_assert!(path.len() == dir.len() && path.len() == status.len());
         debug_assert_eq!(path.first(), Some(&Path::ROOT));
         let parent: TiVec<ProjectId, Option<ProjectId>> = path
             .iter_enumerated()
@@ -213,22 +191,26 @@ impl Layout {
             dir,
             parent,
             children,
-            default_tasks: default_tasks.into_iter().collect(),
-            rules: rules.into_iter().collect(),
             status,
         }
     }
 }
 
+pub fn included_builds(projects: &Projects) -> impl Iterator<Item = ProjectId> {
+    projects.included.iter().map(|&(root, _)| root)
+}
+
+pub fn allprojects(projects: &Projects, id: ProjectId) -> impl Iterator<Item = ProjectId> {
+    projects.ids().filter(move |&project| projects.is_within(project, id))
+}
+
 pub fn composite_providers<'a>(
-    (projects, publications): (&'a Projects, &'a Publications),
-    group: &'a str,
-    name: &'a str,
+    projects: &'a Projects,
+    offers: impl Fn(ProjectId) -> bool + 'a,
 ) -> impl Iterator<Item = ProjectId> + 'a {
-    projects.ids().filter(move |&project| {
-        let module = publications.implicit(project);
-        projects.build_root(project) != Projects::ROOT && module.group == group && module.artifact == name
-    })
+    projects
+        .ids()
+        .filter(move |&project| projects.build_root(project) != Projects::ROOT && offers(project))
 }
 
 pub(crate) fn implicit_group(projects: &Projects, project: ProjectId) -> impl fmt::Display {

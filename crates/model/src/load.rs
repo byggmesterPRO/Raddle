@@ -43,7 +43,7 @@ use super::{
     },
     error::{self, Source},
     name::{self, Name},
-    project, publishing, resolution, task,
+    java, project, publishing, resolution, task,
 };
 
 pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, ProjectId), LoadError> {
@@ -74,10 +74,11 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
     } = documents(&layout, &catalog, &init)?;
     let rules = plugins
         .iter()
-        .map(|plugins| plugins.iter().flat_map(|plugin| plugin.rules()).copied().collect())
+        .map(|plugins| plugins.iter().flat_map(|plugin| plugin.rules()).copied())
         .collect();
+    let defaults = (default_tasks.into_iter().collect(), rules);
     let status = plugins.iter().map(|plugins| plugin::status(plugins)).collect();
-    let projects = layout.into_projects(default_tasks, rules, status);
+    let projects = layout.into_projects(status);
     let properties = Properties::load(&projects, parameter, (assigned, init.take_properties()))?;
     let declared = resolve::declare(&projects, tasks, (&plugins, publishing, &properties), bases)?;
     let jvm = plugins
@@ -93,11 +94,11 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
         &mut sources,
         &jvm,
     )?;
-    let (tasks, publications) = declared.finish((&projects, &properties), &configurations, &mut sources)?;
+    let (tasks, publications) = declared.finish((&projects, &properties), &configurations, &mut sources, defaults)?;
     Ok((
         Build {
             projects,
-            toolchain: task::toolchain(&tasks),
+            toolchain: java::toolchain(&tasks),
             tasks,
             configurations,
             strategies,
