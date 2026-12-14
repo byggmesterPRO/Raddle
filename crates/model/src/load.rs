@@ -78,7 +78,7 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
         .collect();
     let status = plugins.iter().map(|plugins| plugin::status(plugins)).collect();
     let projects = layout.into_projects(default_tasks, rules, status);
-    let properties = Properties::load(&projects, parameter, (assigned, init.take_properties()))?;
+    let properties = Properties::load(&projects, parameter, (assigned, init.take_applied()))?;
     let declared = resolve::declare(&projects, tasks, (&plugins, publishing, &properties), bases)?;
     let jvm = plugins
         .iter()

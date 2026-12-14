@@ -5,7 +5,9 @@ use miette::{Result, miette};
 use raddle_exec::{LogLevel, Options};
 use raddle_model::{Properties, Scope, compare_ignoring_case};
 
-use super::config::{CACHING_PROPERTY, PARALLEL_PROPERTY, TRUE, WORKERS_HINT, WORKERS_PROPERTY};
+use super::config::{
+    CACHING_PROPERTY, CONFIGURATION_CACHE_PROPERTY, PARALLEL_PROPERTY, TRUE, WORKERS_HINT, WORKERS_PROPERTY,
+};
 
 #[derive(Debug, Args)]
 pub struct Execution {
@@ -29,6 +31,18 @@ struct Caching {
     build_cache: bool,
     #[arg(long, overrides_with = "build_cache", help = "Disables the Raddle build cache.")]
     no_build_cache: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ConfigurationCache {
+    #[arg(
+        long,
+        overrides_with = "no_configuration_cache",
+        help = "Enables the configuration cache. Raddle will try to reuse the build configuration from previous builds."
+    )]
+    configuration_cache: bool,
+    #[arg(long, overrides_with = "configuration_cache", help = "Disables the configuration cache.")]
+    no_configuration_cache: bool,
 }
 
 #[derive(Debug, Args)]
@@ -87,6 +101,15 @@ pub fn options<'c>(
         log_level,
         build_cache: build_cache.filter(|_| caching),
     })
+}
+
+pub fn configuration_cache(flags: &ConfigurationCache, properties: &Properties) -> bool {
+    enabled(
+        flags.configuration_cache,
+        flags.no_configuration_cache,
+        properties,
+        CONFIGURATION_CACHE_PROPERTY,
+    )
 }
 
 fn enabled(on: bool, off: bool, properties: &Properties, name: &str) -> bool {

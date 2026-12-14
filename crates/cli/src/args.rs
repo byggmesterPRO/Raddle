@@ -1,6 +1,7 @@
 use std::{
     borrow::Cow,
     env,
+    io::{self, Write},
     path::{Path, PathBuf},
     process::ExitCode,
     time::Instant,
@@ -8,14 +9,15 @@ use std::{
 
 use clap::{Args, CommandFactory, Parser, error::ErrorKind};
 use miette::{IntoDiagnostic, Result};
+use raddle_configuration_cache::Request;
 use raddle_exec::{LogLevel, Summary};
 use raddle_model::{Build, Builtin, LoadErrorKind, ProjectId, StartParameter};
 
 use super::{
     config::{BUILD_CACHE, END_OF_OPTIONS},
     logging::Logging,
-    options::{Execution, options},
-    report,
+    options::{ConfigurationCache, Execution, configuration_cache, options},
+    report::{self, Finished},
     split::split,
     start::Start,
 };
@@ -53,6 +55,8 @@ struct Launch {
     logging: Logging,
     #[command(flatten)]
     execution: Execution,
+    #[command(flatten)]
+    configuration: ConfigurationCache,
 }
 
 impl Cli {
@@ -110,15 +114,34 @@ impl Launch {
         current: ProjectId,
         user_home: Option<&Path>,
         level: LogLevel,
-    ) -> Result<Summary<'a>> {
+    ) -> Result<Finished<'a>> {
         let build_cache = user_home.map(|home| home.join(BUILD_CACHE));
         let options = options(&self.execution, build.properties(), build_cache.as_deref(), level)?;
-        let plan = raddle_plan::plan(build, current, &self.tasks, &self.excluded)?;
+        let (mut stdout, mut sink) = (io::stdout(), io::sink());
+        let lifecycle: &mut dyn Write = if level.shows(LogLevel::Lifecycle) {
+            &mut stdout
+        } else {
+            &mut sink
+        };
+        let request = Request {
+            current,
+            tasks: &self.tasks,
+            excluded: &self.excluded,
+        };
+        let probed = configuration_cache(&self.configuration, build.properties())
+            .then(|| raddle_configuration_cache::probe(build, request, lifecycle))
+            .transpose()?;
+        let (plan, cached) = match &probed {
+            Some(probed) => probed
+                .plan(|| raddle_plan::plan(build, current, &self.tasks, &self.excluded))
+                .map(|(plan, action)| (plan, Some(action)))?,
+            None => (raddle_plan::plan(build, current, &self.tasks, &self.excluded)?, None),
+        };
         if self.dry_run {
             raddle_exec::dry_run(build, &plan, level);
-            return Ok(Summary::default());
+            return Ok((Summary::default(), cached));
         }
-        Ok(raddle_exec::execute(build, &plan, options)?)
+        Ok((raddle_exec::execute(build, &plan, options)?, cached))
     }
 
     fn asks_for_help(&self) -> bool {

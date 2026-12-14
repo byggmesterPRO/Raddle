@@ -7,7 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-typed-index-collections.workspace = true
+serde.workspace = true
+typed-index-collections = { workspace = true, features = ["serde"] }
 
 [lints]
 workspace = true

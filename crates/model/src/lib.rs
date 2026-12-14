@@ -2,7 +2,7 @@ use std::{borrow::Cow, cmp::Ordering, fmt};
 
 use derive_more::{From, Into};
 use glob::{Pattern, PatternError};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 mod action;
 mod config;
@@ -31,7 +31,8 @@ pub(crate) use java::{Compatibility, JavaVersion};
 pub use java::{Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Toolchain};
 pub use load::load;
 pub use project::{
-    Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties, project_property,
+    Input, Network, Projects, Properties, Property, Scope, StartParameter, Writes, project_properties,
+    project_property,
 };
 pub use publishing::{Component, Coordinates, Publication, Publications, PublishingRepository, RepositoryRoot};
 pub use raddle_option::{Argument, Builtin, OptionError, TaskOption, Token};
@@ -44,7 +45,7 @@ pub use task::{Relation, Role, TaskSpec, Tasks, Work};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
 pub struct ProjectId(pub(crate) usize);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into, Serialize, Deserialize)]
 pub struct TaskId(usize);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, From, Into)]

@@ -1,0 +1,27 @@
+[package]
+name = "raddle-configuration-cache"
+description = "configuration cache of a raddle build"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+raddle-exec.workspace = true
+raddle-model.workspace = true
+raddle-plan.workspace = true
+raddle-text.workspace = true
+blake3.workspace = true
+itertools.workspace = true
+miette.workspace = true
+postcard.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+dunce.workspace = true
+raddle-testing.workspace = true
+insta.workspace = true
+
+[lints]
+workspace = true

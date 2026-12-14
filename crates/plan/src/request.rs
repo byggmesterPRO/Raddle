@@ -4,6 +4,7 @@ use fixedbitset::FixedBitSet;
 use itertools::Itertools;
 use raddle_model::{OptionError, TaskId, TaskOption, Tasks, Token};
 use rustc_hash::FxHashMap;
+use serde::{Deserialize, Serialize};
 
 use super::{
     Invocation, PlanError, Purpose,
@@ -12,8 +13,9 @@ use super::{
     selection::{Request, Selector},
 };
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Requested<'t> {
+    #[serde(borrow)]
     invocations: FxHashMap<TaskId, Invocation<'t>>,
     reruns: FixedBitSet,
 }

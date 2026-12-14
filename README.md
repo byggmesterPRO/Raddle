@@ -80,7 +80,7 @@ raddle build -x test --parallel --continue
 - [x] `application` plugin: the `[application]` extension with `main-class`, `application-name`, `application-default-jvm-args` and `executable-dir`, the `run` task of type `JavaExec` (`java` from `JAVA_HOME`, or next to the `javac` on the `PATH`, with `classpath`, `main-class`, `jvm-args` and `args`) and the `startScripts` task of type `CreateStartScripts` (gradle's unix and windows start scripts with `classpath`, `main-class`, `application-name`, `executable-dir`, `default-jvm-opts` and `output-directory`)
 - [ ] `distribution` plugin: `distZip`, `distTar`, `installDist`, `assembleDist` and the application's distribution
 - [ ] java toolchains
-- [ ] configuration cache
+- [x] configuration cache: `--configuration-cache`, `--no-configuration-cache` and `org.gradle.configuration-cache`, entries keyed by the requested and excluded tasks, the target project and `--offline` under `.raddle/configuration-cache`, fingerprints of the settings, build, catalog and `gradle.properties` files, init scripts, the user home, `-P`, `-Dorg.gradle.project.*` and `ORG_GRADLE_PROJECT_*`, the task graph reused on a hit, `--refresh-dependencies`, `--write-locks` and `--update-locks` forcing a store, and gradle's `Calculating task graph as ...`, `Reusing configuration cache.` and `Configuration cache entry stored.`/`reused.` messages
 - [ ] composite builds
 - [ ] daemon, file watching, continuous build
 - [x] log levels `-q`, `-w`, `-i`, `-d` with the last one winning, and `org.gradle.logging.level`

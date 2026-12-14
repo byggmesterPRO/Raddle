@@ -1,24 +1,29 @@
 use raddle_model::{Argument, Builtin, TaskId, TaskOption};
+use serde::{Deserialize, Serialize};
 
 use super::{
     PlanError, Purpose,
     selection::{Request, Selector},
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Invocation<'a> {
     Dependencies {
+        #[serde(borrow)]
         configuration: Option<&'a str>,
     },
     DependencyInsight {
+        #[serde(borrow)]
         configuration: Option<&'a str>,
+        #[serde(borrow)]
         dependency: Option<&'a str>,
         single_path: bool,
         all_variants: bool,
     },
-    Help(Option<TaskHelp<'a>>),
+    Help(#[serde(borrow)] Option<TaskHelp<'a>>),
     Projects,
     Properties {
+        #[serde(borrow)]
         property: Option<&'a str>,
     },
     Tasks {
@@ -26,7 +31,7 @@ pub enum Invocation<'a> {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskHelp<'a> {
     path: &'a str,
     tasks: Vec<TaskId>,

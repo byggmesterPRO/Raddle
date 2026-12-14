@@ -1,7 +1,9 @@
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
 use typed_index_collections::TiVec;
 
+#[derive(Serialize, Deserialize)]
 pub struct Rows<I, T> {
     items: Vec<T>,
     ends: TiVec<I, usize>,

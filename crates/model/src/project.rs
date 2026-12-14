@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fmt, iter,
     path::{Path as FsPath, PathBuf},
 };
@@ -14,6 +14,16 @@ pub use project_property::{project_properties, project_property};
 pub use properties::{Network, Properties, Property, Scope, StartParameter, Writes};
 
 use super::{Build, LoadError, LoadErrorKind, Path, ProjectId, config, name::implicit_group};
+
+#[derive(Debug)]
+pub enum Input<'a> {
+    UserHome(Option<&'a FsPath>),
+    ProjectProperties(&'a BTreeMap<String, String>),
+    SystemProperties(&'static str, &'a BTreeMap<String, String>),
+    EnvironmentVariables(&'static str, &'a BTreeMap<String, String>),
+    InitScripts(&'a [PathBuf]),
+    File(PathBuf),
+}
 
 #[derive(Debug)]
 pub struct Projects {
@@ -80,6 +90,16 @@ impl Projects {
     #[must_use]
     pub fn is_within(&self, id: ProjectId, ancestor: ProjectId) -> bool {
         iter::successors(Some(id), |&project| self.parent[project]).any(|project| project == ancestor)
+    }
+
+    fn configuration_files<'a>(&'a self, home: Option<&'a FsPath>) -> impl Iterator<Item = PathBuf> {
+        let root = self.dir(Self::ROOT);
+        home.into_iter()
+            .map(|home| home.join(config::PROPERTIES_FILE))
+            .chain([config::SETTINGS_FILE, config::CATALOG_FILE].into_iter().map(move |name| root.join(name)))
+            .chain(self.dir.iter().flat_map(|dir| {
+                [config::PROPERTIES_FILE, config::BUILD_FILE].map(|name| dir.join(name))
+            }))
     }
 
     #[must_use]

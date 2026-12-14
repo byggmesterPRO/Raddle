@@ -1,5 +1,6 @@
 use indexmap::IndexSet;
 use raddle_model::TaskId;
+use serde::{Deserialize, Serialize};
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
@@ -39,10 +40,11 @@ impl Progress {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct ExecutionPlan<'a> {
     tasks: TiVec<NodeId, TaskId>,
     waits: Waits,
+    #[serde(borrow)]
     requested: Requested<'a>,
 }
 

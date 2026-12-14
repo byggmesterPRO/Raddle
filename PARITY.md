@@ -85,6 +85,12 @@
 - publishing prints none of gradle's warnings: pom features that maven cannot represent, a dependency on an unpublished project, two publications of the same coordinates, and a publication without a component whose metadata task is skipped; the module metadata checks of `InvalidPublicationChecker` and `suppressedValidationErrors` are missing
 - the publisher does not read the pom back to check that its coordinates were not edited, a project dependency takes the coordinates of the target's only publication with a component, else of its publications when they agree, and the conflict message lacks gradle's `Failed to query the value of task ... property 'pom.dependencies'` wrapper
 - snapshot timestamps use the time the publish task runs instead of the time the build started
+- a configuration cache hit still reads the toml files and builds the model, because tasks run against it; only task selection and the task graph are loaded from the entry
+- configuration cache fingerprints hash whole `gradle.properties` files, so any edit invalidates the entry; gradle tracks the individual properties the build read
+- the configuration cache keeps one entry per key, where gradle keeps several candidate entries per key and picks the first valid one, and it has no `entry.bin` index, `candidates.bin`, lru cleanup of old entries, read-only or recreate modes, encryption or integrity checks
+- the configuration cache key also includes the target project when no task is requested, as raddle picks the default tasks of that project before planning; gradle keys such builds without the project directory
+- `--configuration-cache-problems`, `org.gradle.configuration-cache.problems`, the deprecated `org.gradle.unsafe.configuration-cache` names, max problems and the html problems report are not ported: the toml model has nothing gradle reports as a configuration cache problem
+- the configuration cache does not fingerprint the jdk, `JAVA_HOME` or the `PATH`, which only feed the toolchain of the model loaded again on every run
 # P1
 
 - the output pump zero-fills its 8 KiB buffer before every read, and drops the pooled buffer at end of stream instead of recycling it

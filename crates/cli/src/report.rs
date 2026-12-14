@@ -9,17 +9,20 @@ use std::{
 };
 
 use miette::Result;
+use raddle_configuration_cache::CacheAction;
 use raddle_exec::{BuildFailure, LogLevel, Summary};
 use raddle_model::{Builtin, Path as TaskPath};
 use raddle_text::{prefixed, terse};
 
 use super::config::{CAUSE_INDENT, DIVIDER};
 
-pub fn finish(outcome: Result<Option<Summary<'_>>>, level: LogLevel, elapsed: Duration) -> ExitCode {
+pub type Finished<'a> = (Summary<'a>, Option<CacheAction>);
+
+pub fn finish(outcome: Result<Option<Finished<'_>>>, level: LogLevel, elapsed: Duration) -> ExitCode {
     let mut stderr = io::stderr().lock();
-    let (succeeded, statistics) = match outcome {
-        Ok(None) => (true, None),
-        Ok(Some(summary)) => {
+    let (succeeded, statistics, cached) = match outcome {
+        Ok(None) => (true, None, None),
+        Ok(Some((summary, cached))) => {
             let statistics = level
                 .shows(LogLevel::Lifecycle)
                 .then(|| summary.to_string())
@@ -33,7 +36,7 @@ pub fn finish(outcome: Result<Option<Summary<'_>>>, level: LogLevel, elapsed: Du
             warned
                 .and_then(|()| failures_report(&mut stderr, &failures))
                 .unwrap_or(());
-            (failures.is_empty(), statistics)
+            (failures.is_empty(), statistics, cached)
         }
         Err(error) => {
             write!(stderr, "\nFAILURE: Build failed with an exception.\n")
@@ -42,7 +45,7 @@ pub fn finish(outcome: Result<Option<Summary<'_>>>, level: LogLevel, elapsed: Du
                     None => details(&mut stderr, error.as_ref()),
                 })
                 .unwrap_or(());
-            (false, None)
+            (false, None, None)
         }
     };
     let status = if succeeded { "SUCCESSFUL" } else { "FAILED" };
@@ -54,6 +57,11 @@ pub fn finish(outcome: Result<Option<Summary<'_>>>, level: LogLevel, elapsed: Du
     };
     written
         .and_then(|()| statistics.map_or(Ok(()), |line| writeln!(io::stdout().lock(), "{line}")))
+        .and_then(|()| {
+            cached
+                .filter(|_| level.shows(LogLevel::Warn))
+                .map_or(Ok(()), |action| writeln!(io::stdout().lock(), "{action}"))
+        })
         .unwrap_or(());
     if succeeded {
         ExitCode::SUCCESS

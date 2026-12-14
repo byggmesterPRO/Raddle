@@ -18,7 +18,7 @@ use parking_lot::Mutex;
 use raddle_model::{Build, Projects};
 use raddle_plan::ExecutionPlan;
 
-use config::STATE_DIR;
+pub use config::STATE_DIR;
 use console::Console;
 pub use console::LogLevel;
 use error::Warning;
