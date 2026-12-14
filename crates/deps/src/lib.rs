@@ -16,9 +16,10 @@ use raddle_model::{Build, ConfigurationId, Declared, VersionConstraint};
 use builder::DependencyGraphBuilder;
 pub use builder::{ComponentId, EdgeId, NodeId, ROOT, Resolution};
 pub use bumpalo::Bump as Arena;
+pub use config::{IVY_DESCRIPTOR, IVY_EXTENSION};
 pub use descriptor::{Attribute, AttributeValue as VariantValue, configuration_attributes, declared_attribute};
 pub use error::Failure;
-pub use repository::maven_local;
+pub use repository::{ivy_destination, maven_local};
 pub use result::{
     Checksum, Digest, Entry, Escaped, File, Header, Insight, Requested, ResolveError, Row, Section, Session, Variant,
     children as xml_children,

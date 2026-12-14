@@ -13,6 +13,7 @@ use super::{
         INTEGRATION_STATUS, JAR_EXTENSION, LIBS_DIRECTORY,
     },
     error::Source,
+    publishing::PublicationKind,
 };
 
 #[derive(Debug, Default, Deserialize)]
@@ -92,6 +93,16 @@ pub(crate) enum Convention {
     JavaComponent,
     Publishing,
     MavenPublications,
+    IvyPublications,
+}
+
+impl Convention {
+    pub(crate) const fn publications(kind: PublicationKind) -> Self {
+        match kind {
+            PublicationKind::Maven => Self::MavenPublications,
+            PublicationKind::Ivy => Self::IvyPublications,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +121,7 @@ pub(crate) enum Plugin {
     Application,
     Publishing,
     MavenPublish,
+    IvyPublish,
 }
 
 impl Plugin {
@@ -121,7 +133,8 @@ impl Plugin {
             | Self::Distribution
             | Self::Application
             | Self::Publishing
-            | Self::MavenPublish => &[],
+            | Self::MavenPublish
+            | Self::IvyPublish => &[],
         }
     }
 
@@ -140,6 +153,7 @@ impl Plugin {
             ],
             Self::Publishing => &[Self::Publishing],
             Self::MavenPublish => &[Self::Publishing, Self::MavenPublish],
+            Self::IvyPublish => &[Self::Publishing, Self::IvyPublish],
         }
     }
 
@@ -149,7 +163,8 @@ impl Plugin {
             | (Self::JvmEcosystem, Convention::JvmEcosystem)
             | (Self::Java, Convention::JavaComponent)
             | (Self::Publishing, Convention::Publishing)
-            | (Self::MavenPublish, Convention::MavenPublications) => true,
+            | (Self::MavenPublish, Convention::MavenPublications)
+            | (Self::IvyPublish, Convention::IvyPublications) => true,
             (
                 Self::Base
                 | Self::JvmEcosystem
@@ -157,7 +172,8 @@ impl Plugin {
                 | Self::Distribution
                 | Self::Application
                 | Self::Publishing
-                | Self::MavenPublish,
+                | Self::MavenPublish
+                | Self::IvyPublish,
                 _,
             ) => false,
         }

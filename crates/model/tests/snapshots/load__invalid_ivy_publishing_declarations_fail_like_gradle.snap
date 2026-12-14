@@ -1,0 +1,12 @@
+---
+source: crates/model/tests/load.rs
+description: "--- settings.toml\nname = \"demo\"\n--- build.toml\nplugins = [\"maven-publish\"]\n[publishing.publications.ivy]\ntype = \"ivy\"\n\n--- build.toml\nplugins = [\"ivy-publish\"]\n[publishing.publications.maven]\n\n--- build.toml\nplugins = [\"publishing\"]\n[publishing.publications.ivy]\ntype = \"ivy\"\n\n--- build.toml\nplugins = [\"ivy-publish\"]\n[publishing]\nrepositories = [{ ivy = \"https://repo.example.org/ivy\" }]\n\n--- build.toml\nplugins = [\"ivy-publish\"]\n[publishing]\nrepositories = [{ maven = \"https://repo.example.org/releases\" }]\n[publishing.publications.ivy]\ntype = \"ivy\"\n[tasks.generateDescriptorFileForIvyPublication]\n\n--- build.toml\nplugins = [\"ivy-publish\"]\n[publishing.publications.ivy]\ntype = \"ivy\"\ngroup-id = \"org.example\"\n\n--- build.toml\nplugins = [\"maven-publish\"]\n[publishing.publications.maven]\nmodule = \"renamed\"\n\n--- build.toml\nplugins = [\"ivy-publish\"]\n[publishing.publications.ivy]\ntype = \"ivy\"\norganization = \"org.example\"\n"
+---
+error: Cannot create a IvyPublication because this type is not known to Publication container. Known types are: MavenPublication
+error: Cannot create a MavenPublication because this type is not known to Publication container. Known types are: IvyPublication
+error: Cannot create a IvyPublication because this type is not known to Publication container. Known types are: (None)
+error: Repository 'ivy' cannot be published to: only file maven and ivy repositories and maven local are supported.
+error: Cannot add task 'generateDescriptorFileForIvyPublication' as a task with that name already exists.
+error: Could not set unknown property 'groupId' for object of type org.gradle.api.publish.ivy.internal.publication.DefaultIvyPublication.
+error: Could not set unknown property 'module' for object of type org.gradle.api.publish.maven.internal.publication.DefaultMavenPublication.
+error: unknown field `organization`, expected one of `type`, `from`, `group-id`, `artifact-id`, `version`, `organisation`, `module`, `revision`

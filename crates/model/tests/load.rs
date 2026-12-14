@@ -729,3 +729,86 @@ fn distribution_and_permission_errors_match_gradle() {
     let out = fixtures.map(|fixture| render(fixture, "")).join("\n");
     assert_fixture_snapshot!(fixtures.join("\n"), out);
 }
+
+#[test]
+fn ivy_publications_declare_gradle_tasks_and_lifecycle_dependencies() {
+    let fixture = indoc! {r#"
+        --- settings.toml
+        name = "demo"
+        --- build.toml
+        plugins = ["java", "maven-publish", "ivy-publish"]
+        [publishing]
+        repositories = [{ maven = "repo" }, { ivy = "ivy" }, { ivy = { name = "flat", url = "flat", layout = "ivy" } }]
+        [publishing.publications.ivyJava]
+        type = "ivy"
+        from = "java"
+        organisation = "org.example"
+        module = "renamed"
+        revision = "2.0"
+        [publishing.publications.mavenJava]
+        from = "java"
+    "#};
+    assert_fixture_snapshot!(fixture, render(fixture, ""));
+}
+
+#[test]
+fn invalid_ivy_publishing_declarations_fail_like_gradle() {
+    let fixtures = [
+        indoc! {r#"
+            --- settings.toml
+            name = "demo"
+            --- build.toml
+            plugins = ["maven-publish"]
+            [publishing.publications.ivy]
+            type = "ivy"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing.publications.maven]
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["publishing"]
+            [publishing.publications.ivy]
+            type = "ivy"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing]
+            repositories = [{ ivy = "https://repo.example.org/ivy" }]
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing]
+            repositories = [{ maven = "https://repo.example.org/releases" }]
+            [publishing.publications.ivy]
+            type = "ivy"
+            [tasks.generateDescriptorFileForIvyPublication]
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing.publications.ivy]
+            type = "ivy"
+            group-id = "org.example"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["maven-publish"]
+            [publishing.publications.maven]
+            module = "renamed"
+        "#},
+        indoc! {r#"
+            --- build.toml
+            plugins = ["ivy-publish"]
+            [publishing.publications.ivy]
+            type = "ivy"
+            organization = "org.example"
+        "#},
+    ];
+    let out = fixtures.map(|fixture| render(fixture, "")).join("\n");
+    assert_fixture_snapshot!(fixtures.join("\n"), out);
+}

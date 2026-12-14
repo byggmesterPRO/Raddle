@@ -83,6 +83,10 @@ pub enum TaskType {
     PublishToMavenRepository,
     #[serde(skip)]
     PublishToMavenLocal,
+    #[serde(skip)]
+    GenerateIvyDescriptor,
+    #[serde(skip)]
+    PublishToIvyRepository,
 }
 
 impl TaskType {
@@ -104,6 +108,8 @@ impl TaskType {
             Self::GenerateModuleMetadata => "raddle.GenerateModuleMetadata",
             Self::PublishToMavenRepository => "raddle.PublishToMavenRepository",
             Self::PublishToMavenLocal => "raddle.PublishToMavenLocal",
+            Self::GenerateIvyDescriptor => "raddle.GenerateIvyDescriptor",
+            Self::PublishToIvyRepository => "raddle.PublishToIvyRepository",
         }
     }
 
@@ -113,7 +119,9 @@ impl TaskType {
             | Self::GenerateMavenPom
             | Self::GenerateModuleMetadata
             | Self::PublishToMavenRepository
-            | Self::PublishToMavenLocal => &[],
+            | Self::PublishToMavenLocal
+            | Self::GenerateIvyDescriptor
+            | Self::PublishToIvyRepository => &[],
             Self::Exec => &[TaskProperty::Command],
             Self::Delete => &[TaskProperty::Delete],
             Self::Copy | Self::Sync => COPIED.split_at(COPIED.len() - 3).0,
