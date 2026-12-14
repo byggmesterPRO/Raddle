@@ -172,3 +172,4 @@ pub(crate) const JAVA_WITH_PLATFORM: &str = "The \"java\" or \"java-library\" pl
 pub(crate) const PLATFORM_DEPENDENCIES: &str = "Adding dependencies to platforms is not allowed by default.\nMost likely you want to add constraints instead.\nIf you did this intentionally, you need to configure the platform extension to allow dependencies:\n    javaPlatform.allowDependencies()\nFound dependencies in the";
 pub(crate) const JAVA_PLATFORM_EXTENSION: &str = "java-platform";
 pub(crate) const PLATFORM_RUNTIME: &str = "runtime";
+pub(crate) const SIGNING_EXTENSION: &str = "signing";

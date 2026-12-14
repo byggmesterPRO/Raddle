@@ -14,7 +14,7 @@ pub use build::BuildFile;
 pub use distribution::distribute;
 pub use notation::Unresolved;
 pub use platform::JavaPlatformFile;
-pub use publishing::{Publishing, PublishingFile, publications};
+pub use publishing::{Publishing, PublishingFile, SigningFile, publications};
 pub use settings::{layout, resolved};
 pub use split::{Invalid, UnknownProperty, split};
 

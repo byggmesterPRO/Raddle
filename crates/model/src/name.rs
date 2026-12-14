@@ -45,13 +45,10 @@ pub enum TaskProperty {
     JavaCompiler,
     JavadocTool,
     JavaLauncher,
-    #[strum(serialize = "testClassesDirs")]
     TestClassesDirs,
     Reports,
     Filter,
-    #[strum(serialize = "testFramework")]
     TestFramework,
-    #[strum(serialize = "ignoreFailures")]
     IgnoreFailures,
 }
 
@@ -82,6 +79,8 @@ pub enum TaskType {
     GenerateIvyDescriptor,
     #[serde(skip)]
     PublishToIvyRepository,
+    #[serde(skip)]
+    Sign,
 }
 
 impl TaskType {
@@ -106,6 +105,7 @@ impl TaskType {
             Self::PublishToMavenLocal => "raddle.PublishToMavenLocal",
             Self::GenerateIvyDescriptor => "raddle.GenerateIvyDescriptor",
             Self::PublishToIvyRepository => "raddle.PublishToIvyRepository",
+            Self::Sign => "raddle.Sign",
         }
     }
 
@@ -117,7 +117,8 @@ impl TaskType {
             | Self::PublishToMavenRepository
             | Self::PublishToMavenLocal
             | Self::GenerateIvyDescriptor
-            | Self::PublishToIvyRepository => &[],
+            | Self::PublishToIvyRepository
+            | Self::Sign => &[],
             Self::Exec => &[TaskProperty::Command],
             Self::Delete => &[TaskProperty::Delete],
             Self::Copy | Self::Sync => COPIED.split_at(COPIED.len() - 3).0,

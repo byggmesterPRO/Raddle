@@ -172,7 +172,8 @@ impl Action {
             | TaskType::GenerateMavenPom
             | TaskType::PublishToMavenRepository
             | TaskType::PublishToMavenLocal
-            | TaskType::PublishToIvyRepository => "Not worth caching",
+            | TaskType::PublishToIvyRepository
+            | TaskType::Sign => "Not worth caching",
         }
     }
 

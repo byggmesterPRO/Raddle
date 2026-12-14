@@ -36,7 +36,7 @@ const fn fragment(plugin: Plugin) -> &'static str {
         Plugin::JavaPlatform => include_str!("plugins/java-platform.toml"),
         Plugin::Distribution => include_str!("plugins/distribution.toml"),
         Plugin::Application => include_str!("plugins/application.toml"),
-        Plugin::Publishing | Plugin::MavenPublish | Plugin::IvyPublish => "",
+        Plugin::Publishing | Plugin::MavenPublish | Plugin::IvyPublish | Plugin::Signing => "",
     }
 }
 
@@ -176,6 +176,7 @@ mod tests {
                         | Plugin::Publishing
                         | Plugin::MavenPublish
                         | Plugin::IvyPublish
+                        | Plugin::Signing
                 ) || !parsed.tasks.is_empty()
             })
         }));

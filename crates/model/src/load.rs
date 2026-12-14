@@ -36,7 +36,7 @@ use super::{
     Repository, RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks, Test, Toolchains,
     config::{
         self, BASE_EXTENSION, BUILD_FILE, CATALOG_FILE, DESCRIPTION, GROUP, JAVA_EXTENSION, PUBLISHING_EXTENSION,
-        VERSION,
+        SIGNING_EXTENSION, VERSION,
     },
     dependency::{
         self, Catalog, CatalogPlugin, CatalogVersion, Dependency, Library, Options, RichVersion, VersionConstraint,
@@ -197,6 +197,7 @@ fn declaration(
         application,
         java_platform,
         publishing,
+        signing,
     } = file;
     let applied = (init.plugins().to_vec(), source.inner().as_str());
     match plugins::requests(plugins, buildscript, (catalog, management), applied) {
@@ -207,6 +208,13 @@ fn declaration(
             if let Some(publishing) = publishing.as_ref().filter(|_| !plugins.contains(&Plugin::Publishing)) {
                 return Err(extension(PUBLISHING_EXTENSION, publishing.span(), source));
             }
+            if let Some(signing) = signing.as_ref().filter(|_| !plugins.contains(&Plugin::Signing)) {
+                return Err(extension(SIGNING_EXTENSION, signing.span(), source));
+            }
+            let publishing = match (publishing.map(Spanned::into_inner), signing.map(Spanned::into_inner)) {
+                (publishing, None) => publishing,
+                (publishing, Some(signing)) => Some(publishing.unwrap_or_default().signed(signing)),
+            };
             let java = java.map_or_default(Spanned::into_inner);
             let features = (&plugins[..], java.features());
             let (mut tasks, mut configurations) = apply::apply(features, tasks, configurations).map_err(duplicate)?;
@@ -242,7 +250,7 @@ fn declaration(
                 (plugins, base),
                 Some(source),
                 tasks,
-                (dependencies, publishing.map(Spanned::into_inner)),
+                (dependencies, publishing),
             ))
         }
         Err((rejected, span)) => Err(rejected.into_error(source, span).into()),

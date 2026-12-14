@@ -11,10 +11,10 @@ use raddle_model::{Build, Publication, Publish};
 use roxmltree::Document;
 
 use super::{
-    component::{self, FileName},
+    component::{self, Artifact, FileName},
     config::{
-        CHECKSUMS, GROUP_SEPARATOR, LOCAL_METADATA_FILE, METADATA_FILE, MODULE_EXTENSION, POM_EXTENSION, SNAPSHOT,
-        VERSION_SEPARATOR,
+        CHECKSUMS, GROUP_SEPARATOR, LOCAL_METADATA_FILE, METADATA_FILE, MODULE_EXTENSION, POM_EXTENSION,
+        SIGNATURE_EXTENSION, SNAPSHOT, VERSION_SEPARATOR,
     },
     error::Failure,
     metadata::{self, Metadata, Published, Snapshot, Stamp},
@@ -59,15 +59,12 @@ impl Target {
     }
 }
 
-pub fn deploy(
-    build: &Build,
+pub fn published<'b>(
+    build: &'b Build,
     publish: &Publish,
-    publication: &Publication,
-    (target, directory): (Target, Option<&Path>),
-) -> Result<(), Failure> {
-    let coordinates = publication.coordinates();
+    publication: &'b Publication,
+) -> Result<Vec<Artifact<'b>>, Failure> {
     let mut artifacts = component::component_artifacts(build, publication);
-    let (main, pom) = (component::main_artifact(&artifacts), artifacts.len());
     artifacts.extend(component::generated(build, publish.descriptor, POM_EXTENSION));
     artifacts.extend(
         publish
@@ -75,7 +72,21 @@ pub fn deploy(
             .into_iter()
             .flat_map(|task| component::generated(build, task, MODULE_EXTENSION)),
     );
-    let artifacts = validate::publication(publication.name(), &coordinates, artifacts)?;
+    validate::publication(publication.name(), &publication.coordinates(), artifacts)
+}
+
+pub fn deploy(
+    build: &Build,
+    publish: &Publish,
+    publication: &Publication,
+    (target, directory): (Target, Option<&Path>),
+) -> Result<(), Failure> {
+    let coordinates = publication.coordinates();
+    let artifacts = published(build, publish, publication)?;
+    let (main, pom) = (
+        component::main_artifact(&artifacts),
+        component::component_artifacts(build, publication).len(),
+    );
     let root = match directory {
         Some(dir) => Cow::Borrowed(dir),
         None => Cow::Owned(maven_local(build).map_err(Failure::MavenLocal)?),
@@ -114,8 +125,18 @@ pub fn deploy(
                 classifier: artifact.classifier,
                 extension: artifact.extension,
             };
-            target.put(&directory.join(name.to_string()), |out| {
-                io::copy(&mut source, out).map(drop)
+            let path = directory.join(name.to_string());
+            target.put(&path, |out| io::copy(&mut source, out).map(drop))?;
+            let signature = artifact.file.with_added_extension(SIGNATURE_EXTENSION);
+            if publication.signing().is_none() || !signature.is_file() {
+                return Ok(());
+            }
+            let mut signed = File::open(&signature).map_err(|source| Failure::Read {
+                path: signature,
+                source,
+            })?;
+            put(&path.with_added_extension(SIGNATURE_EXTENSION), &[], |out| {
+                io::copy(&mut signed, out).map(drop)
             })
         })?;
     let record = |path: &Path, existing, published| {

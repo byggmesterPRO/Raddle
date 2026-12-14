@@ -158,6 +158,9 @@ pub enum LoadErrorKind {
     #[error("{PLATFORM_DEPENDENCIES} '{0}' configuration.")]
     #[diagnostic(code(raddle::platform))]
     PlatformDependencies(String),
+    #[error("Publication with name '{0}' not found.")]
+    #[diagnostic(code(raddle::signing))]
+    UnknownPublication(String),
     #[error("Distribution '{0}' must not have an empty distributionBaseName.")]
     #[diagnostic(code(raddle::distribution))]
     EmptyDistributionBaseName(&'static str),

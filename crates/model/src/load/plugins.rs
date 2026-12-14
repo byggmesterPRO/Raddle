@@ -179,6 +179,7 @@ pub(crate) enum Plugin {
     Publishing,
     MavenPublish,
     IvyPublish,
+    Signing,
 }
 
 impl Plugin {
@@ -193,7 +194,8 @@ impl Plugin {
             | Self::Application
             | Self::Publishing
             | Self::MavenPublish
-            | Self::IvyPublish => &[],
+            | Self::IvyPublish
+            | Self::Signing => &[],
         }
     }
 
@@ -215,6 +217,7 @@ impl Plugin {
             Self::Publishing => &[Self::Publishing],
             Self::MavenPublish => &[Self::Publishing, Self::MavenPublish],
             Self::IvyPublish => &[Self::Publishing, Self::IvyPublish],
+            Self::Signing => &[Self::Base, Self::Signing],
         }
     }
 
@@ -236,7 +239,8 @@ impl Plugin {
                 | Self::Application
                 | Self::Publishing
                 | Self::MavenPublish
-                | Self::IvyPublish,
+                | Self::IvyPublish
+                | Self::Signing,
                 _,
             ) => false,
         }

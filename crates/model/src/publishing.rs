@@ -1,4 +1,4 @@
-use std::{fmt, path::PathBuf};
+use std::path::PathBuf;
 
 use serde::Deserialize;
 use strum::{Display, IntoStaticStr};
@@ -38,21 +38,12 @@ impl Component {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::Display)]
+#[display("{group}{MODULE_SEPARATOR}{artifact}{MODULE_SEPARATOR}{version}")]
 pub struct Coordinates<'a> {
     pub group: &'a str,
     pub artifact: &'a str,
     pub version: &'a str,
-}
-
-impl fmt::Display for Coordinates<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}{MODULE_SEPARATOR}{}{MODULE_SEPARATOR}{}",
-            self.group, self.artifact, self.version
-        )
-    }
 }
 
 #[derive(Debug)]
@@ -87,13 +78,14 @@ pub struct Publication {
     name: String,
     kind: PublicationKind,
     component: Option<Component>,
+    signing: Option<bool>,
     identity: Identity,
 }
 
 impl Publication {
     pub(crate) fn new(
         (project, name, kind): (ProjectId, String, PublicationKind),
-        component: Option<Component>,
+        (component, signing): (Option<Component>, Option<bool>),
         identity: Identity,
     ) -> Self {
         Self {
@@ -101,8 +93,14 @@ impl Publication {
             name,
             kind,
             component,
+            signing,
             identity,
         }
+    }
+
+    #[must_use]
+    pub const fn signing(&self) -> Option<bool> {
+        self.signing
     }
 
     #[must_use]
@@ -264,6 +262,7 @@ pub enum PublishingAction {
     PublishToMavenLocal(Publish),
     PublishToMavenRepository(Publish, RepositoryId),
     PublishToIvyRepository(Publish, RepositoryId),
+    Sign(Publish),
 }
 
 impl PublishingAction {
@@ -272,9 +271,10 @@ impl PublishingAction {
             Self::GenerateMavenPom(_, output)
             | Self::GenerateIvyDescriptor(_, output)
             | Self::GenerateModuleMetadata(_, output) => Some(output),
-            Self::PublishToMavenLocal(_) | Self::PublishToMavenRepository(..) | Self::PublishToIvyRepository(..) => {
-                None
-            }
+            Self::PublishToMavenLocal(_)
+            | Self::PublishToMavenRepository(..)
+            | Self::PublishToIvyRepository(..)
+            | Self::Sign(_) => None,
         }
     }
 
@@ -290,6 +290,7 @@ impl PublishingAction {
             Self::PublishToMavenLocal(_) => TaskType::PublishToMavenLocal,
             Self::PublishToMavenRepository(..) => TaskType::PublishToMavenRepository,
             Self::PublishToIvyRepository(..) => TaskType::PublishToIvyRepository,
+            Self::Sign(_) => TaskType::Sign,
         }
     }
 }
