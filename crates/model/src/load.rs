@@ -72,7 +72,6 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
         dependencies,
         publishing,
     } = documents(&layout, (&catalog, &management), &init)?;
-    let (plugins_repositories, exclusive) = management.into_repositories();
     let rules = plugins
         .iter()
         .map(|plugins| plugins.iter().flat_map(|plugin| plugin.rules()).copied())
@@ -88,7 +87,7 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
     let (configurations, strategies) = configure::configurations(
         &projects,
         dependencies,
-        (init.repositories(), (&plugins_repositories, exclusive)),
+        (init.repositories(), management.into_repositories()),
         &declared,
         catalog,
         &mut sources,

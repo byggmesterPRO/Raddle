@@ -17,7 +17,7 @@ pub struct Extended;
 
 pub struct Buildscripts<'a, State> {
     projects: &'a Projects,
-    plugins: &'a [RepositoryFile],
+    plugins: Vec<RepositoryFile>,
     exclusive: Vec<Exclusive>,
     repositories: Vec<Vec<(Repository, Content)>>,
     names: Vec<Vec<String>>,
@@ -29,7 +29,7 @@ pub struct Buildscripts<'a, State> {
 }
 
 impl<'a> Buildscripts<'a, Declaring> {
-    pub fn new(projects: &'a Projects, (plugins, exclusive): (&'a [RepositoryFile], Vec<Exclusive>)) -> Self {
+    pub fn new(projects: &'a Projects, (plugins, exclusive): (Vec<RepositoryFile>, Vec<Exclusive>)) -> Self {
         Self {
             projects,
             plugins,
@@ -62,7 +62,7 @@ impl<'a> Buildscripts<'a, Declaring> {
             requested,
         } = file;
         let (dir, root) = (self.projects.dir(project), self.projects.dir(Projects::ROOT));
-        let plugins = if requested { self.plugins } else { &[] };
+        let plugins = if requested { &self.plugins[..] } else { &[] };
         let (mut names, mut plugin_names) = (Vec::new(), Vec::new());
         let located = repositories
             .iter()

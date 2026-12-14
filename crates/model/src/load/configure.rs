@@ -38,7 +38,7 @@ type Failure = (ProjectId, Unresolved);
 pub fn configurations(
     projects: &Projects,
     files: TiVec<ProjectId, DependencyFile>,
-    repositories: (&[RepositoryFile], (&[RepositoryFile], Vec<Exclusive>)),
+    repositories: (&[RepositoryFile], (Vec<RepositoryFile>, Vec<Exclusive>)),
     declared: &Declared,
     catalog: Catalog,
     sources: &mut TiVec<ProjectId, Option<Source>>,
@@ -155,7 +155,7 @@ fn declare(
 fn split<'a>(
     projects: &'a Projects,
     files: TiVec<ProjectId, DependencyFile>,
-    (init, plugins): (&[RepositoryFile], (&'a [RepositoryFile], Vec<Exclusive>)),
+    (init, plugins): (&[RepositoryFile], (Vec<RepositoryFile>, Vec<Exclusive>)),
 ) -> Result<Split<'a>, LoadError> {
     let mut configurations = TiVec::<ConfigurationId, Configuration>::new();
     let mut links = TiVec::<ConfigurationId, Link>::new();
