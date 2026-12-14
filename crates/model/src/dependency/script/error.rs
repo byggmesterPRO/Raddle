@@ -1,6 +1,8 @@
 use thiserror::Error;
 
-use super::config::{DIFFERENT_ON_CLASSPATH, EXCLUSIVE_PLUGIN_REPOSITORIES, UNKNOWN_ON_CLASSPATH, UNRUNNABLE};
+use super::config::{
+    CORE_NAMESPACE, DIFFERENT_ON_CLASSPATH, EXCLUSIVE_PLUGIN_REPOSITORIES, UNKNOWN_ON_CLASSPATH, UNRUNNABLE,
+};
 
 #[derive(Debug, Error)]
 pub enum PluginError {
@@ -26,6 +28,10 @@ pub enum PluginError {
     NotFound(String),
     #[error("An exception occurred applying plugin request {0}")]
     Apply(String, #[source] Unrunnable),
+    #[error(
+        "An exception occurred applying plugin request [id: '{0}']\n> Failed to apply plugin '{CORE_NAMESPACE}.{0}'.\n   > {1}"
+    )]
+    Incompatible(String, &'static str),
 }
 
 #[derive(Debug, Error)]

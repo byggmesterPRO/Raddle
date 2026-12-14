@@ -3,6 +3,7 @@ mod build;
 mod copy;
 mod distribution;
 mod notation;
+mod platform;
 mod publishing;
 mod settings;
 mod split;
@@ -12,8 +13,9 @@ pub use application::ApplicationFile;
 pub use build::BuildFile;
 pub use distribution::distribute;
 pub use notation::Unresolved;
+pub use platform::JavaPlatformFile;
 pub use publishing::{Publishing, PublishingFile, publications};
-pub use settings::{SettingsFile, layout, resolved};
+pub use settings::{layout, resolved};
 pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
@@ -39,7 +41,7 @@ use super::{
         AttributesSchemaFile, BuildscriptFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile,
         JavaFile, LockingFile, ModuleFile, RepositoryFile, TransformFile,
     },
-    error::{MissingValue, Source},
+    error::MissingValue,
     name::{self, Configuration as ConfigurationNoun, Name, Project, Task, TaskProperty, TaskType},
     plugins::{BaseFile, PluginManagementFile, PluginSpec},
     project::{Include, Layout},

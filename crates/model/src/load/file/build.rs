@@ -1,7 +1,7 @@
 use super::{
     ApplicationFile, AttributesSchemaFile, BTreeMap, BaseFile, BuildscriptFile, ComponentFile, ConfigurationFile,
-    ConfigurationNoun, DependencyNotation, Deserialize, ExclusiveFile, IndexMap, JavaFile, LockingFile, ModuleFile,
-    Name, PluginSpec, PublishingFile, RepositoryFile, Spanned, Task, TaskFile, TransformFile,
+    ConfigurationNoun, DependencyNotation, Deserialize, ExclusiveFile, IndexMap, JavaFile, JavaPlatformFile,
+    LockingFile, ModuleFile, Name, PluginSpec, PublishingFile, RepositoryFile, Spanned, Task, TaskFile, TransformFile,
 };
 
 #[derive(Debug, Default, Deserialize)]
@@ -41,5 +41,6 @@ pub struct BuildFile {
     pub java: Option<Spanned<JavaFile>>,
     pub base: Option<Spanned<BaseFile>>,
     pub application: Option<Spanned<ApplicationFile>>,
+    pub java_platform: Option<Spanned<JavaPlatformFile>>,
     pub publishing: Option<Spanned<PublishingFile>>,
 }

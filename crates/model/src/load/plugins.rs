@@ -17,7 +17,7 @@ use super::{
     config::{
         self, ARCHIVE_NAME_SEPARATOR, BUILD_RULE_DESCRIPTION, CLEAN_RULE_DESCRIPTION, CORE_NAMESPACE, DEFAULT_STATUS,
         DISTS_DIRECTORY, ID_CHARACTERS, ID_DOUBLE, ID_DOUBLE_SEPARATOR, ID_EDGE, ID_EMPTY, ID_PUNCTUATION,
-        INTEGRATION_STATUS, JAR_EXTENSION, LIBS_DIRECTORY, PLUGIN_ID_SEPARATOR,
+        INTEGRATION_STATUS, JAR_EXTENSION, JAVA_WITH_PLATFORM, LIBS_DIRECTORY, PLATFORM_WITH_JAVA, PLUGIN_ID_SEPARATOR,
     },
     dependencies::{BuildscriptFile, DependencyNotation, ExclusiveFile, RepositoryFile, ScriptFile},
     dependency::{Exclusive, PluginError},
@@ -172,6 +172,8 @@ pub(crate) enum Plugin {
     Base,
     JvmEcosystem,
     Java,
+    JavaLibrary,
+    JavaPlatform,
     Distribution,
     Application,
     Publishing,
@@ -185,6 +187,8 @@ impl Plugin {
             Self::Base => &[CLEAN_RULE_DESCRIPTION, BUILD_RULE_DESCRIPTION],
             Self::JvmEcosystem
             | Self::Java
+            | Self::JavaLibrary
+            | Self::JavaPlatform
             | Self::Distribution
             | Self::Application
             | Self::Publishing
@@ -198,6 +202,8 @@ impl Plugin {
             Self::Base => &[Self::Base],
             Self::JvmEcosystem => &[Self::JvmEcosystem],
             Self::Java => &[Self::Base, Self::JvmEcosystem, Self::Java],
+            Self::JavaLibrary => &[Self::Base, Self::JvmEcosystem, Self::Java, Self::JavaLibrary],
+            Self::JavaPlatform => &[Self::Base, Self::JvmEcosystem, Self::JavaPlatform],
             Self::Distribution => &[Self::Base, Self::Distribution],
             Self::Application => &[
                 Self::Base,
@@ -224,6 +230,8 @@ impl Plugin {
                 Self::Base
                 | Self::JvmEcosystem
                 | Self::Java
+                | Self::JavaLibrary
+                | Self::JavaPlatform
                 | Self::Distribution
                 | Self::Application
                 | Self::Publishing
@@ -231,6 +239,15 @@ impl Plugin {
                 | Self::IvyPublish,
                 _,
             ) => false,
+        }
+    }
+
+    pub(crate) fn conflict(self, applied: &[Self]) -> Option<&'static str> {
+        let (java, platform) = (applied.contains(&Self::Java), applied.contains(&Self::JavaPlatform));
+        match self {
+            Self::JavaPlatform if java => Some(PLATFORM_WITH_JAVA),
+            _ if platform && self.applied().contains(&Self::Java) => Some(JAVA_WITH_PLATFORM),
+            _ => None,
         }
     }
 }
