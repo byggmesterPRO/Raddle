@@ -83,6 +83,10 @@ impl Snapshot {
         found.into_changes()
     }
 
+    pub fn incremental(&self, previous: &Record, outputs: &[Fingerprint]) -> bool {
+        !previous.failed && previous.actions == self.actions && previous.outputs == outputs
+    }
+
     pub fn record(self, outputs: Vec<Fingerprint>) -> Record {
         Record {
             failed: false,

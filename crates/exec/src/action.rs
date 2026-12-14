@@ -12,7 +12,7 @@ use super::{
     fingerprint,
     history::{Change, Changes, Entry, Record, Snapshot},
     job::{self, Done, Execution, Job, Shared},
-    jvm::{javac, javadoc, launch, scripts, test},
+    jvm::{compile, javadoc, launch, scripts, test},
     operations,
 };
 
@@ -159,7 +159,7 @@ fn stale(
         shared.log(node, Log::Loaded(task, key));
         return fingerprint::record((dir, spec), snapshot, Outcome::FromCache, shared.files);
     }
-    let outcome = if act(run, shared)? {
+    let outcome = if act(run, (&snapshot, rerun), shared)? {
         Outcome::Executed
     } else {
         Outcome::UpToDate
@@ -172,7 +172,7 @@ fn stale(
     Ok(execution)
 }
 
-fn act(run: TaskRun, shared: Shared<'_, '_>) -> Result<bool, ActionError> {
+fn act(run: TaskRun, (snapshot, rerun): (&Snapshot, bool), shared: Shared<'_, '_>) -> Result<bool, ActionError> {
     let TaskRun {
         id,
         dir,
@@ -198,16 +198,12 @@ fn act(run: TaskRun, shared: Shared<'_, '_>) -> Result<bool, ActionError> {
         Action::Clean(target) => operations::delete(dir, build.tasks().spec(*target).outputs())?,
         Action::Copy(copied) => operations::copy((build, session), dir, copied)?,
         Action::Publishing(action) => raddle_publish::run(build, dir, action).map(|()| true)?,
-        Action::JavaCompile(compile) => {
-            let (process, javac) = javac::command((build, session), (dir, run.previous), id, compile)?;
-            job::spawn(
-                (process, &javac.display()),
-                dir,
-                (spec.timeout(), run.node, LogLevel::Quiet),
-                shared,
-                |code| ActionError::Compilation { code },
-            )?
-        }
+        Action::JavaCompile(java) => compile::run(
+            ((build, session), (dir, id, spec)),
+            (run.previous, snapshot, rerun),
+            (java, run.action),
+            (run.node, shared),
+        )?,
         Action::Javadoc(javadoc) => {
             let (process, executable, options) = javadoc::command((build, session), dir, id, javadoc)?;
             let program = executable.display();

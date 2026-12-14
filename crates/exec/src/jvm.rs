@@ -1,3 +1,4 @@
+pub mod compile;
 pub mod javac;
 pub mod javadoc;
 pub mod launch;
@@ -20,7 +21,7 @@ use super::{
     ActionError, Exited, config,
     config::ARGUMENTS_FILE_PREFIX,
     fingerprint,
-    history::Record,
+    history::{Record, Snapshot},
     job::{Shared, spawn},
     operations,
 };

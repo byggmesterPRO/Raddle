@@ -107,7 +107,7 @@ pub enum ActionError {
     #[error("No main class specified and classpath is not an executable jar.")]
     NoMainClass,
     #[error("Could not write to file '{}'.", .path.display())]
-    Script {
+    Write {
         path: PathBuf,
         #[source]
         source: io::Error,

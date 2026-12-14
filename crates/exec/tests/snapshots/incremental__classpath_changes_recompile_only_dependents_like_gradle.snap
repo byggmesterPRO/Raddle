@@ -1,0 +1,9 @@
+---
+source: crates/exec/tests/incremental.rs
+description: "--- settings.toml\nname = \"app\"\ninclude = [\"lib\"]\n--- lib/build.toml\nplugins = [\"java\"]\n--- lib/src/main/java/lib/Greeting.java\npackage lib;\n\npublic final class Greeting {\n    public static String text() {\n        return \"hello\";\n    }\n}\n--- lib/src/main/java/lib/Unused.java\npackage lib;\n\npublic final class Unused {}\n--- build.toml\nplugins = [\"java\"]\n[dependencies]\nimplementation = [{ project = \":lib\" }]\n--- src/main/java/app/Main.java\npackage app;\n\nfinal class Main {\n    String text() {\n        return lib.Greeting.text();\n    }\n}\n--- src/main/java/app/Other.java\npackage app;\n\nfinal class Other {}\n"
+---
+compiles ["app/Main.java", "app/Other.java"], previous classes on the classpath: false
+compiles ["app/Main.java"], previous classes on the classpath: true
+not compiled
+compiles ["app/Main.java"], previous classes on the classpath: true
+compiles ["app/Main.java", "app/Other.java"], previous classes on the classpath: false

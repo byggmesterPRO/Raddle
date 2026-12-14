@@ -1,7 +1,7 @@
 use std::{
     fs::{self, File},
     hash::{self, Hash as _},
-    io::{self, ErrorKind},
+    io::{self, ErrorKind, Write},
     path::{Component, Path, PathBuf},
 };
 
@@ -10,7 +10,7 @@ use glob::Pattern;
 use parking_lot::Mutex;
 use raddle_copy::CopyError;
 use raddle_deps::{File as Root, Session};
-use raddle_model::{Action, Build, FileSource, Projects, PublishingAction, STATE_DIR, TaskSpec};
+use raddle_model::{Action, Build, FileSource, Language, Projects, PublishingAction, STATE_DIR, TaskSpec};
 use walkdir::WalkDir;
 
 use super::{
@@ -79,6 +79,40 @@ pub fn inputs(
     Ok((Snapshot::new(*actions.as_bytes(), inputs, sources), key.finalize()))
 }
 
+pub fn configuration(
+    context: (&Build, &Session),
+    dir: &Path,
+    (action, processors): (&Action, &[FileSource]),
+    (javac, language): (&Path, Language),
+    cache: &Mutex<Files>,
+) -> Result<Hash, ActionError> {
+    let mut hasher = Hasher::new();
+    action.hash(&mut Feed(&mut hasher));
+    word(&mut hasher, &javac.to_string_lossy());
+    hasher.update(&digest(javac, cache)?);
+    write!(hasher, "{language:?}").map_err(|source| unreadable(javac.to_path_buf(), source))?;
+    fingerprints(roots(context, dir, processors)?, cache)?
+        .iter()
+        .for_each(|(file, hash)| {
+            word(&mut hasher, &file.to_string_lossy());
+            hasher.update(hash);
+        });
+    Ok(hasher.finalize())
+}
+
+pub fn digest(file: &Path, cache: &Mutex<Files>) -> Result<[u8; 32], ActionError> {
+    snapshot(file, cache).map_err(|source| unreadable(file.to_path_buf(), source))
+}
+
+pub fn produced(outputs: &[Fingerprint]) -> [u8; 32] {
+    let mut hasher = Hasher::new();
+    outputs.iter().for_each(|(file, hash)| {
+        word(&mut hasher, &file.to_string_lossy());
+        hasher.update(hash);
+    });
+    *hasher.finalize().as_bytes()
+}
+
 pub fn is_empty<'a>(roots: impl IntoIterator<Item = Root<'a>>) -> Result<bool, ActionError> {
     Ok(files(roots)?.is_empty())
 }
@@ -87,17 +121,21 @@ pub fn clean(dir: &Path, previous: Option<&Record>) -> Result<bool, ActionError>
     let produced = previous.into_iter().flat_map(Record::produced);
     produced
         .filter(|path| path.starts_with(dir))
-        .try_fold(false, |cleaned, path| match fs::remove_file(path) {
-            Ok(()) => {
-                prune(dir, path);
-                Ok(true)
-            }
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(cleaned),
-            Err(source) => Err(ActionError::Delete {
-                path: path.to_path_buf(),
-                source,
-            }),
-        })
+        .try_fold(false, |cleaned, path| Ok(remove(dir, path)? || cleaned))
+}
+
+pub fn remove(dir: &Path, path: &Path) -> Result<bool, ActionError> {
+    match fs::remove_file(path) {
+        Ok(()) => {
+            prune(dir, path);
+            Ok(true)
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(source) => Err(ActionError::Delete {
+            path: path.to_path_buf(),
+            source,
+        }),
+    }
 }
 
 fn prune(dir: &Path, path: &Path) {
