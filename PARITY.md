@@ -34,6 +34,7 @@
 - a module whose selection keeps changing stops after 50 changes without gradle's warning
 - version catalog `[plugins]` are applied with `{ alias = "name", apply }` entries in `plugins` instead of `alias(libs.plugins.name)`, with no `version` override, and catalog `[metadata]` is ignored
 - a task whose name starts with `-` can't be selected after `--`: the plan still reads it as an unknown option
+- file patterns are listed with `read_dir`, taking each file's size and time from its directory entry, as gradle's native file system snapshots do on Windows, and entering only the directories a glob's leading segments allow; links to directories are not followed, where gradle's `DefaultDirectoryWalker` follows them and stops at loops, and literal segments after a wildcard match case-sensitively on Windows too. Class files a compile writes are hashed from the bytes the incremental analysis reads, so their output snapshot reads nothing again
 - file hashes are reused when length and modified time match; gradle's virtual file system also invalidates through file watching, so an edit that keeps both is missed here
 - a timeout kills the whole process tree; gradle interrupts the worker thread of in-process work
 - `NO-SOURCE` cleanup removes empty parent directories up to the project directory; gradle only removes directories recorded in the output snapshot

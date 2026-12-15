@@ -17,6 +17,7 @@ raddle-option = { path = "crates/support/option" }
 raddle-name = { path = "crates/support/name" }
 raddle-rows = { path = "crates/support/rows" }
 raddle-text = { path = "crates/support/text" }
+raddle-walk = { path = "crates/support/walk" }
 raddle-help = { path = "crates/help" }
 raddle-deps = { path = "crates/deps" }
 raddle-publish = { path = "crates/publish" }

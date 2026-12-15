@@ -1,5 +1,5 @@
 use std::{
-    fs::File,
+    fs::{File, Metadata},
     io::{self, Read},
     path::Path,
 };
@@ -35,8 +35,10 @@ impl<'a> Analyzer<'a> {
         }
     }
 
-    pub fn output(&mut self, dir: &Path) -> ClassSet<'a> {
-        self.analyze(dir, false)
+    /// Analyzes the classes a compile wrote, telling `read` each class file's metadata and the hash of its bytes,
+    /// so they need not be read again.
+    pub fn output(&mut self, dir: &Path, mut read: impl FnMut(&Path, &Metadata, [u8; 32])) -> ClassSet<'a> {
+        self.analyze(dir, false, &mut read)
     }
 
     pub fn classpath<'p>(&mut self, entries: impl DoubleEndedIterator<Item = &'p Path>) -> ClassSet<'a> {
@@ -44,11 +46,11 @@ impl<'a> Analyzer<'a> {
             .rev()
             .filter(|entry| entry.exists())
             .fold(ClassSet::default(), |merged, entry| {
-                merged.shadowed_by(self.analyze(entry, true))
+                merged.shadowed_by(self.analyze(entry, true, &mut |_, _, _| {}))
             })
     }
 
-    fn analyze(&mut self, set: &Path, abi: bool) -> ClassSet<'a> {
+    fn analyze(&mut self, set: &Path, abi: bool, read: &mut impl FnMut(&Path, &Metadata, [u8; 32])) -> ClassSet<'a> {
         let mut accumulator = Accumulator::default();
         let jar = set.extension().is_some_and(|extension| extension == JAR_EXTENSION);
         let visited = if jar {
@@ -58,7 +60,7 @@ impl<'a> Analyzer<'a> {
         }
         .and_then(|()| {
             if set.is_dir() {
-                self.directory(set, &mut accumulator, abi)
+                self.directory(set, (&mut accumulator, abi), read)
             } else {
                 Ok(())
             }
@@ -82,11 +84,16 @@ impl<'a> Analyzer<'a> {
                 .push_str(name.rsplit(PACKAGE_SEPARATOR).next().unwrap_or_default());
             drop(name);
             let size = entry.size();
-            self.class(entry, size, accumulator, abi)
+            self.class(entry, size, accumulator, abi).map(drop)
         })
     }
 
-    fn directory(&mut self, dir: &Path, accumulator: &mut Accumulator<'a>, abi: bool) -> io::Result<()> {
+    fn directory(
+        &mut self,
+        dir: &Path,
+        (accumulator, abi): (&mut Accumulator<'a>, bool),
+        read: &mut impl FnMut(&Path, &Metadata, [u8; 32]),
+    ) -> io::Result<()> {
         WalkDir::new(dir).sort_by_file_name().into_iter().try_for_each(|entry| {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy();
@@ -95,7 +102,11 @@ impl<'a> Analyzer<'a> {
             }
             self.label.clear();
             self.label.push_str(&name);
-            self.class(File::open(entry.path())?, entry.metadata()?.len(), accumulator, abi)
+            let file = File::open(entry.path())?;
+            let metadata = file.metadata()?;
+            let digest = self.class(&file, metadata.len(), accumulator, abi)?;
+            read(entry.path(), &metadata, digest);
+            Ok(())
         })
     }
 
@@ -105,7 +116,7 @@ impl<'a> Analyzer<'a> {
         size: u64,
         accumulator: &mut Accumulator<'a>,
         abi: bool,
-    ) -> io::Result<()> {
+    ) -> io::Result<[u8; 32]> {
         self.scratch.reset();
         let scratch = &self.scratch;
         let size = (size <= CLASS_SIZE_LIMIT)
@@ -120,6 +131,6 @@ impl<'a> Analyzer<'a> {
             Some(class) => accumulator.add(&mut self.names, &class, digest, abi),
             None => self.failure = Some(Cause::Unanalyzable(self.names.intern(&self.label))),
         }
-        Ok(())
+        Ok(digest)
     }
 }

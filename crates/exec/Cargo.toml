@@ -20,6 +20,7 @@ raddle-java-modules.workspace = true
 raddle-java-compiler.workspace = true
 raddle-testing-jvm.workspace = true
 raddle-text.workspace = true
+raddle-walk.workspace = true
 blake3.workspace = true
 bumpalo.workspace = true
 crossbeam-channel.workspace = true

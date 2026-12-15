@@ -153,7 +153,7 @@ fn source_changes_recompile_dependents_like_gradle() {
     assert!(compiled.success(), "javac compiles the fixture");
     let arena = Bump::new();
     let mut analyzer = Analyzer::new(&arena);
-    let output = analyzer.output(&dir.path().join("out"));
+    let output = analyzer.output(&dir.path().join("out"), |_, _, _| {});
     let classpath = analyzer.classpath(iter::empty());
     let data = dir.path().join("previous-compilation-data.bin");
     store(

@@ -2366,6 +2366,7 @@ dependencies = [
  "raddle-testing",
  "raddle-testing-jvm",
  "raddle-text",
+ "raddle-walk",
  "raddle-wrapper",
  "rand 0.8.8",
  "rustc-hash",
@@ -2606,6 +2607,16 @@ dependencies = [
  "raddle-testing",
  "strum",
  "thiserror",
+]
+
+[[package]]
+name = "raddle-walk"
+version = "0.1.0"
+dependencies = [
+ "glob",
+ "raddle-model",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]

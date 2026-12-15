@@ -4,12 +4,12 @@ use std::{
     io::ErrorKind,
     iter,
     path::{Path, PathBuf},
-    time::SystemTime,
 };
 
 use derive_more::Display;
 use itertools::{EitherOrBoth, Itertools};
 use raddle_model::{Path as TaskPath, STATE_DIR};
+use raddle_walk::Stamp;
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 
@@ -226,8 +226,7 @@ pub enum Entry {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileHash {
-    pub len: u64,
-    pub modified: SystemTime,
+    pub stamp: Stamp,
     pub hash: [u8; 32],
 }
 

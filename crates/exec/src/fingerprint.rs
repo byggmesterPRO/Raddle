@@ -2,16 +2,15 @@ use std::{
     fs::{self, File},
     hash::{self, Hash as _},
     io::{self, ErrorKind, Write},
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 use blake3::{Hash, Hasher};
-use glob::Pattern;
 use parking_lot::Mutex;
 use raddle_copy::CopyError;
 use raddle_deps::{File as Root, Session};
-use raddle_model::{Action, Build, FileSource, Language, Projects, PublishingAction, STATE_DIR, TaskSpec};
-use walkdir::WalkDir;
+use raddle_model::{Action, Build, FileSource, Language, Projects, PublishingAction, TaskSpec};
+use raddle_walk::{Listed, Stamp};
 
 use super::{
     ActionError, Outcome,
@@ -93,7 +92,11 @@ pub fn configuration(
     let mut hasher = Hasher::new();
     action.hash(&mut Feed(&mut hasher));
     word(&mut hasher, &javac.to_string_lossy());
-    hasher.update(&digest(javac, cache)?);
+    let stamp = fs::metadata(javac).and_then(|metadata| Stamp::of(&metadata));
+    hasher.update(&digest(
+        (javac, stamp.map_err(|source| unreadable(javac.to_path_buf(), source))?),
+        cache,
+    )?);
     write!(hasher, "{language:?}").map_err(|source| unreadable(javac.to_path_buf(), source))?;
     fingerprints(roots(context, dir, processors)?, cache)?
         .iter()
@@ -104,8 +107,25 @@ pub fn configuration(
     Ok(hasher.finalize())
 }
 
-pub fn digest(file: &Path, cache: &Mutex<Files>) -> Result<[u8; 32], ActionError> {
-    snapshot(file, cache).map_err(|source| unreadable(file.to_path_buf(), source))
+/// The hash of a listed file: the cached one while its stamp still matches, else read and cached anew.
+pub fn digest((file, stamp): (&Path, Stamp), cache: &Mutex<Files>) -> Result<[u8; 32], ActionError> {
+    let cached = cache.lock().get(file).copied();
+    if let Some(cached) = cached.filter(|cached| cached.stamp == stamp) {
+        return Ok(cached.hash);
+    }
+    let read = File::open(file).and_then(|reader| {
+        Hasher::new()
+            .update_reader(reader)
+            .map(|hasher| *hasher.finalize().as_bytes())
+    });
+    let hash = read.map_err(|source| unreadable(file.to_path_buf(), source))?;
+    known(cache, file, stamp, hash);
+    Ok(hash)
+}
+
+/// Records a hash taken from bytes already read, so a later snapshot of the same file reads nothing.
+pub fn known(cache: &Mutex<Files>, file: &Path, stamp: Stamp, hash: [u8; 32]) {
+    cache.lock().insert(file.to_path_buf(), FileHash { stamp, hash });
 }
 
 pub fn produced(outputs: &[Fingerprint]) -> [u8; 32] {
@@ -157,88 +177,37 @@ fn fingerprints<'a>(
     roots: impl IntoIterator<Item = Root<'a>>,
     cache: &Mutex<Files>,
 ) -> Result<Vec<Fingerprint>, ActionError> {
-    files(roots)?
+    listed(roots)?
         .into_iter()
-        .map(|file| match snapshot(&file, cache) {
-            Ok(hash) => Ok((file, hash)),
-            Err(source) => Err(unreadable(file, source)),
-        })
+        .map(|(file, stamp)| digest((&file, stamp), cache).map(|hash| (file, hash)))
         .collect()
 }
 
-fn snapshot(file: &Path, cache: &Mutex<Files>) -> io::Result<[u8; 32]> {
-    let metadata = fs::metadata(file)?;
-    let (len, modified) = (metadata.len(), metadata.modified()?);
-    let cached = cache.lock().get(file).copied();
-    if let Some(cached) = cached.filter(|cached| cached.len == len && cached.modified == modified) {
-        return Ok(cached.hash);
-    }
-    let hash = *Hasher::new().update_reader(File::open(file)?)?.finalize().as_bytes();
-    cache
-        .lock()
-        .insert(file.to_path_buf(), FileHash { len, modified, hash });
-    Ok(hash)
-}
-
 pub fn files<'a>(roots: impl IntoIterator<Item = Root<'a>>) -> Result<Vec<PathBuf>, ActionError> {
-    let mut base: Option<(&Path, String)> = None;
-    let mut files = roots.into_iter().try_fold(Vec::new(), |mut files, root| {
-        let (dir, pattern) = match root {
-            Root::Pattern(dir, pattern) => (dir, pattern),
-            Root::Path(path) => {
-                if path.is_file() {
-                    files.push(path);
+    Ok(listed(roots)?.into_iter().map(|(file, _)| file).collect())
+}
+
+/// The files the roots name, each once and in path order, with the stamps their listings reported.
+pub fn listed<'a>(roots: impl IntoIterator<Item = Root<'a>>) -> Result<Vec<Listed>, ActionError> {
+    let mut found = Vec::new();
+    roots.into_iter().try_for_each(|root| match root {
+        Root::Pattern(dir, pattern) => {
+            raddle_walk::files(dir, pattern, &mut found).map_err(|(path, source)| unreadable(path, source))
+        }
+        Root::Path(path) => match fs::metadata(&path) {
+            Ok(metadata) if metadata.is_file() => match Stamp::of(&metadata) {
+                Ok(stamp) => {
+                    found.push((path, stamp));
+                    Ok(())
                 }
-                return Ok::<_, ActionError>(files);
-            }
-        };
-        if base.as_ref().is_none_or(|(last, _)| *last != dir) {
-            base = Some((dir, Pattern::escape(&dir.to_string_lossy())));
-        }
-        let base = base.as_ref().map_or_default(|(_, escaped)| escaped.as_str());
-        let escaped = Pattern::escape(pattern.as_ref());
-        let literal = pattern.is_path();
-        let text = if pattern.is_literal() {
-            &escaped
-        } else {
-            pattern.as_ref()
-        };
-        glob::glob(&format!("{base}/{text}"))
-            .map_err(|error| unreadable(dir.to_path_buf(), io::Error::new(ErrorKind::InvalidInput, error)))?
-            .try_for_each(|found| {
-                let found = found.map_err(|error| unreadable(error.path().to_path_buf(), error.into()))?;
-                collect(dir, found, literal, &mut files)
-            })?;
-        Ok(files)
+                Err(source) => Err(unreadable(path, source)),
+            },
+            _ => Ok(()),
+        },
     })?;
-    files.sort_unstable();
-    files.dedup();
-    Ok(files)
-}
-
-fn collect(dir: &Path, found: PathBuf, literal: bool, files: &mut Vec<PathBuf>) -> Result<(), ActionError> {
-    if !(literal && found.is_dir()) {
-        if found.is_file() && is_tracked(dir, &found) {
-            files.push(found);
-        }
-        return Ok(());
-    }
-    WalkDir::new(&found).into_iter().try_for_each(|entry| {
-        let entry = entry.map_err(|error| {
-            let path = error.path().unwrap_or(&found).to_path_buf();
-            unreadable(path, error.into())
-        })?;
-        if entry.file_type().is_file() && is_tracked(dir, entry.path()) {
-            files.push(entry.into_path());
-        }
-        Ok(())
-    })
-}
-
-fn is_tracked(dir: &Path, path: &Path) -> bool {
-    path.strip_prefix(dir).map_or(true, |relative| {
-        relative.components().next() != Some(Component::Normal(STATE_DIR.as_ref()))
-    })
+    found.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+    found.dedup_by(|(left, _), (right, _)| left == right);
+    Ok(found)
 }
 
 const fn unreadable(path: PathBuf, source: io::Error) -> ActionError {

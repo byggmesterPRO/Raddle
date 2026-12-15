@@ -1,0 +1,18 @@
+[package]
+name = "raddle-walk"
+description = "the files a pattern names, listed with read_dir so each comes with the size and time its directory entry holds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+glob.workspace = true
+raddle-model.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

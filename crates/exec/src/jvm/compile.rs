@@ -12,6 +12,7 @@ use raddle_java_compiler as compiler;
 use raddle_java_incremental::{Analyzer, Cause, ClassSet, Previous, Recompilation, Source, store};
 use raddle_model::{Action, Build, Compile, TaskId, TaskSpec};
 use raddle_plan::NodeId;
+use raddle_walk::Stamp;
 
 use super::{
     ActionError, Record, Shared, Snapshot,
@@ -113,7 +114,11 @@ pub fn run(
         }
     }
     let analyzed = Instant::now();
-    let output = analyzer.output(&setup.destination);
+    let output = analyzer.output(&setup.destination, |file, metadata, hash| {
+        if let Ok(stamp) = Stamp::of(metadata) {
+            fingerprint::known(shared.files, file, stamp, hash);
+        }
+    });
     let elapsed = verbose(analyzed.elapsed());
     shared.log(
         node,
@@ -208,13 +213,13 @@ fn sources<'a>(
         .into_iter()
         .try_for_each(|root| {
             let base = source_root(&root);
-            fingerprint::files([root])?.into_iter().try_for_each(|path| {
+            fingerprint::listed([root])?.into_iter().try_for_each(|(path, stamp)| {
                 let relative = base
                     .as_deref()
                     .and_then(|base| path.strip_prefix(base).ok())
                     .and_then(|relative| text(arena, relative));
                 inferred &= relative.is_some();
-                let digest = fingerprint::digest(&path, shared.files)?;
+                let digest = fingerprint::digest((&path, stamp), shared.files)?;
                 found.push((path, Source::new(relative.unwrap_or_default(), digest)));
                 Ok::<_, ActionError>(())
             })
