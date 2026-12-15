@@ -1,4 +1,5 @@
 use std::{
+    borrow::Cow,
     panic::{self, AssertUnwindSafe},
     path::Path,
     process::Command as Process,
@@ -8,7 +9,7 @@ use blake3::Hash;
 use crossbeam_channel::Receiver;
 use raddle_console::LogLevel;
 use raddle_deps::Session;
-use raddle_model::{Action, Build, Path as TaskPath, TaskId, TaskSpec};
+use raddle_model::{Action, Build, Path as TaskPath, StartScripts, TaskId, TaskSpec};
 use raddle_plan::NodeId;
 
 use super::{
@@ -39,6 +40,7 @@ struct TaskRun<'a> {
     session: &'a Session,
     previous: Option<&'a Record>,
     tests: &'a [&'a str],
+    main_class: Option<&'a str>,
 }
 
 fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
@@ -62,24 +64,31 @@ fn run<'a>(build: &'a Build, job: Job, shared: Shared<'_, 'a>) -> Done<'a> {
         session: shared.session,
         previous,
         tests,
+        main_class: None,
     };
-    let result = check(run, rerun, shared)
-        .and_then(|check| match check {
-            Check::NoSource => fingerprint::clean(run.dir, previous).map(|cleaned| {
-                let skipped = previous.is_none().then_some(Log::Skipping(run.task, Skip::NoSource));
-                if let Some(log) = cleaned.then_some(Log::Cleaned(run.task)).or(skipped) {
-                    shared.log(node, log);
-                }
-                Execution {
-                    outcome: if cleaned { Outcome::Executed } else { Outcome::NoSource },
-                    entry: Entry::Forgotten,
-                }
-            }),
-            Check::UpToDate => Ok(Execution {
-                outcome: Outcome::UpToDate,
-                entry: Entry::Kept,
-            }),
-            Check::Stale(snapshot, key) => stale(run, (snapshot, key), rerun || shared.rerun_tasks, shared),
+    let result = main_class(build, task, action)
+        .and_then(|main_class| {
+            let run = TaskRun {
+                main_class: main_class.as_deref(),
+                ..run
+            };
+            check(run, rerun, shared).and_then(|check| match check {
+                Check::NoSource => fingerprint::clean(run.dir, previous).map(|cleaned| {
+                    let skipped = previous.is_none().then_some(Log::Skipping(run.task, Skip::NoSource));
+                    if let Some(log) = cleaned.then_some(Log::Cleaned(run.task)).or(skipped) {
+                        shared.log(node, log);
+                    }
+                    Execution {
+                        outcome: if cleaned { Outcome::Executed } else { Outcome::NoSource },
+                        entry: Entry::Forgotten,
+                    }
+                }),
+                Check::UpToDate => Ok(Execution {
+                    outcome: Outcome::UpToDate,
+                    entry: Entry::Kept,
+                }),
+                Check::Stale(snapshot, key) => stale(run, (snapshot, key), rerun || shared.rerun_tasks, shared),
+            })
         })
         .map_err(|cause| TaskFailure {
             task: tasks.path(task),
@@ -97,6 +106,15 @@ pub fn work<'a>(build: &'a Build, queue: &Receiver<Job<'_>>, shared: Shared<'_, 
             shared.messages.send(Message::Done(done)).map_err(drop)
         })
         .unwrap_or_default();
+}
+
+fn main_class<'a>(build: &'a Build, task: TaskId, action: &'a Action) -> Result<Option<Cow<'a, str>>, ActionError> {
+    match action {
+        Action::JavaExec(launch, _) | Action::CreateStartScripts(StartScripts { launch, .. }) => build
+            .main_class(&launch.main_class, build.tasks().project(task))
+            .map_err(ActionError::MainClass),
+        _ => Ok(None),
+    }
 }
 
 fn panicked<'a>(build: &'a Build, job: Job) -> Done<'a> {
@@ -120,6 +138,7 @@ fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, Act
         session,
         previous,
         tests,
+        main_class,
         ..
     } = run;
     if spec.sources().next().is_some()
@@ -127,7 +146,8 @@ fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, Act
     {
         return Ok(Check::NoSource);
     }
-    let (snapshot, inputs) = fingerprint::inputs((build, session), dir, (spec, action, tests), shared.files)?;
+    let (snapshot, inputs) =
+        fingerprint::inputs((build, session), (dir, main_class), (spec, action, tests), shared.files)?;
     let key = cache::key(inputs);
     let outputs = spec.outputs().next().is_some();
     let disabled = (!spec.cacheable()).then_some(action.caching_disabled());
@@ -195,6 +215,7 @@ fn act(run: TaskRun, (snapshot, rerun): (&Snapshot, bool), shared: Shared<'_, '_
         spec,
         build,
         session,
+        main_class,
         ..
     } = run;
     Ok(match run.action {
@@ -238,7 +259,7 @@ fn act(run: TaskRun, (snapshot, rerun): (&Snapshot, bool), shared: Shared<'_, '_
             )?
         }
         Action::JavaExec(java, args) => {
-            let (process, executable) = launch::command((build, session), dir, (id, java), args)?;
+            let (process, executable) = launch::command((build, session), dir, (id, java, main_class), args)?;
             let program = executable.display();
             job::spawn(
                 (process, &program),
@@ -253,7 +274,7 @@ fn act(run: TaskRun, (snapshot, rerun): (&Snapshot, bool), shared: Shared<'_, '_
                 },
             )?
         }
-        Action::CreateStartScripts(start) => scripts::write((build, session), (dir, run.previous), start)?,
+        Action::CreateStartScripts(start) => scripts::write((build, session), (dir, main_class, run.previous), start)?,
         Action::Test(suite) => test::run(
             (build, session),
             (dir, id, run.task.name().unwrap_or_default()),

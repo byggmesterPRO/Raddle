@@ -819,3 +819,31 @@ fn invalid_ivy_publishing_declarations_fail_like_gradle() {
     let out = fixtures.map(|fixture| render(fixture, "")).join("\n");
     assert_fixture_snapshot!(fixtures.join("\n"), out);
 }
+
+#[test]
+fn providers_take_one_value_source_like_gradle() {
+    let fixtures = [
+        indoc! {r#"
+            --- build.toml
+            [tasks.run]
+            main-class = { environment = "MAIN" }
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.run]
+            main-class = { gradle-property = "main", system-property = "main" }
+        "#},
+        indoc! {r#"
+            --- build.toml
+            [tasks.run]
+            main-class = { or-else = "app.Main" }
+        "#},
+        indoc! {r"
+            --- build.toml
+            [tasks.run]
+            main-class = 1
+        "},
+    ];
+    let out = fixtures.map(|fixture| render(fixture, "")).join("\n");
+    assert_fixture_snapshot!(fixtures.join("\n"), out);
+}

@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::{
-    Action, FileNotation, FilePattern, FileSource, Implementation, Launch, LoadError, MissingValue, Name, StartScripts,
-    Task, TaskFile, TaskProperty, TaskType,
+    Action, FileNotation, FilePattern, FileSource, Implementation, Launch, LoadError, MainClass, MissingValue, Name,
+    Provider, StartScripts, Task, TaskFile, TaskProperty, TaskType,
     config::{
         COMPILE_JAVA_TASK, EXECUTABLE_DIR, JAR_TASK, PROCESS_RESOURCES_TASK, RUN_TASK, RUNTIME_CLASSPATH,
         START_SCRIPTS_TASK,
@@ -15,7 +15,7 @@ use super::{
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct ApplicationFile {
-    main_class: Option<String>,
+    main_class: Option<Provider>,
     main_module: Option<String>,
     application_name: Option<String>,
     #[serde(default)]
@@ -24,7 +24,11 @@ pub struct ApplicationFile {
 }
 
 impl ApplicationFile {
-    pub(crate) fn configure(self, tasks: &mut BTreeMap<Name<Task>, TaskFile>, project: &str) -> Result<(), LoadError> {
+    pub(crate) fn configure(
+        self,
+        tasks: &mut BTreeMap<Name<Task>, TaskFile>,
+        project: &str,
+    ) -> Result<Option<Provider>, LoadError> {
         let Self {
             main_class,
             main_module,
@@ -43,7 +47,7 @@ impl ApplicationFile {
             run.convene(
                 Some(classpath),
                 Launching {
-                    main_class: main_class.as_deref().map(String::from),
+                    main_class: Some(MainClass::Application),
                     main_module,
                     jvm_args: Some(Vec::from(application_default_jvm_args.as_slice())),
                     ..Launching::default()
@@ -54,7 +58,7 @@ impl ApplicationFile {
             scripts.convene(
                 None,
                 Launching {
-                    main_class,
+                    main_class: Some(MainClass::Application),
                     application_name: Some(application_name),
                     executable_dir,
                     default_jvm_opts: Some(application_default_jvm_args),
@@ -62,7 +66,7 @@ impl ApplicationFile {
                 },
             );
         }
-        Ok(())
+        Ok(main_class)
     }
 }
 
@@ -119,7 +123,7 @@ impl TaskFile {
 
 #[derive(Default)]
 pub struct Launching {
-    pub main_class: Option<String>,
+    pub main_class: Option<MainClass>,
     pub main_module: Option<String>,
     pub jvm_args: Option<Vec<String>>,
     pub args: Option<Vec<String>>,
@@ -155,7 +159,7 @@ impl Launching {
         } = self;
         let launch = Launch {
             classpath,
-            main_class,
+            main_class: main_class.unwrap_or_default(),
             main_module: main_module.filter(|_| infer_module_path),
             jvm_args: jvm_args.unwrap_or_default(),
         };
@@ -179,7 +183,7 @@ impl Launching {
                 Implementation::Action(Action::CreateStartScripts(StartScripts {
                     launch: Launch {
                         classpath,
-                        main_class,
+                        main_class: main_class.unwrap_or_default(),
                         main_module: None,
                         jvm_args: default_jvm_opts.unwrap_or_default(),
                     },

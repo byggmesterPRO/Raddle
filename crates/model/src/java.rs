@@ -11,7 +11,7 @@ use thiserror::Error;
 use typed_index_collections::TiVec;
 
 use super::{
-    FilePattern, FileSource, Path, ProjectId, Properties, Scope,
+    FilePattern, FileSource, MainClass, Path, ProjectId, Properties, Scope,
     config::{HIGHEST_JAVA_VERSION, LEGACY_JAVA_VERSION, RELEASE_FLAG},
     name::TaskProperty,
 };
@@ -160,7 +160,7 @@ pub struct Javadoc {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Launch {
     pub classpath: Vec<FileSource>,
-    pub main_class: Option<String>,
+    pub main_class: MainClass,
     pub main_module: Option<String>,
     pub jvm_args: Vec<String>,
 }

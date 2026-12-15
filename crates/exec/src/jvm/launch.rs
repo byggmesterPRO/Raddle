@@ -17,7 +17,7 @@ use super::{
 pub fn command(
     (build, session): (&Build, &Session),
     dir: &Path,
-    (task, launch): (TaskId, &Launch),
+    (task, launch, main_class): (TaskId, &Launch, Option<&str>),
     args: &[String],
 ) -> Result<(Process, PathBuf), ActionError> {
     let java = toolchain(build, task)?.tool(JavaTool::Java);
@@ -25,9 +25,9 @@ pub fn command(
     let mut process = Process::new(&java);
     process.args(&launch.jvm_args);
     if let Some(module) = &launch.main_module {
-        modular(&mut process, (module.as_str(), launch.main_class.as_deref()), classpath);
+        modular(&mut process, (module.as_str(), main_class), classpath);
     } else {
-        match (&launch.main_class, classpath.as_slice()) {
+        match (main_class, classpath.as_slice()) {
             (None, [jar]) => process.arg(JAR_FLAG).arg(jar),
             (None, _) => return Err(ActionError::NoMainClass),
             (Some(main_class), []) => process.arg(main_class),

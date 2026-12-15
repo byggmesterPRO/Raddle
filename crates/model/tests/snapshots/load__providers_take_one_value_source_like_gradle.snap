@@ -1,0 +1,8 @@
+---
+source: crates/model/tests/load.rs
+description: "--- build.toml\n[tasks.run]\nmain-class = { environment = \"MAIN\" }\n\n--- build.toml\n[tasks.run]\nmain-class = { gradle-property = \"main\", system-property = \"main\" }\n\n--- build.toml\n[tasks.run]\nmain-class = { or-else = \"app.Main\" }\n\n--- build.toml\n[tasks.run]\nmain-class = 1\n"
+---
+error: unknown field `environment`, expected one of `gradle-property`, `system-property`, `environment-variable`, `file-contents`, `or-else`
+error: a provider takes exactly one of `gradle-property`, `system-property`, `environment-variable` or `file-contents`
+error: a provider takes exactly one of `gradle-property`, `system-property`, `environment-variable` or `file-contents`
+error: invalid type: integer `1`, expected a string, or a table with one value source and an optional `or-else`

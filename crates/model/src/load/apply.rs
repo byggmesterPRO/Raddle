@@ -4,7 +4,7 @@ use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    Feature, LoadError, LoadErrorKind, Plugin,
+    Feature, LoadError, LoadErrorKind, Plugin, Provider,
     config::{APPLICATION_EXTENSION, CLEAN_RULE_PREFIX, JAVA_PLATFORM_EXTENSION, PLATFORM_RUNTIME},
     dependencies::{ConfigurationFile, DependencyNotation},
     error::Source,
@@ -75,10 +75,11 @@ pub fn application(
     plugins: &[Plugin],
     (tasks, project): (&mut TaskFiles, &str),
     source: Source,
-) -> Result<Source, LoadError> {
+) -> Result<(Source, Option<Provider>), LoadError> {
     match (declared, plugins.contains(&Plugin::Application)) {
         (Some(declared), false) => Err(extension(APPLICATION_EXTENSION, declared.span(), source)),
-        (declared, _) => conventions(plugins, (tasks, project), declared.map(Spanned::into_inner)).map(|()| source),
+        (declared, _) => conventions(plugins, (tasks, project), declared.map(Spanned::into_inner))
+            .map(|main_class| (source, main_class)),
     }
 }
 
@@ -125,13 +126,13 @@ pub fn conventions(
     plugins: &[Plugin],
     (tasks, project): (&mut TaskFiles, &str),
     application: Option<ApplicationFile>,
-) -> Result<(), LoadError> {
+) -> Result<Option<Provider>, LoadError> {
     if plugins.contains(&Plugin::Application) {
         application.unwrap_or_default().configure(tasks, project)
     } else if plugins.contains(&Plugin::Distribution) {
-        distribute(tasks, project, None)
+        distribute(tasks, project, None).map(|()| None)
     } else {
-        Ok(())
+        Ok(None)
     }
 }
 

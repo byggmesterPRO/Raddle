@@ -106,6 +106,8 @@ pub enum ActionError {
     Compilation { code: i32 },
     #[error("No main class specified and classpath is not an executable jar.")]
     NoMainClass,
+    #[error(transparent)]
+    MainClass(io::Error),
     #[error("Could not write to file '{}'.", .path.display())]
     Write {
         path: PathBuf,

@@ -54,7 +54,7 @@ pub fn roots<'a>(
 
 pub fn inputs(
     (build, session): (&Build, &Session),
-    dir: &Path,
+    (dir, main_class): (&Path, Option<&str>),
     (spec, action, tests): (&TaskSpec, &Action, &[&str]),
     cache: &Mutex<Files>,
 ) -> Result<(Snapshot, Hash), ActionError> {
@@ -64,6 +64,7 @@ pub fn inputs(
     if let Action::Publishing(PublishingAction::GenerateMavenPom(publication, _)) = action {
         raddle_publish::pom(build, *publication)?.hash(&mut Feed(&mut actions));
     }
+    main_class.hash(&mut Feed(&mut actions));
     let actions = actions.finalize();
     let inputs = fingerprints(roots((build, session), dir, spec.inputs())?, cache)?;
     let sources = fingerprints(roots((build, session), dir, spec.sources())?, cache)?;

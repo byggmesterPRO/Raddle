@@ -3,6 +3,8 @@ use std::{
     ffi::OsString,
     fs::File,
     io::ErrorKind,
+    iter,
+    ops::Bound,
     path::{Path as FsPath, PathBuf},
 };
 
@@ -11,7 +13,7 @@ use typed_index_collections::TiVec;
 
 use super::{
     Input, LoadError, LoadErrorKind, ProjectId, Projects,
-    config::{ENVIRONMENT_PREFIX, PROPERTIES_FILE, SYSTEM_PREFIX, VERIFICATION_PROPERTY},
+    config::{ENVIRONMENT_PREFIX, PROPERTIES_FILE, SYSTEM_PREFIX, SYSTEM_PROPERTY_PREFIX, VERIFICATION_PROPERTY},
 };
 
 type Layer = BTreeMap<String, String>;
@@ -80,12 +82,8 @@ impl<'a> StartParameter<'a> {
                             .ok()
                             .filter(|name| name.starts_with(ENVIRONMENT_PREFIX))?;
                         name.drain(..ENVIRONMENT_PREFIX.len());
-                        Some((
-                            name,
-                            value
-                                .into_string()
-                                .unwrap_or_else(|value| value.to_string_lossy().into_owned()),
-                        ))
+                        let value = value.into_string();
+                        Some((name, value.unwrap_or_else(|value| value.to_string_lossy().into_owned())))
                     })
                     .collect(),
             ),
@@ -148,6 +146,7 @@ pub enum Scope {
     Project(ProjectId),
     Gradle(ProjectId),
     Build,
+    System,
 }
 
 #[derive(Debug)]
@@ -231,6 +230,11 @@ impl Properties {
                 [&self.overrides.system, &self.user_home, &self.projects[Projects::ROOT]].into_iter(),
                 name,
             ),
+            Scope::System => find(
+                iter::once(&self.overrides.system).filter(|_| name != VERIFICATION_PROPERTY),
+                name,
+            )
+            .or_else(|| system_property(self.gradle_layers(Projects::ROOT), name)),
         }
     }
 
@@ -264,6 +268,13 @@ impl Properties {
         ]
         .into_iter()
     }
+}
+
+fn system_property<'a>(layers: impl Iterator<Item = &'a Layer>, name: &str) -> Option<&'a str> {
+    let prefixed = (Bound::Included(SYSTEM_PROPERTY_PREFIX), Bound::Unbounded);
+    let stripped = |(key, value): (&'a String, &'a String)| Some((key.strip_prefix(SYSTEM_PROPERTY_PREFIX)?, value));
+    let mut entries = layers.flat_map(|layer| layer.range::<str, _>(prefixed).map_while(stripped));
+    entries.find_map(|(key, value)| (key == name).then_some(value.as_str()))
 }
 
 fn find<'a>(mut layers: impl Iterator<Item = &'a Layer>, name: &str) -> Option<&'a str> {

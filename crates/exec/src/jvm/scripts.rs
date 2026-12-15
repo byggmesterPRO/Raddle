@@ -117,7 +117,7 @@ impl Write for Lines<'_> {
 
 pub fn write(
     context: (&Build, &Session),
-    (dir, previous): (&Path, Option<&Record>),
+    (dir, main_class, previous): (&Path, Option<&str>, Option<&Record>),
     start: &StartScripts,
 ) -> Result<bool, ActionError> {
     let StartScripts {
@@ -131,7 +131,7 @@ pub fn write(
     let output = created(dir.join(output.as_ref()))?;
     let details = Details {
         name,
-        main_class: launch.main_class.as_deref().unwrap_or_default(),
+        main_class: main_class.unwrap_or_default(),
         options: &launch.jvm_args,
         depth: if executable_dir.is_empty() {
             0
