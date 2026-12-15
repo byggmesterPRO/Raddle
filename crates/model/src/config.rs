@@ -182,3 +182,6 @@ pub(crate) const PLATFORM_RUNTIME: &str = "runtime";
 pub(crate) const SIGNING_EXTENSION: &str = "signing";
 pub(crate) const UNDERSTOOD_STRUCTURES: &str =
     "Task is untracked because: Gradle doesn't understand the data structures";
+pub(crate) const USER_HOME_ENV: &str = "GRADLE_USER_HOME";
+pub(crate) const USER_HOME_PROPERTY: &str = "gradle.user.home";
+pub(crate) const USER_HOME: &str = ".gradle";

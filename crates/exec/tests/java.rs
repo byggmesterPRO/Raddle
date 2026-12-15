@@ -20,7 +20,8 @@ const OPTIONS: Options = Options {
 fn summary(dir: &Path, requested: &[&str], excluded: &[&str]) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, requested, excluded).expect("plan builds");
-    let summary = quietly(|output| execute(&build, &plan, OPTIONS, output)).expect("history is writable");
+    let summary =
+        quietly(|output| execute(&build, &plan, OPTIONS, output, &mut |_, _| {})).expect("history is writable");
     let statistics = summary.to_string();
     summary.into_failures().iter().fold(statistics, |mut out, failure| {
         let mut causes = iter::successors(failure.source(), |&cause| cause.source());

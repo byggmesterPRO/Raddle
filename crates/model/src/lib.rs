@@ -29,7 +29,7 @@ pub use dependency::{
 pub use error::{CatalogError, LoadError, LoadErrorKind, MissingValue, NotationError, ReferenceError};
 pub use java::{Calculation, Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Test, Toolchain};
 pub(crate) use java::{Compatibility, JavaVersion, Toolchains};
-pub use load::load;
+pub use load::{load, user_home};
 pub use name::Role;
 pub use project::{
     Input, MainClass, Network, Projects, Properties, Property, Provider, Scope, StartParameter, Writes, allprojects,

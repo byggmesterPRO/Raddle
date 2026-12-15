@@ -12,7 +12,7 @@ use smallvec::SmallVec;
 use typed_index_collections::TiVec;
 
 use super::{
-    Options, Outcome, Summary, action,
+    Listener, Options, Outcome, Summary, action,
     config::{RECYCLED, TICK},
     console::{self, Console},
     error::{ActionError, Invalid, Predicate, Stalled, TaskFailure},
@@ -30,7 +30,7 @@ pub fn run<'a>(
     history: &Tasks,
     (files, session): (&Mutex<Files>, &Session),
     state: &Path,
-    output: &mut Output<'_>,
+    (output, listener): (&mut Output<'_>, Listener<'_>),
 ) -> (Summary<'a>, Records) {
     let (jobs, queue) = crossbeam_channel::unbounded::<Job>();
     let (messages, inbox) = crossbeam_channel::unbounded::<Message<'a>>();
@@ -38,7 +38,7 @@ pub fn run<'a>(
     let level = console::level(output);
     let info = level <= LogLevel::Info;
     let console = Console::new(
-        output,
+        (output, listener),
         (plan.nodes().count(), plan.tasks().len(), options.workers.get()),
         recycle,
     );
@@ -233,6 +233,8 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
             self.running += 1;
             self.busy.insert(tasks.project(task).into());
         } else {
+            self.console
+                .finish(node, tasks.path(task), Outcome::Failed, None::<&str>);
             self.readiness.settle(self.plan, node, Progress::Blocked);
         }
     }

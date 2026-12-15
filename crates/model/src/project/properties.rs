@@ -230,12 +230,13 @@ impl Properties {
                 [&self.overrides.system, &self.user_home, &self.projects[Projects::ROOT]].into_iter(),
                 name,
             ),
-            Scope::System => find(
-                iter::once(&self.overrides.system).filter(|_| name != VERIFICATION_PROPERTY),
-                name,
-            )
-            .or_else(|| system_property(self.gradle_layers(Projects::ROOT), name)),
+            Scope::System => self.system(name),
         }
+    }
+
+    fn system(&self, name: &str) -> Option<&str> {
+        let overridden = iter::once(&self.overrides.system).filter(|_| name != VERIFICATION_PROPERTY);
+        find(overridden, name).or_else(|| system_property(self.gradle_layers(Projects::ROOT), name))
     }
 
     pub fn entries(&self, project: ProjectId) -> impl Iterator<Item = (&str, &str)> {

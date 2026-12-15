@@ -24,6 +24,7 @@ use apply::TaskFiles;
 use catalog::CatalogFile;
 use dependencies::{DependencyFile, Feature, JavaFile};
 use file::{BuildFile, PublishingFile, resolved};
+pub use init::user_home;
 use init::{Init, Loaded};
 use plugins::{BaseFile, Convention, Plugin, PluginManagementFile, extension};
 use toml::Spanned;

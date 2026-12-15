@@ -79,6 +79,17 @@ impl Provider {
     }
 }
 
+fn contents(path: &Path) -> io::Result<Option<Cow<'static, str>>> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let bytes =
+        fs::read(path).map_err(|error| io::Error::new(error.kind(), format!("{} ({error})", path.display())))?;
+    Ok(Some(Cow::Owned(String::from_utf8(bytes).unwrap_or_else(|error| {
+        String::from_utf8_lossy(error.as_bytes()).into_owned()
+    }))))
+}
+
 const fn gradle_or_system(source: ValueSource, gradle: Scope) -> Scope {
     match source {
         ValueSource::GradleProperty => gradle,
@@ -101,17 +112,7 @@ fn obtain<'a>(
                     .unwrap_or_else(|value| value.to_string_lossy().into_owned()),
             )
         }),
-        ValueSource::FileContents => {
-            let path = dir.join(name);
-            if !path.is_file() {
-                return Ok(None);
-            }
-            let bytes = fs::read(&path)
-                .map_err(|error| io::Error::new(error.kind(), format!("{} ({error})", path.display())))?;
-            Some(Cow::Owned(String::from_utf8(bytes).unwrap_or_else(|error| {
-                String::from_utf8_lossy(error.as_bytes()).into_owned()
-            })))
-        }
+        ValueSource::FileContents => contents(&dir.join(name))?,
     })
 }
 

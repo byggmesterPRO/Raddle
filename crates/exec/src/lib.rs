@@ -27,7 +27,7 @@ use raddle_plan::ExecutionPlan;
 use error::Warning;
 pub use error::{ActionError, BuildFailure, Exited, HistoryError, Stalled, TaskFailure};
 use history::{Entry, Files, History};
-pub use outcome::{Outcome, Summary};
+pub use outcome::{Listener, Outcome, Summary};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Options<'c> {
@@ -42,13 +42,22 @@ pub fn execute<'a>(
     plan: &ExecutionPlan<'_>,
     options: Options<'_>,
     output: &mut Output<'_>,
+    listener: Listener<'_>,
 ) -> Result<Summary<'a>, HistoryError> {
     let root = build.projects().dir(Projects::ROOT);
     let (History { mut tasks, files }, reset) = history::load(root)?;
     let files = Mutex::new(files);
     let session = raddle_deps::Session::default();
     let state = root.join(STATE_DIR);
-    let (summary, records) = schedule::run(build, plan, options, &tasks, (&files, &session), &state, output);
+    let (summary, records) = schedule::run(
+        build,
+        plan,
+        options,
+        &tasks,
+        (&files, &session),
+        &state,
+        (output, listener),
+    );
     let path = |task| AsRef::<str>::as_ref(build.tasks().path(task));
     let mut saved = build
         .tasks()

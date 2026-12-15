@@ -2565,6 +2565,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "raddle-tooling"
+version = "0.1.0"
+dependencies = [
+ "dunce",
+ "insta",
+ "miette",
+ "raddle-console",
+ "raddle-exec",
+ "raddle-model",
+ "raddle-plan",
+ "raddle-script",
+ "raddle-testing",
+ "strum",
+ "thiserror",
+]
+
+[[package]]
 name = "radium"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

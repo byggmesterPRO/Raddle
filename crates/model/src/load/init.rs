@@ -1,5 +1,7 @@
 use std::{
     collections::BTreeMap,
+    env,
+    ffi::OsString,
     fs, iter, mem,
     path::{Path as FsPath, PathBuf},
 };
@@ -8,8 +10,9 @@ use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    BuildFile, Declaration, DependencyFile, JavaFile, LoadError, LoadErrorKind, Plugin, Source, StartParameter, apply,
-    config::{INIT_DIR, INIT_FILE, SCRIPT_EXTENSION},
+    BuildFile, Declaration, DependencyFile, JavaFile, LoadError, LoadErrorKind, Plugin, Property, Source,
+    StartParameter, apply,
+    config::{INIT_DIR, INIT_FILE, SCRIPT_EXTENSION, USER_HOME, USER_HOME_ENV, USER_HOME_PROPERTY},
     dependencies::RepositoryFile,
     duplicate,
     plugins::{self, BaseFile, applying},
@@ -60,7 +63,7 @@ impl Init {
         explicit
             .into_iter()
             .map(explicit_script)
-            .chain(home.into_iter().flat_map(user_home).filter_map(|script| {
+            .chain(home.into_iter().flat_map(home_scripts).filter_map(|script| {
                 read::<InitFile>(&script)
                     .map(|read| read.map(|read| (script, read)))
                     .transpose()
@@ -166,7 +169,7 @@ fn explicit_script(script: PathBuf) -> Result<Executed, LoadError> {
     }
 }
 
-fn user_home(home: &FsPath) -> impl Iterator<Item = PathBuf> {
+fn home_scripts(home: &FsPath) -> impl Iterator<Item = PathBuf> {
     let script = home.join(INIT_FILE);
     let mut found: Vec<PathBuf> = fs::read_dir(home.join(INIT_DIR))
         .into_iter()
@@ -182,4 +185,57 @@ fn user_home(home: &FsPath) -> impl Iterator<Item = PathBuf> {
         .collect();
     found.sort_unstable();
     script.is_file().then_some(script).into_iter().chain(found)
+}
+
+#[must_use]
+pub fn user_home(flag: Option<&FsPath>, system: &[Property]) -> Option<PathBuf> {
+    located(flag, system, env::var_os(USER_HOME_ENV), env::home_dir())
+}
+
+fn located(
+    flag: Option<&FsPath>,
+    system: &[Property],
+    environment: Option<OsString>,
+    home: Option<PathBuf>,
+) -> Option<PathBuf> {
+    flag.map(FsPath::to_path_buf)
+        .or_else(|| {
+            system
+                .iter()
+                .rfind(|(name, _)| name == USER_HOME_PROPERTY)
+                .map(|(_, value)| PathBuf::from(value))
+        })
+        .or_else(|| environment.map(PathBuf::from))
+        .or_else(|| home.map(|home| home.join(USER_HOME)))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        ffi::OsString,
+        path::{Path, PathBuf},
+    };
+
+    use super::located;
+
+    #[test]
+    fn user_home_follows_gradle_precedence() {
+        let system = [("gradle.user.home".to_owned(), "system".to_owned())];
+        let environment = || Some(OsString::from("environment"));
+        let home = || Some(PathBuf::from("home"));
+        assert_eq!(
+            [
+                located(Some(Path::new("flag")), &system, environment(), home()),
+                located(None, &system, environment(), home()),
+                located(None, &[], environment(), home()),
+                located(None, &[], None, home()),
+            ],
+            [
+                Some(PathBuf::from("flag")),
+                Some(PathBuf::from("system")),
+                Some(PathBuf::from("environment")),
+                Some(PathBuf::from("home").join(".gradle")),
+            ]
+        );
+    }
 }

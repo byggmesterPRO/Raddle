@@ -39,7 +39,8 @@ fn summaries(fixture: &str, requested: &[&str], options: &[Options]) -> String {
 fn summary(dir: &Path, requested: &[&str], options: Options) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, requested, NOTHING).expect("plan builds");
-    let summary = quietly(|output| execute(&build, &plan, options, output)).expect("history is writable");
+    let summary =
+        quietly(|output| execute(&build, &plan, options, output, &mut |_, _| {})).expect("history is writable");
     let statistics = summary.to_string();
     summary.into_failures().iter().fold(statistics, |mut out, failure| {
         let mut causes = iter::successors(failure.source(), |&cause| cause.source());

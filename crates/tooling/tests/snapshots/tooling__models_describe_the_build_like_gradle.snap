@@ -1,0 +1,39 @@
+---
+source: crates/tooling/tests/tooling.rs
+description: "--- demo/settings.toml\nname = \"demo\"\ninclude = [\"app\", \"lib\"]\ninclude-build = [\"../tools\"]\n--- demo/gradle.properties\norg.gradle.jvmargs=-Xmx1g -Dfile.encoding=UTF-8\norg.gradle.java.home=/opt/jdk\n--- demo/build.toml\ndescription = \"The demo build.\"\n--- demo/app/build.toml\ndescription = \"The app.\"\n[tasks.copy]\ntype = \"Copy\"\ndescription = \"Copies the sources.\"\ngroup = \"build\"\nfrom = [\"src\"]\ninto = \"out\"\n--- demo/lib/build.toml\n--- tools/settings.toml\nname = \"tools\"\ninclude = [\"plugin\"]\n--- tools/build.toml\n--- tools/plugin/build.toml\n--- home/gradle.properties\n"
+---
+find ':lib': Some("lib")
+project demo at : (Some("The demo build.")) in <dir>/demo building into <dir>/demo/build, parent None
+  task :buildEnvironment named buildEnvironment in group Some("help"), public true, Some("Displays all buildscript dependencies declared in root project 'demo'.")
+  task :dependencies named dependencies in group Some("help"), public true, Some("Displays all dependencies declared in root project 'demo'.")
+  task :dependencyInsight named dependencyInsight in group Some("help"), public true, Some("Displays the insight into a specific dependency in root project 'demo'.")
+  task :help named help in group Some("help"), public true, Some("Displays a help message.")
+  task :projects named projects in group Some("help"), public true, Some("Displays the sub-projects of root project 'demo'.")
+  task :properties named properties in group Some("help"), public true, Some("Displays the properties of root project 'demo'.")
+  task :tasks named tasks in group Some("help"), public true, Some("Displays the tasks runnable from root project 'demo' (some of the displayed tasks may belong to subprojects).")
+    project app at :app (Some("The app.")) in <dir>/demo/app building into <dir>/demo/app/build, parent Some("demo")
+      task :app:buildEnvironment named buildEnvironment in group Some("help"), public true, Some("Displays all buildscript dependencies declared in project ':app'.")
+      task :app:copy named copy in group Some("build"), public true, Some("Copies the sources.")
+      task :app:dependencies named dependencies in group Some("help"), public true, Some("Displays all dependencies declared in project ':app'.")
+      task :app:dependencyInsight named dependencyInsight in group Some("help"), public true, Some("Displays the insight into a specific dependency in project ':app'.")
+      task :app:help named help in group Some("help"), public true, Some("Displays a help message.")
+      task :app:projects named projects in group Some("help"), public true, Some("Displays the sub-projects of project ':app'.")
+      task :app:properties named properties in group Some("help"), public true, Some("Displays the properties of project ':app'.")
+      task :app:tasks named tasks in group Some("help"), public true, Some("Displays the tasks runnable from project ':app'.")
+    project lib at :lib (None) in <dir>/demo/lib building into <dir>/demo/lib/build, parent Some("demo")
+      task :lib:buildEnvironment named buildEnvironment in group Some("help"), public true, Some("Displays all buildscript dependencies declared in project ':lib'.")
+      task :lib:dependencies named dependencies in group Some("help"), public true, Some("Displays all dependencies declared in project ':lib'.")
+      task :lib:dependencyInsight named dependencyInsight in group Some("help"), public true, Some("Displays the insight into a specific dependency in project ':lib'.")
+      task :lib:help named help in group Some("help"), public true, Some("Displays a help message.")
+      task :lib:projects named projects in group Some("help"), public true, Some("Displays the sub-projects of project ':lib'.")
+      task :lib:properties named properties in group Some("help"), public true, Some("Displays the properties of project ':lib'.")
+      task :lib:tasks named tasks in group Some("help"), public true, Some("Displays the tasks runnable from project ':lib'.")
+build <dir>/demo with root project demo
+  project demo at : (:) parent None children ["app", "lib"]
+  project app at :app (:app) parent Some("demo") children []
+  project lib at :lib (:lib) parent Some("demo") children []
+build <dir>/tools with root project tools
+  project tools at : (:tools) parent None children ["plugin"]
+  project plugin at :plugin (:tools:plugin) parent Some("tools") children []
+build environment of <dir>/demo: raddle <version>, user home <dir>/home, java home /opt/jdk, jvm arguments [-Xmx1g, -Dfile.encoding=UTF-8]
+No model of type 'EclipseProject' is available in this build.

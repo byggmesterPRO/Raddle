@@ -1,0 +1,28 @@
+---
+source: crates/tooling/tests/tooling.rs
+description: "--- settings.toml\nname = \"demo\"\n--- src/a.txt\na\n--- build.toml\n[tasks.copy]\ntype = \"Copy\"\nfrom = [\"src\"]\ninto = \"out\"\n[tasks.empty]\ntype = \"Copy\"\nfrom = [\"missing\"]\ninto = \"none\"\n[tasks.assemble]\ndepends-on = [\"copy\", \"empty\"]\n"
+---
+> Task :copy
+> Task :empty NO-SOURCE
+> Task :assemble
+Task :copy started
+Task :copy SUCCESS
+Task :empty started
+Task :empty skipped
+Task :assemble started
+Task :assemble SUCCESS
+build succeeded
+---
+> Task :copy UP-TO-DATE
+> Task :empty NO-SOURCE
+> Task :assemble UP-TO-DATE
+Task :copy started
+Task :copy UP-TO-DATE
+Task :empty started
+Task :empty skipped
+Task :assemble started
+Task :assemble UP-TO-DATE
+build succeeded
+---
+Could not execute build using Raddle <version>.
+> Task 'zzz' not found in root project 'demo'.

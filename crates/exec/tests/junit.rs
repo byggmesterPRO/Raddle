@@ -16,7 +16,8 @@ const OPTIONS: Options = Options {
 fn summary(dir: &Path, requested: &[&str]) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, requested, &[] as &[&str]).expect("plan builds");
-    let summary = quietly(|output| execute(&build, &plan, OPTIONS, output)).expect("history is writable");
+    let summary =
+        quietly(|output| execute(&build, &plan, OPTIONS, output, &mut |_, _| {})).expect("history is writable");
     let statistics = summary.to_string();
     let out = summary.into_failures().iter().fold(statistics, |mut out, failure| {
         let mut causes = iter::successors(failure.source(), |&cause| cause.source());
@@ -243,7 +244,7 @@ fn test_events_and_summary_reach_the_console_like_gradle() {
     let console = (LogLevel::Lifecycle, ConsoleOutput::Plain);
     {
         let mut output = Output::new(console, (&mut out, &mut err), (false, false), false);
-        execute(&build, &plan, OPTIONS, &mut output).expect("history is writable");
+        execute(&build, &plan, OPTIONS, &mut output, &mut |_, _| {}).expect("history is writable");
     }
     let [out, err] = [out, err].map(|bytes| normalized(dir.path(), &String::from_utf8_lossy(&bytes)));
     assert_fixture_snapshot!(&fixture, format!("--- stdout\n{out}\n--- stderr\n{err}"));

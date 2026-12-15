@@ -1,6 +1,5 @@
 use std::{
     env,
-    ffi::OsString,
     path::{Path, PathBuf},
 };
 
@@ -10,7 +9,7 @@ use clap::{
 };
 use raddle_model::{Property, StartParameter};
 
-use super::config::{PROPERTY_SEPARATOR, USER_HOME, USER_HOME_ENV, USER_HOME_PROPERTY};
+use super::config::PROPERTY_SEPARATOR;
 
 #[derive(Debug, Args)]
 pub struct Start {
@@ -83,12 +82,7 @@ pub struct Start {
 
 impl Start {
     pub fn user_home(&self) -> Option<PathBuf> {
-        user_home(
-            self.user_home.as_deref(),
-            &self.system_properties,
-            env::var_os(USER_HOME_ENV),
-            env::home_dir(),
-        )
+        raddle_model::user_home(self.user_home.as_deref(), &self.system_properties)
     }
 
     pub fn into_parameter(self, user_home: Option<&Path>) -> StartParameter<'_> {
@@ -106,23 +100,6 @@ impl Start {
     }
 }
 
-fn user_home(
-    flag: Option<&Path>,
-    system: &[Property],
-    environment: Option<OsString>,
-    home: Option<PathBuf>,
-) -> Option<PathBuf> {
-    flag.map(Path::to_path_buf)
-        .or_else(|| {
-            system
-                .iter()
-                .rfind(|(name, _)| name == USER_HOME_PROPERTY)
-                .map(|(_, value)| PathBuf::from(value))
-        })
-        .or_else(|| environment.map(PathBuf::from))
-        .or_else(|| home.map(|home| home.join(USER_HOME)))
-}
-
 fn property(mut text: String) -> Property {
     let value = text.find(PROPERTY_SEPARATOR).map_or_else(String::new, |at| {
         let value = text.split_off(at + PROPERTY_SEPARATOR.len_utf8());
@@ -134,33 +111,7 @@ fn property(mut text: String) -> Property {
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        ffi::OsString,
-        path::{Path, PathBuf},
-    };
-
-    use super::{property, user_home};
-
-    #[test]
-    fn user_home_follows_gradle_precedence() {
-        let system = [property("gradle.user.home=system".to_owned())];
-        let environment = || Some(OsString::from("environment"));
-        let home = || Some(PathBuf::from("home"));
-        assert_eq!(
-            [
-                user_home(Some(Path::new("flag")), &system, environment(), home()),
-                user_home(None, &system, environment(), home()),
-                user_home(None, &[], environment(), home()),
-                user_home(None, &[], None, home()),
-            ],
-            [
-                Some(PathBuf::from("flag")),
-                Some(PathBuf::from("system")),
-                Some(PathBuf::from("environment")),
-                Some(PathBuf::from("home").join(".gradle")),
-            ]
-        );
-    }
+    use super::property;
 
     #[test]
     fn properties_split_at_the_first_separator() {
