@@ -1,0 +1,21 @@
+[package]
+name = "raddle-wrapper"
+description = "the wrapper task: gradle-wrapper.properties, gradlew and gradlew.bat like gradle writes them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+raddle-option.workspace = true
+java-properties.workspace = true
+miette.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+url.workspace = true
+
+[lints]
+workspace = true

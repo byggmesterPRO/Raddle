@@ -18,6 +18,10 @@ clean - Deletes the build directory.
 jar - Assembles a jar archive containing the classes of the 'main' feature.
 testClasses - Assembles test classes.
 
+Build Setup tasks
+-----------------
+wrapper - Generates Gradle wrapper files.
+
 Documentation tasks
 -------------------
 javadoc - Generates Javadoc API documentation for the 'main' feature.

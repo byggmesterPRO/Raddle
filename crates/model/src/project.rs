@@ -80,7 +80,7 @@ impl Projects {
         self.status[id]
     }
 
-    fn parent(&self, id: ProjectId) -> Option<ProjectId> {
+    pub(crate) fn parent(&self, id: ProjectId) -> Option<ProjectId> {
         self.parent[id]
     }
 

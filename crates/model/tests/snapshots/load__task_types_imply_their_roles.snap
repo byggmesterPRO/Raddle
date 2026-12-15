@@ -13,3 +13,4 @@ description: "--- build.toml\n[tasks.clean]\ntype = \"Delete\"\ndelete = [\"out\
 :properties ("PropertyReportTask", "raddle.PropertyReportTask") None
 :run ("Exec", "raddle.Exec") None
 :tasks ("TaskReportTask", "raddle.TaskReportTask") None
+:wrapper ("Wrapper", "raddle.Wrapper") None

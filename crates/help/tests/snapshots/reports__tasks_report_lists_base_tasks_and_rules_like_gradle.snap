@@ -14,6 +14,10 @@ build - Assembles and tests this project.
 clean - Deletes the build directory.
 jar
 
+Build Setup tasks
+-----------------
+wrapper - Generates Gradle wrapper files.
+
 Help tasks
 ----------
 buildEnvironment - Displays all buildscript dependencies declared in root project 'demo'.

@@ -13,6 +13,7 @@ current: :lib
 :projects
 :properties
 :tasks
+:wrapper
 :lib:buildEnvironment
 :lib:check
 :lib:compile DependsOn=:lib:check DependsOn=:lib:util:check DependsOn=:lib:util:compile

@@ -1,4 +1,5 @@
-use raddle_model::{Argument, Builtin, TaskId, TaskOption};
+use raddle_model::{Argument, Builtin, Path, TaskId, TaskOption};
+use raddle_wrapper::{Misconfigured, Wrapper};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -30,6 +31,7 @@ pub enum Invocation<'a> {
     Tasks {
         all: bool,
     },
+    Wrapper(#[serde(borrow)] Wrapper<'a>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,6 +68,7 @@ impl Invocation<'_> {
             Builtin::Projects => Self::Projects,
             Builtin::Properties => Self::Properties { property: None },
             Builtin::Tasks => Self::Tasks { all: false },
+            Builtin::Wrapper => Self::Wrapper(Wrapper::DEFAULT),
         }
     }
 }
@@ -73,7 +76,7 @@ impl Invocation<'_> {
 pub fn invocation<'t>(
     builtin: Builtin,
     arguments: &[Argument<'t>],
-    selector: &Selector,
+    (selector, task): (&Selector, &Path),
 ) -> Result<Invocation<'t>, PlanError> {
     let value = |wanted: TaskOption| {
         arguments
@@ -108,5 +111,15 @@ pub fn invocation<'t>(
         Builtin::Tasks => Ok(Invocation::Tasks {
             all: value(TaskOption::All).is_some(),
         }),
+        Builtin::Wrapper => Wrapper::configure(arguments)
+            .map(Invocation::Wrapper)
+            .map_err(|misconfigured| match misconfigured {
+                Misconfigured::Option(option, cause) => PlanError::OptionValue {
+                    option,
+                    task: task.to_string(),
+                    cause,
+                },
+                Misconfigured::Version(error) => PlanError::Version(error),
+            }),
     }
 }

@@ -2458,6 +2458,7 @@ dependencies = [
  "raddle-rows",
  "raddle-testing",
  "raddle-text",
+ "raddle-wrapper",
  "regex",
  "rustc-hash",
  "serde",
@@ -2547,6 +2548,21 @@ dependencies = [
  "strum",
  "thiserror",
  "toml",
+]
+
+[[package]]
+name = "raddle-wrapper"
+version = "0.1.0"
+dependencies = [
+ "java-properties",
+ "miette",
+ "raddle-option",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "ureq",
+ "url",
 ]
 
 [[package]]

@@ -10,7 +10,7 @@ use typed_index_collections::TiVec;
 
 use super::{
     Action, Builtin, FilePattern, FileSource, JavaTool, Path, ProjectId, Properties, Scope, TaskId,
-    config::{ENABLED_SPEC, HELP_GROUP, ONLY_IF_SPEC},
+    config::{ENABLED_SPEC, ONLY_IF_SPEC},
     error::MissingValue,
     name::{Role, TaskProperty, TaskType},
 };
@@ -155,7 +155,7 @@ impl TaskSpec {
     pub(crate) fn builtin_spec(builtin: Builtin, project: impl fmt::Display, has_children: bool) -> Self {
         let named = (
             Some(builtin.description(project, has_children)),
-            Some(Cow::Borrowed(HELP_GROUP)),
+            Some(Cow::Borrowed(builtin.group())),
         );
         Self::generated(named, Some(Implementation::Builtin(builtin)), true)
     }

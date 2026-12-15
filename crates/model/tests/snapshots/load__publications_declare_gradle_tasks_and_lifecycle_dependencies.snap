@@ -48,6 +48,7 @@ current: :
 :cleanTasks
 :cleanTest
 :cleanTestClasses
+:cleanWrapper
 :compileJava
 :compileTestJava DependsOn=:compileJava DependsOn=:processResources
 :dependencies
@@ -76,3 +77,4 @@ current: :
 :tasks
 :test DependsOn=:classes DependsOn=:compileJava DependsOn=:compileTestJava DependsOn=:processResources DependsOn=:processTestResources DependsOn=:testClasses ShouldRunAfter=:jar
 :testClasses DependsOn=:compileTestJava DependsOn=:processTestResources
+:wrapper

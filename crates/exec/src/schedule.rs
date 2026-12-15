@@ -203,7 +203,7 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
                 self.readiness.settle(self.plan, node, Outcome::Failed.into());
                 return;
             }
-            Some(Ok(report)) => Some(report),
+            Some(Ok(report)) => Some(report).filter(|report| !report.is_empty()),
             None => None,
         };
         if matches!(work, Work::Builtin(_)) {

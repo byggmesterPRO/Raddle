@@ -13,5 +13,6 @@ current: :
 :projects
 :properties
 :tasks
+:wrapper
 
 error: Could not set unknown property 'delete' for task ':lifecycle' of type raddle.DefaultTask.

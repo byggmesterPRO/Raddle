@@ -1,0 +1,126 @@
+---
+source: crates/exec/tests/wrapper.rs
+description: "--- settings.toml\nname = \"demo\"\n--- build.toml\n--- gradle/wrapper/gradle-wrapper.jar\njar\n--- gradle/wrapper/gradle-wrapper.properties\ndistributionBase=project\ndistributionSha256Sum=abc\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.14-all.zip\nnetworkTimeout=5000\n"
+---
+$ wrapper
+--- gradle/wrapper/gradle-wrapper.properties
+distributionBase=PROJECT
+distributionPath=wrapper/dists
+distributionSha256Sum=abc
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.3-all.zip
+networkTimeout=5000
+retries=0
+retryBackOffMs=500
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+--- gradlew
+8656 bytes
+--- gradlew.bat
+4888 bytes
+$ wrapper --gradle-version 8.14.3 --no-validate-url
+Execution failed for task ':wrapper'.
+> gradle-wrapper.properties contains distributionSha256Sum property, but the wrapper configuration does not have one. Specify one in the wrapper task configuration or with the --gradle-distribution-sha256-sum task option. You can find checksums for all Gradle releases at https://gradle.org/release-checksums
+--- gradle/wrapper/gradle-wrapper.properties
+distributionBase=PROJECT
+distributionPath=wrapper/dists
+distributionSha256Sum=abc
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.3-all.zip
+networkTimeout=5000
+retries=0
+retryBackOffMs=500
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+--- gradlew
+8656 bytes
+--- gradlew.bat
+4888 bytes
+$ wrapper --gradle-version 8.14.3 --validate-url --no-validate-url --distribution-type BIN --gradle-distribution-sha256-sum d3f --retries 3
+--- gradle/wrapper/gradle-wrapper.properties
+distributionBase=PROJECT
+distributionPath=wrapper/dists
+distributionSha256Sum=d3f
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+networkTimeout=5000
+retries=3
+retryBackOffMs=500
+validateDistributionUrl=false
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+--- gradlew
+8656 bytes
+--- gradlew.bat
+4888 bytes
+$ wrapper --gradle-distribution-url file:///nowhere/gradle-1-bin.zip --validate-url
+Execution failed for task ':wrapper'.
+> Test of distribution url file:/nowhere/gradle-1-bin.zip failed. Please check the values set with --gradle-distribution-url and --gradle-version.
+--- gradle/wrapper/gradle-wrapper.properties
+distributionBase=PROJECT
+distributionPath=wrapper/dists
+distributionSha256Sum=d3f
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+networkTimeout=5000
+retries=3
+retryBackOffMs=500
+validateDistributionUrl=false
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+--- gradlew
+8656 bytes
+--- gradlew.bat
+4888 bytes
+$ wrapper --gradle-version nine
+Invalid version specified for argument '--gradle-version'
+> 'nine' is not a valid Gradle version string (examples: '9.0.0', '9.1.0-rc-1')
+--- gradle/wrapper/gradle-wrapper.properties
+distributionBase=PROJECT
+distributionPath=wrapper/dists
+distributionSha256Sum=d3f
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+networkTimeout=5000
+retries=3
+retryBackOffMs=500
+validateDistributionUrl=false
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+--- gradlew
+8656 bytes
+--- gradlew.bat
+4888 bytes
+$ wrapper --distribution-type zip
+Problem configuring option 'distribution-type' on task ':wrapper' from command line.
+> Cannot convert string value 'zip' to an enum value of type 'raddle.Wrapper$DistributionType' (valid case insensitive values: BIN, ALL)
+--- gradle/wrapper/gradle-wrapper.properties
+distributionBase=PROJECT
+distributionPath=wrapper/dists
+distributionSha256Sum=d3f
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+networkTimeout=5000
+retries=3
+retryBackOffMs=500
+validateDistributionUrl=false
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+--- gradlew
+8656 bytes
+--- gradlew.bat
+4888 bytes
+$ wrapper --network-timeout soon
+Problem configuring option 'network-timeout' on task ':wrapper' from command line.
+> Cannot convert value 'soon' to type Integer
+--- gradle/wrapper/gradle-wrapper.properties
+distributionBase=PROJECT
+distributionPath=wrapper/dists
+distributionSha256Sum=d3f
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+networkTimeout=5000
+retries=3
+retryBackOffMs=500
+validateDistributionUrl=false
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+--- gradlew
+8656 bytes
+--- gradlew.bat
+4888 bytes

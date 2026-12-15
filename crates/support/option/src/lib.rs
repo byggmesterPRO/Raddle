@@ -1,5 +1,4 @@
 use std::{
-    borrow::Cow,
     fmt,
     iter::{self, Peekable},
 };
@@ -8,9 +7,11 @@ use miette::Diagnostic;
 use strum::{EnumIter, IntoEnumIterator};
 use thiserror::Error;
 
+mod builtin;
 mod config;
 
-use config::{PREFIX, SHORT, VALUE};
+pub use builtin::{Builtin, builtins};
+use config::{DISTRIBUTION_TYPES, PREFIX, SHORT, VALUE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, EnumIter)]
 pub enum TaskOption {
@@ -19,11 +20,20 @@ pub enum TaskOption {
     Configuration,
     InsightConfiguration,
     Dependency,
+    DistributionType,
+    GradleDistributionSha256Sum,
+    GradleDistributionUrl,
+    GradleVersion,
+    NetworkTimeout,
+    NoValidateUrl,
     Property,
     Rerun,
+    Retries,
+    RetryBackOffMs,
     SinglePath,
     Task,
     Tests,
+    ValidateUrl,
 }
 
 impl fmt::Display for TaskOption {
@@ -33,17 +43,27 @@ impl fmt::Display for TaskOption {
 }
 
 impl TaskOption {
-    const fn name(self) -> &'static str {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
         match self {
             Self::All => "all",
             Self::AllVariants => "all-variants",
             Self::Configuration | Self::InsightConfiguration => "configuration",
             Self::Dependency => "dependency",
+            Self::DistributionType => "distribution-type",
+            Self::GradleDistributionSha256Sum => "gradle-distribution-sha256-sum",
+            Self::GradleDistributionUrl => "gradle-distribution-url",
+            Self::GradleVersion => "gradle-version",
+            Self::NetworkTimeout => "network-timeout",
+            Self::NoValidateUrl => "no-validate-url",
             Self::Property => "property",
             Self::Rerun => "rerun",
+            Self::Retries => "retries",
+            Self::RetryBackOffMs => "retry-back-off-ms",
             Self::SinglePath => "single-path",
             Self::Task => "task",
             Self::Tests => "tests",
+            Self::ValidateUrl => "validate-url",
         }
     }
 
@@ -54,26 +74,41 @@ impl TaskOption {
             Self::AllVariants => "Show all variants of each dependency",
             Self::Configuration => "The configuration to generate the report for.",
             Self::Dependency => "Shows the details of given dependency.",
+            Self::DistributionType => "The type of the Gradle distribution to be used by the wrapper.",
+            Self::GradleDistributionSha256Sum => "The SHA-256 hash sum of the gradle distribution.",
+            Self::GradleDistributionUrl => "The URL to download the Gradle distribution from.",
+            Self::GradleVersion => {
+                "The version of the Gradle distribution required by the wrapper. The following labels are allowed: latest, release-candidate, release-milestone, release-nightly, and nightly."
+            }
             Self::InsightConfiguration => "Looks for the dependency in given configuration.",
+            Self::NetworkTimeout => "Timeout in ms to use when the wrapper is performing network operations.",
+            Self::NoValidateUrl => "Disables option --validate-url.",
             Self::Property => "A specific property to output",
             Self::Rerun => "Causes the task to be re-run even if up-to-date.",
+            Self::Retries => "The number of download retries.",
+            Self::RetryBackOffMs => "The initial back off in milliseconds between retries (doubles on each failure).",
             Self::SinglePath => "Show at most one path to each dependency",
             Self::Task => "The task to show help for.",
             Self::Tests => {
                 "Sets test class or method name to be included (in addition to the test task filters), '*' is supported."
             }
+            Self::ValidateUrl => "Sets task to validate the configured distribution url.",
+        }
+    }
+
+    #[must_use]
+    pub const fn values(self) -> &'static [&'static str] {
+        if matches!(self, Self::DistributionType) {
+            DISTRIBUTION_TYPES
+        } else {
+            &[]
         }
     }
 
     const fn takes_value(self) -> bool {
-        matches!(
+        !matches!(
             self,
-            Self::Configuration
-                | Self::Dependency
-                | Self::InsightConfiguration
-                | Self::Property
-                | Self::Task
-                | Self::Tests
+            Self::All | Self::AllVariants | Self::NoValidateUrl | Self::Rerun | Self::SinglePath | Self::ValidateUrl
         )
     }
 }
@@ -190,101 +225,4 @@ fn argument<'t>(
         return Err(OptionError::Empty(option.name()));
     }
     Ok((option, Some(value)))
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, EnumIter)]
-pub enum Builtin {
-    BuildEnvironment,
-    Dependencies,
-    DependencyInsight,
-    Help,
-    Projects,
-    Properties,
-    Tasks,
-}
-
-impl Builtin {
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::BuildEnvironment => "buildEnvironment",
-            Self::Dependencies => "dependencies",
-            Self::DependencyInsight => "dependencyInsight",
-            Self::Help => "help",
-            Self::Projects => "projects",
-            Self::Properties => "properties",
-            Self::Tasks => "tasks",
-        }
-    }
-
-    #[must_use]
-    pub const fn options(self) -> &'static [TaskOption] {
-        match self {
-            Self::BuildEnvironment | Self::Projects => &[TaskOption::Rerun],
-            Self::Dependencies => &[TaskOption::Configuration, TaskOption::Rerun],
-            Self::DependencyInsight => &[
-                TaskOption::AllVariants,
-                TaskOption::InsightConfiguration,
-                TaskOption::Dependency,
-                TaskOption::Rerun,
-                TaskOption::SinglePath,
-            ],
-            Self::Help => &[TaskOption::Task, TaskOption::Rerun],
-            Self::Properties => &[TaskOption::Property, TaskOption::Rerun],
-            Self::Tasks => &[TaskOption::All, TaskOption::Rerun],
-        }
-    }
-
-    #[must_use]
-    pub const fn caching_disabled(self) -> &'static str {
-        match self {
-            Self::BuildEnvironment | Self::DependencyInsight | Self::Help => {
-                "Produces only non-cacheable console output"
-            }
-            Self::Dependencies | Self::Projects | Self::Properties | Self::Tasks => "Not worth caching",
-        }
-    }
-
-    #[must_use]
-    pub const fn untracked(self) -> Option<&'static str> {
-        match self {
-            Self::Dependencies | Self::Projects | Self::Properties | Self::Tasks => {
-                Some("Uses the whole project state as an input")
-            }
-            Self::BuildEnvironment | Self::DependencyInsight | Self::Help => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn type_name(self) -> (&'static str, &'static str) {
-        match self {
-            Self::BuildEnvironment => ("BuildEnvironmentReportTask", "raddle.BuildEnvironmentReportTask"),
-            Self::Dependencies => ("DependencyReportTask", "raddle.DependencyReportTask"),
-            Self::DependencyInsight => ("DependencyInsightReportTask", "raddle.DependencyInsightReportTask"),
-            Self::Help => ("Help", "raddle.Help"),
-            Self::Projects => ("ProjectReportTask", "raddle.ProjectReportTask"),
-            Self::Properties => ("PropertyReportTask", "raddle.PropertyReportTask"),
-            Self::Tasks => ("TaskReportTask", "raddle.TaskReportTask"),
-        }
-    }
-
-    #[must_use]
-    pub fn description(self, project: impl fmt::Display, has_children: bool) -> Cow<'static, str> {
-        match (self, has_children) {
-            (Self::BuildEnvironment, _) => {
-                Cow::Owned(format!("Displays all buildscript dependencies declared in {project}."))
-            }
-            (Self::Dependencies, _) => Cow::Owned(format!("Displays all dependencies declared in {project}.")),
-            (Self::DependencyInsight, _) => {
-                Cow::Owned(format!("Displays the insight into a specific dependency in {project}."))
-            }
-            (Self::Help, _) => Cow::Borrowed("Displays a help message."),
-            (Self::Projects, _) => Cow::Owned(format!("Displays the sub-projects of {project}.")),
-            (Self::Properties, _) => Cow::Owned(format!("Displays the properties of {project}.")),
-            (Self::Tasks, false) => Cow::Owned(format!("Displays the tasks runnable from {project}.")),
-            (Self::Tasks, true) => Cow::Owned(format!(
-                "Displays the tasks runnable from {project} (some of the displayed tasks may belong to subprojects)."
-            )),
-        }
-    }
 }
