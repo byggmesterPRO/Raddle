@@ -173,3 +173,5 @@ pub(crate) const PLATFORM_DEPENDENCIES: &str = "Adding dependencies to platforms
 pub(crate) const JAVA_PLATFORM_EXTENSION: &str = "java-platform";
 pub(crate) const PLATFORM_RUNTIME: &str = "runtime";
 pub(crate) const SIGNING_EXTENSION: &str = "signing";
+pub(crate) const UNDERSTOOD_STRUCTURES: &str =
+    "Task is untracked because: Gradle doesn't understand the data structures";
