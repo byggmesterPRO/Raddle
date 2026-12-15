@@ -2364,6 +2364,7 @@ dependencies = [
  "raddle-testing",
  "raddle-testing-jvm",
  "raddle-text",
+ "raddle-wrapper",
  "rand 0.8.8",
  "rustc-hash",
  "serde",
@@ -2471,6 +2472,7 @@ dependencies = [
  "raddle-rows",
  "raddle-testing",
  "raddle-text",
+ "raddle-wrapper",
  "regex",
  "rustc-hash",
  "serde",
@@ -2579,6 +2581,22 @@ dependencies = [
  "raddle-testing",
  "strum",
  "thiserror",
+]
+
+[[package]]
+name = "raddle-wrapper"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "java-properties",
+ "miette",
+ "raddle-option",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "ureq",
+ "url",
 ]
 
 [[package]]

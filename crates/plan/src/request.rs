@@ -74,8 +74,10 @@ impl<'t> Requested<'t> {
                 .all_equal_value()
                 .ok()
                 .flatten();
-            if let Some(builtin) = builtin {
-                let invocation = invocation(builtin, &arguments, selector)?;
+            if let Some(builtin) = builtin
+                && let Some(&first) = selected.first()
+            {
+                let invocation = invocation(builtin, &arguments, (selector, tasks.path(first)))?;
                 if let Invocation::Dependencies {
                     configuration: Some(name),
                 }

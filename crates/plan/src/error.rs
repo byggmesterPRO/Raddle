@@ -1,6 +1,7 @@
 use derive_more::Display;
 use miette::Diagnostic;
-use raddle_model::OptionError;
+use raddle_model::{OptionError, TaskOption};
+use raddle_wrapper::{Conversion, VersionError};
 use thiserror::Error;
 
 use super::config::EXAMPLE_PATHS;
@@ -53,4 +54,15 @@ pub enum PlanError {
         #[source]
         cause: OptionError,
     },
+    #[error("Problem configuring option '{option}' on task '{task}' from command line.")]
+    #[diagnostic(code(raddle::task_option_value))]
+    OptionValue {
+        option: TaskOption,
+        task: String,
+        #[source]
+        cause: Conversion,
+    },
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Version(VersionError),
 }

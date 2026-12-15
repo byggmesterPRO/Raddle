@@ -22,6 +22,10 @@ clean - Deletes the build directory.
 jar - Assembles a jar archive containing the classes of the 'main' feature.
 testClasses - Assembles test classes.
 
+Build Setup tasks
+-----------------
+wrapper - Generates Gradle wrapper files.
+
 Distribution tasks
 ------------------
 assembleDist - Assembles the main distributions

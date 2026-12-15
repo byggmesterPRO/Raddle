@@ -15,7 +15,7 @@ use super::{
     Listener, Options, Outcome, Summary, action,
     config::{RECYCLED, TICK},
     console::{self, Console},
-    error::{ActionError, Invalid, Predicate, Stalled, TaskFailure},
+    error::{Invalid, Predicate, Stalled, TaskFailure},
     history::{Entry, Files, Tasks},
     job::{Chunk, Done, Job, Message, Shared},
     readiness::Readiness,
@@ -189,12 +189,12 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
         let report = match self
             .plan
             .invocation(node)
-            .map(|invocation| raddle_help::run(self.build, tasks.project(task), invocation))
+            .map(|invocation| action::builtin(self.build, tasks.project(task), invocation))
         {
-            Some(Err(message)) => {
+            Some(Err(cause)) => {
                 self.summary.fail(TaskFailure {
                     task: tasks.path(task),
-                    cause: ActionError::Report(message),
+                    cause,
                 });
                 self.aborted = !self.options.keep_going;
                 self.summary.count(Outcome::Failed);
@@ -203,7 +203,7 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
                 self.readiness.settle(self.plan, node, Outcome::Failed.into());
                 return;
             }
-            Some(Ok(report)) => Some(report),
+            Some(Ok(report)) => report,
             None => None,
         };
         if matches!(work, Work::Builtin(_)) {

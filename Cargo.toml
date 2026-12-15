@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/cli", "crates/configuration-cache", "crates/copy", "crates/deps", "crates/exec", "crates/help", "crates/model", "crates/plan", "crates/publish", "crates/script", "crates/testing", "crates/tooling", "crates/jvm/*", "crates/support/*"]
+members = ["crates/cli", "crates/configuration-cache", "crates/copy", "crates/deps", "crates/exec", "crates/help", "crates/model", "crates/plan", "crates/publish", "crates/script", "crates/testing", "crates/tooling", "crates/wrapper", "crates/jvm/*", "crates/support/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -27,6 +27,7 @@ raddle-copy = { path = "crates/copy" }
 raddle-console = { path = "crates/support/console" }
 raddle-testing-jvm = { path = "crates/jvm/testing" }
 raddle-configuration-cache = { path = "crates/configuration-cache" }
+raddle-wrapper = { path = "crates/wrapper" }
 blake3 = "1.8"
 bumpalo = { version = "3.20", features = ["collections", "std"] }
 clap = { version = "4.6", features = ["derive", "env"] }

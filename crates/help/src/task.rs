@@ -4,7 +4,7 @@ use raddle_model::{Build, TaskId, TaskSpec};
 use raddle_plan::TaskHelp;
 use smallvec::SmallVec;
 
-use super::config::{INDENT, TYPE_SEPARATOR};
+use super::config::{AVAILABLE_VALUES, INDENT, OPTION_INDENTS, OPTION_PREFIX, TYPE_SEPARATOR};
 
 pub fn help(out: &mut impl Write, build: &Build, help: &TaskHelp) -> fmt::Result {
     let tasks = build.tasks();
@@ -46,7 +46,19 @@ fn options(out: &mut impl Write, spec: &TaskSpec) -> fmt::Result {
     }
     options.iter().enumerate().try_for_each(|(index, option)| {
         let gap = if index > 0 { "\n" } else { "" };
-        writeln!(out, "{gap}{INDENT}--{option}{INDENT}{}", option.description())
+        writeln!(
+            out,
+            "{gap}{INDENT}{OPTION_PREFIX}{option}{INDENT}{}",
+            option.description()
+        )?;
+        let offset = OPTION_INDENTS * INDENT.len() + OPTION_PREFIX.len() + option.name().len();
+        let values = option.values();
+        if !values.is_empty() {
+            writeln!(out, "{:offset$}{AVAILABLE_VALUES}", "")?;
+        }
+        values
+            .iter()
+            .try_for_each(|value| writeln!(out, "{:offset$}{INDENT}{value}", ""))
     })
 }
 

@@ -1,0 +1,37 @@
+---
+source: crates/exec/tests/wrapper.rs
+description: "--- settings.toml\nname = \"demo\"\ninclude = [\"lib\"]\n--- build.toml\n--- lib/build.toml\n"
+---
+$ wrapper
+Execution failed for task ':wrapper'.
+> Cannot locate wrapper JAR resource.
+--- gradle/wrapper/gradle-wrapper.properties
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-10.0.0-bin.zip
+networkTimeout=10000
+retries=0
+retryBackOffMs=500
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+--- gradlew
+missing
+--- gradlew.bat
+missing
+$ lib:wrapper
+Cannot locate tasks that match 'lib:wrapper' as task 'wrapper' not found in project ':lib'.
+--- gradle/wrapper/gradle-wrapper.properties
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-10.0.0-bin.zip
+networkTimeout=10000
+retries=0
+retryBackOffMs=500
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+--- gradlew
+missing
+--- gradlew.bat
+missing

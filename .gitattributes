@@ -1,0 +1,2 @@
+crates/wrapper/src/gradlew -text
+crates/wrapper/src/gradlew.bat -text

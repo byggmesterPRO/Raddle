@@ -11,6 +11,7 @@ project demo at : (Some("The demo build.")) in <dir>/demo building into <dir>/de
   task :projects named projects in group Some("help"), public true, Some("Displays the sub-projects of root project 'demo'.")
   task :properties named properties in group Some("help"), public true, Some("Displays the properties of root project 'demo'.")
   task :tasks named tasks in group Some("help"), public true, Some("Displays the tasks runnable from root project 'demo' (some of the displayed tasks may belong to subprojects).")
+  task :wrapper named wrapper in group Some("Build Setup"), public true, Some("Generates Gradle wrapper files.")
     project app at :app (Some("The app.")) in <dir>/demo/app building into <dir>/demo/app/build, parent Some("demo")
       task :app:buildEnvironment named buildEnvironment in group Some("help"), public true, Some("Displays all buildscript dependencies declared in project ':app'.")
       task :app:copy named copy in group Some("build"), public true, Some("Copies the sources.")

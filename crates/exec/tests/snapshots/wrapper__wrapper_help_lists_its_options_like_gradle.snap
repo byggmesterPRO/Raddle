@@ -1,0 +1,41 @@
+---
+source: crates/exec/tests/wrapper.rs
+description: "--- settings.toml\nname = \"demo\"\ninclude = [\"lib\"]\n--- build.toml\n--- lib/build.toml\n"
+---
+Detailed task information for wrapper
+
+     Path
+     :wrapper
+
+     Type
+     Wrapper (raddle.Wrapper)
+
+Options
+     --distribution-type     The type of the Gradle distribution to be used by the wrapper.
+                             Available values are:
+                                  ALL
+                                  BIN
+
+     --gradle-distribution-sha256-sum     The SHA-256 hash sum of the gradle distribution.
+
+     --gradle-distribution-url     The URL to download the Gradle distribution from.
+
+     --gradle-version     The version of the Gradle distribution required by the wrapper. The following labels are allowed: latest, release-candidate, release-milestone, release-nightly, and nightly.
+
+     --network-timeout     Timeout in ms to use when the wrapper is performing network operations.
+
+     --rerun     Causes the task to be re-run even if up-to-date.
+
+     --retries     The number of download retries.
+
+     --retry-back-off-ms     The initial back off in milliseconds between retries (doubles on each failure).
+
+     --validate-url     Sets task to validate the configured distribution url.
+
+     --no-validate-url     Disables option --validate-url.
+
+     Description
+     Generates Gradle wrapper files.
+
+     Group
+     Build Setup

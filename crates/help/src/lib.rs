@@ -60,6 +60,7 @@ pub fn run(build: &Build, project: ProjectId, invocation: &Invocation) -> Result
             properties::report(&mut out, build, project, *property).map_err(Problem::from)
         }
         Invocation::Tasks { all } => tasks::report(&mut out, build, project, *all).map_err(Problem::from),
+        Invocation::Wrapper(_) => Ok(()),
     };
     match written {
         Ok(()) => Ok(out),

@@ -16,6 +16,7 @@ current: :
 :projects
 :properties
 :tasks
+:wrapper
 :build-tools:buildEnvironment
 :build-tools:dependencies
 :build-tools:dependencyInsight
@@ -25,6 +26,7 @@ current: :
 :build-tools:projects
 :build-tools:properties
 :build-tools:tasks
+:build-tools:wrapper
 :lib:buildEnvironment
 :lib:check DependsOn=:lib:core:check DependsOn=:lib:core:jar
 :lib:dependencies
@@ -33,6 +35,7 @@ current: :
 :lib:projects
 :lib:properties
 :lib:tasks
+:lib:wrapper
 :web:buildEnvironment
 :web:dependencies
 :web:dependencyInsight

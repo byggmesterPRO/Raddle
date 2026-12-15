@@ -17,6 +17,7 @@ current: :
 :projects
 :properties
 :tasks
+:wrapper
 :zeta
 :a:buildEnvironment
 :a:dependencies

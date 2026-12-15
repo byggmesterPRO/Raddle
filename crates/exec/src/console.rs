@@ -100,8 +100,9 @@ pub fn untracked<'r>(task: &'r Path, work: Work<'_>, enabled: bool) -> Option<im
     match work {
         Work::Lifecycle => Some(Either::Left(Log::Skipping(task, Skip::NoActions))),
         Work::Builtin(builtin) => Some(Either::Right(fmt::from_fn(move |f| {
-            let uncached = caching(task, enabled, Some(builtin.caching_disabled()), false);
-            let changes = Changes::from(builtin.untracked().map_or(Change::NoOutputs, Change::Untracked));
+            let (disabled, untracked) = builtin.uncached();
+            let uncached = caching(task, enabled, Some(disabled), false);
+            let changes = Changes::from(untracked.map_or(Change::NoOutputs, Change::Untracked));
             write!(f, "{}", uncached.map_or(Either::Left(""), Either::Right))?;
             write!(f, "{}", stale(task, &changes))
         }))),

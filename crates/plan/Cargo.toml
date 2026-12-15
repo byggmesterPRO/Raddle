@@ -10,6 +10,7 @@ license.workspace = true
 raddle-rows.workspace = true
 raddle-model.workspace = true
 raddle-text.workspace = true
+raddle-wrapper.workspace = true
 derive_more.workspace = true
 enum-map.workspace = true
 fixedbitset = { workspace = true, features = ["serde"] }

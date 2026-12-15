@@ -1,15 +1,11 @@
-use std::{
-    borrow::Cow,
-    collections::{BTreeMap, btree_map::Entry},
-    mem,
-};
+use std::{borrow::Cow, collections::BTreeMap, mem};
 
 use enum_map::EnumMap;
 use itertools::Itertools;
 use raddle_rows::Rows;
-use strum::IntoEnumIterator;
 use typed_index_collections::{TiSlice, TiVec};
 
+mod builtin;
 mod context;
 mod lifecycle;
 mod publishing;
@@ -240,15 +236,8 @@ fn declare_project(
         .into_iter()
         .map(|(name, task)| (Cow::Owned(name.into_string()), (Draft::File, Some(task))))
         .collect::<BTreeMap<_, Slot>>();
-    Builtin::iter().try_for_each(|builtin| match declared.entry(Cow::Borrowed(builtin.name())) {
-        Entry::Occupied(_) => Err(LoadError::from(LoadErrorKind::DuplicateTask(Cow::Borrowed(
-            builtin.name(),
-        )))),
-        Entry::Vacant(slot) => {
-            slot.insert((Draft::Builtin(builtin), None));
-            Ok(())
-        }
-    })?;
+    let build_root = projects.find(project, Path::ROOT).is_ok_and(|root| root == project);
+    builtin::declare(&mut declared, build_root)?;
     publishing::declare(&mut declared, (publications, project), plugins)?;
     let declared = declared.into_iter().collect::<Vec<_>>();
     let rules = if plugins.iter().any(|plugin| plugin.applies(Convention::CleanRule)) {
