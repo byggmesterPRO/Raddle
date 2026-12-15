@@ -167,7 +167,8 @@ impl TypedProperties {
             | TaskType::PublishToMavenRepository
             | TaskType::PublishToMavenLocal
             | TaskType::GenerateIvyDescriptor
-            | TaskType::PublishToIvyRepository => None,
+            | TaskType::PublishToIvyRepository
+            | TaskType::Sign => None,
             TaskType::Exec => Some(command.map_or_else(
                 || missing(TaskProperty::Command),
                 |command| action(Action::Exec(command)),

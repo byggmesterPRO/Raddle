@@ -12,6 +12,10 @@ use super::config::{
 pub enum PublishError {
     #[error(transparent)]
     Generate(#[from] Failure),
+    #[error("Cannot perform signing task '{0}' because it has no configured signatory")]
+    Signatory(String),
+    #[error("{0}")]
+    Key(String),
     #[error("Failed to publish publication '{publication}' to repository '{repository}'")]
     Publish {
         publication: String,

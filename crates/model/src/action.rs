@@ -8,8 +8,8 @@ use raddle_copy::{Contents, Kind};
 use serde::Deserialize;
 
 use super::{
-    Compile, FilePattern, FileSource, Javadoc, Launch, StartScripts, TaskId, Test, name::TaskType,
-    publishing::PublishingAction,
+    Compile, FilePattern, FileSource, Javadoc, Launch, StartScripts, TaskId, Test, config::UNDERSTOOD_STRUCTURES,
+    name::TaskType, publishing::PublishingAction,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -160,9 +160,7 @@ impl Action {
             TaskType::Exec | TaskType::JavaExec => "Gradle would require more information to cache this task",
             TaskType::Delete => "Deletion cannot be cached",
             TaskType::GenerateModuleMetadata => "Not made cacheable, yet",
-            TaskType::GenerateIvyDescriptor => {
-                "Task is untracked because: Gradle doesn't understand the data structures"
-            }
+            TaskType::GenerateIvyDescriptor => UNDERSTOOD_STRUCTURES,
             TaskType::Copy
             | TaskType::Sync
             | TaskType::Zip
@@ -172,7 +170,8 @@ impl Action {
             | TaskType::GenerateMavenPom
             | TaskType::PublishToMavenRepository
             | TaskType::PublishToMavenLocal
-            | TaskType::PublishToIvyRepository => "Not worth caching",
+            | TaskType::PublishToIvyRepository
+            | TaskType::Sign => "Not worth caching",
         }
     }
 
@@ -251,7 +250,7 @@ impl Hash for Action {
                 [test.classes(), test.classpath()]
                     .iter()
                     .for_each(|files| sources(state, files));
-                (test.includes(), test.excludes(), test.ignores_failures()).hash(state);
+                (test.filter(), test.framework(), test.ignores_failures()).hash(state);
             }
         }
     }

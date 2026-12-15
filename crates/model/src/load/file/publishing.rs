@@ -28,6 +28,34 @@ pub struct PublishingFile {
     publications: BTreeMap<String, PublicationFile>,
     #[serde(default)]
     repositories: Vec<RepositoryFile>,
+    #[serde(skip)]
+    signing: Option<SigningFile>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SigningFile {
+    #[serde(default)]
+    sign: Vec<String>,
+    required: Option<bool>,
+}
+
+impl SigningFile {
+    fn signs(&self, publication: &str) -> Option<bool> {
+        self.sign
+            .iter()
+            .any(|name| name == publication)
+            .then(|| self.required.unwrap_or(true))
+    }
+}
+
+impl PublishingFile {
+    pub fn signed(self, signing: SigningFile) -> Self {
+        Self {
+            signing: Some(signing),
+            ..self
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -108,10 +136,15 @@ pub fn publications(
         let Some(PublishingFile {
             publications: declared,
             repositories: targets,
+            signing,
         }) = file
         else {
             return Ok(());
         };
+        let signed = signing.iter().flat_map(|signing| &signing.sign);
+        if let Some(unknown) = signed.into_iter().find(|name| !declared.contains_key(*name)) {
+            return Err(LoadErrorKind::UnknownPublication(unknown.to_owned()).into());
+        }
         let applies = |convention| plugins[project].iter().any(|plugin| plugin.applies(convention));
         let typed = |kind| applies(Convention::publications(kind));
         declared.into_iter().try_for_each(|(name, file)| {
@@ -129,7 +162,8 @@ pub fn publications(
                 return Err(LoadError::from(LoadErrorKind::PublicationName(name)));
             }
             let identity = identity((properties, &modules[project]), project, overrides);
-            publications.push(Publication::new((project, name, kind), from, identity));
+            let signed = signing.as_ref().and_then(|signing| signing.signs(&name));
+            publications.push(Publication::new((project, name, kind), (from, signed), identity));
             Ok(())
         })?;
         let mut names = Vec::new();

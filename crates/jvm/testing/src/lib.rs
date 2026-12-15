@@ -3,7 +3,8 @@ mod detect;
 mod error;
 mod events;
 mod filter;
-mod html;
+mod framework;
+mod report;
 mod results;
 mod xml;
 
@@ -16,30 +17,44 @@ use std::{
 };
 
 use config::{
-    CLASS_OPTION, INDEX_FILE, LAUNCHER, METHODS_OPTION, REPORT_PREFIX, REPORTS_OPTION, SAFE_REPLACEMENT, STALE_PREFIX,
-    UNSAFE_CHARACTERS, XML_EXTENSION,
+    CLASS_OPTION, ENGINE_OPTION, EXCLUDE_TAG_OPTION, INCLUDE_TAG_OPTION, INDEX_FILE, LAUNCHER, METHODS_OPTION,
+    REPORT_PREFIX, REPORTS_OPTION, SAFE_REPLACEMENT, STALE_PREFIX, UNSAFE_CHARACTERS, XML_EXTENSION,
 };
 
 pub use error::{Launcher, TestError, Unavailable};
 pub use events::{failures, summary};
 pub use filter::Filter;
+pub use framework::Framework;
 pub use results::{Launched, Results};
 
 pub fn launcher(
     dirs: &[PathBuf],
-    filter: Filter<'_>,
+    (filter, (framework, includes, excludes)): (Filter<'_>, (Framework, &[String], &[String])),
     reports: &Path,
     mut argument: impl FnMut(fmt::Arguments<'_>) -> io::Result<()>,
 ) -> io::Result<usize> {
     LAUNCHER.iter().try_for_each(|word| argument(format_args!("{word}")))?;
     argument(format_args!("{REPORTS_OPTION}{}", reports.display()))?;
+    if let Some(engine) = framework.engine() {
+        argument(format_args!("{ENGINE_OPTION}{engine}"))?;
+    }
+    includes
+        .iter()
+        .try_for_each(|tag| argument(format_args!("{INCLUDE_TAG_OPTION}{tag}")))?;
+    excludes
+        .iter()
+        .try_for_each(|tag| argument(format_args!("{EXCLUDE_TAG_OPTION}{tag}")))?;
     if let Some(methods) = filter.methods() {
         argument(format_args!("{METHODS_OPTION}{methods}"))?;
     }
     detect::classes(dirs, filter, |class| argument(format_args!("{CLASS_OPTION}{class}")))
 }
 
-pub fn write(results: &Results<'_>, (junit, html): (&Path, &Path), started: SystemTime) -> Result<(), TestError> {
+pub fn write(
+    results: &Results<'_>,
+    (junit, html): (&Path, &Path),
+    (started, task): (SystemTime, &dyn fmt::Display),
+) -> Result<(), TestError> {
     fs::create_dir_all(junit).map_err(|source| TestError::Write {
         path: junit.to_path_buf(),
         source,
@@ -69,8 +84,10 @@ pub fn write(results: &Results<'_>, (junit, html): (&Path, &Path), started: Syst
             source,
         })
     })?;
-    let index = html.join(INDEX_FILE);
-    file(&index, |out| html::index(out, results)).map_err(|source| TestError::Write { path: index, source })
+    report::write(html, results, task, started).map_err(|source| TestError::Write {
+        path: html.join(INDEX_FILE),
+        source,
+    })
 }
 
 pub fn verdict(

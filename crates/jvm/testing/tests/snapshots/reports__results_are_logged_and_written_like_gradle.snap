@@ -1,5 +1,5 @@
 ---
-source: crates/testing-jvm/tests/reports.rs
+source: crates/jvm/testing/tests/reports.rs
 description: "--- reports/TEST-junit-jupiter.xml\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"JUnit Jupiter\" tests=\"5\" skipped=\"1\" failures=\"1\" errors=\"1\" time=\"1.234\" hostname=\"fixture-host\" timestamp=\"2026-01-01T00:00:00\">\n<properties>\n<property name=\"java.version\" value=\"21\"/>\n</properties>\n<testcase name=\"adds()\" classname=\"app.CalculatorTest\" time=\"0.012\">\n<system-out><![CDATA[\nunique-id: [engine:junit-jupiter]/[class:app.CalculatorTest]/[method:adds()]\ndisplay-name: adds()\n]]></system-out>\n<system-out><![CDATA[\n\n]]></system-out>\n<system-out><![CDATA[\nadding <1> & ]]]]><![CDATA[> done\n]]></system-out>\n<system-err><![CDATA[\nwarned\n]]></system-err>\n</testcase>\n<testcase name=\"divides()\" classname=\"app.CalculatorTest\" time=\"1.2\">\n<error message=\"broken &quot;badly&quot;\" type=\"java.lang.IllegalStateException\"><![CDATA[java.lang.IllegalStateException: broken \"badly\"\n\tat app//app.Helper.fail(Helper.java:5)\n\tat app//app.CalculatorTest.divides(CalculatorTest.java:12)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\nCaused by: java.lang.RuntimeException: root\n\tat app//app.Helper.root(Helper.java:9)\n\t... 2 more\nCaused by: java.lang.Error\n\tat java.base/java.lang.Thread.run(Unknown Source)\n]]></error>\n<system-out><![CDATA[\nunique-id: [engine:junit-jupiter]/[class:app.CalculatorTest]/[method:divides()]\ndisplay-name: divides()\n]]></system-out>\n</testcase>\n<testcase name=\"skipped()\" classname=\"app.CalculatorTest\" time=\"0\">\n<skipped><![CDATA[void app.CalculatorTest.skipped() is @Disabled]]></skipped>\n<system-out><![CDATA[\nunique-id: [engine:junit-jupiter]/[class:app.CalculatorTest]/[method:skipped()]\ndisplay-name: skipped()\n]]></system-out>\n</testcase>\n<testcase name=\"nested()\" classname=\"app.CalculatorTest$Inner\" time=\"0.001\">\n<failure message=\"expected: &lt;1&gt; but was: &lt;2&gt;\" type=\"org.opentest4j.AssertionFailedError\"><![CDATA[org.opentest4j.AssertionFailedError: expected: <1> but was: <2>\n\tat app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:151)\n\tat app//app.CalculatorTest$Inner$1.run(CalculatorTest.java:30)\n\tat app//app.CalculatorTest$Inner.nested(CalculatorTest.java:28)\n]]></failure>\n<system-out><![CDATA[\nunique-id: [engine:junit-jupiter]/[class:app.CalculatorTest]/[nested-class:Inner]/[method:nested()]\ndisplay-name: nested()\n]]></system-out>\n</testcase>\n<testcase name=\"works()\" classname=\"other.SlowTest\" time=\"2.5\">\n<system-out><![CDATA[\nunique-id: [engine:junit-jupiter]/[class:other.SlowTest]/[method:works()]\ndisplay-name: works()\n]]></system-out>\n</testcase>\n</testsuite>\n"
 ---
 
@@ -52,69 +52,1208 @@ Caused by: java.lang.Error
   <system-err><![CDATA[]]></system-err>
 </testsuite>
 
+--- app.CalculatorTest$Inner/index.html
 <!DOCTYPE html>
 <html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
-<title>Test results - Test Summary</title>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - app.CalculatorTest$Inner</title>
+<link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="../css/style.css" rel="stylesheet" type="text/css"/>
+<script src="../js/report.js" type="text/javascript"></script>
 </head>
 <body>
 <div id="content">
-<h1>Test Summary</h1>
-<div id="summary">
+<div class="breadcrumbs">
+<a class="breadcrumb" href="../index.html">all</a> &gt; 
+<span class="breadcrumb">app.CalculatorTest$Inner</span>
+</div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="failureGroup" href="#">Gradle Test Run :test</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Gradle Test Run :test</h2>
+<h1>Inner</h1>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">summary</a>
+</li>
+</ul>
+<div class="tab">
+<h2>summary</h2>
+<div>
+<div class="summary">
 <table>
 <tr>
-<td><div class="infoBox" id="tests"><div class="counter">5</div><p>tests</p></div></td>
-<td><div class="infoBox" id="failures"><div class="counter">2</div><p>failures</p></div></td>
-<td><div class="infoBox" id="skipped"><div class="counter">1</div><p>skipped</p></div></td>
-<td><div class="infoBox" id="duration"><div class="counter">3.713s</div><p>duration</p></div></td>
-<td><div class="infoBox failures" id="successRate"><div class="percent">50%</div><p>successful</p></div></td>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">0</div>
+<p>skipped</p>
+</div>
+</td>
+<td>
+<div class="infoBox duration">
+<div class="counter">0.001s</div>
+<p>duration</p>
+</div>
+</td>
 </tr>
 </table>
 </div>
-<h2>Classes</h2>
-<table>
+</td>
+<td>
+<div class="infoBox failures successRate">
+<div class="percent">0%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">Failed</a>
+</li>
+<li>
+<a class="" href="#">All</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Failed</h2>
+<table class="test-results sortable">
 <thead>
 <tr>
-<th>Class</th>
-<th>Tests</th>
-<th>Failures</th>
-<th>Skipped</th>
-<th>Duration</th>
+<th>Child</th>
+<th hidden="">Name</th>
+<th data-sort-default="desc">Tests</th>
+<th data-sort-default="desc">Failures</th>
+<th data-sort-default="desc">Skipped</th>
+<th data-sort-default="desc">Duration</th>
 <th>Success rate</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="failures">app.CalculatorTest</td>
-<td>3</td>
-<td>1</td>
-<td>1</td>
-<td>1.212s</td>
-<td class="failures">50%</td>
-</tr>
-<tr>
-<td class="failures">app.CalculatorTest$Inner</td>
+<td class="failures">
+<a href="nested().html">nested()</a>
+</td>
+<td class="path" hidden="">nested()</td>
 <td>1</td>
 <td>1</td>
 <td>0</td>
-<td>0.001s</td>
-<td class="failures">0%</td>
-</tr>
-<tr>
-<td class="success">other.SlowTest</td>
-<td>1</td>
-<td>0</td>
-<td>0</td>
-<td>2.5s</td>
-<td class="success">100%</td>
+<td data-sort-value="1">0.001s</td>
+<td class="failures" data-sort-value="0">0%</td>
 </tr>
 </tbody>
 </table>
 </div>
+<div class="tab">
+<h2>All</h2>
+<table class="test-results sortable">
+<thead>
+<tr>
+<th>Child</th>
+<th hidden="">Name</th>
+<th data-sort-default="desc">Tests</th>
+<th data-sort-default="desc">Failures</th>
+<th data-sort-default="desc">Skipped</th>
+<th data-sort-default="desc">Duration</th>
+<th>Success rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="failures">
+<a href="nested().html">nested()</a>
+</td>
+<td class="path" hidden="">nested()</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td data-sort-value="1">0.001s</td>
+<td class="failures" data-sort-value="0">0%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="https://www.gradle.org">Raddle 0.1.0</a> at Jan 1, 1970, 12:00:00 AM</p>
+</div>
+</div>
 </body>
 </html>
 
+--- app.CalculatorTest$Inner/nested().html
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - nested()</title>
+<link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="../css/style.css" rel="stylesheet" type="text/css"/>
+<script src="../js/report.js" type="text/javascript"></script>
+</head>
+<body>
+<div id="content">
+<div class="breadcrumbs">
+<a class="breadcrumb" href="../index.html">all</a> &gt; 
+<a class="breadcrumb" href="index.html">app.CalculatorTest$Inner</a> &gt; 
+<span class="breadcrumb">nested()</span>
+</div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="failureGroup" href="#">Gradle Test Run :test</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Gradle Test Run :test</h2>
+<h1>nested()</h1>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">summary</a>
+</li>
+</ul>
+<div class="tab">
+<h2>summary</h2>
+<div>
+<div class="summary">
+<table>
+<tr>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">0</div>
+<p>skipped</p>
+</div>
+</td>
+<td>
+<div class="infoBox duration">
+<div class="counter">0.001s</div>
+<p>duration</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+<td>
+<div class="infoBox failures successRate">
+<div class="percent">0%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="result-details">
+<h3>Failure details</h3>
+<span class="code">
+<div class="clipboard-copy-btn-container">
+<button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-failure-nested()">Copy</button>
+</div>
+<pre id="root-0-test-failure-nested()">org.opentest4j.AssertionFailedError: expected: &lt;1&gt; but was: &lt;2&gt;
+	at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:151)
+	at app//app.CalculatorTest$Inner$1.run(CalculatorTest.java:30)
+	at app//app.CalculatorTest$Inner.nested(CalculatorTest.java:28)
+</pre>
+</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="https://www.gradle.org">Raddle 0.1.0</a> at Jan 1, 1970, 12:00:00 AM</p>
+</div>
+</div>
+</body>
+</html>
+
+--- app.CalculatorTest/adds().html
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - adds()</title>
+<link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="../css/style.css" rel="stylesheet" type="text/css"/>
+<script src="../js/report.js" type="text/javascript"></script>
+</head>
+<body>
+<div id="content">
+<div class="breadcrumbs">
+<a class="breadcrumb" href="../index.html">all</a> &gt; 
+<a class="breadcrumb" href="index.html">app.CalculatorTest</a> &gt; 
+<span class="breadcrumb">adds()</span>
+</div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="successGroup" href="#">Gradle Test Run :test</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Gradle Test Run :test</h2>
+<h1>adds()</h1>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">summary</a>
+</li>
+<li>
+<a class="" href="#">standard output</a>
+</li>
+<li>
+<a class="" href="#">error output</a>
+</li>
+</ul>
+<div class="tab">
+<h2>summary</h2>
+<div>
+<div class="summary">
+<table>
+<tr>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">0</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">0</div>
+<p>skipped</p>
+</div>
+</td>
+<td>
+<div class="infoBox duration">
+<div class="counter">0.012s</div>
+<p>duration</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+<td>
+<div class="infoBox success successRate">
+<div class="percent">100%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
+<div class="tab">
+<h2>standard output</h2>
+<span class="code">
+<div class="clipboard-copy-btn-container">
+<button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-stdout-adds()">Copy</button>
+</div>
+<pre id="root-0-test-stdout-adds()">adding &lt;1&gt; &amp; ]]&gt; done
+</pre>
+</span>
+</div>
+<div class="tab">
+<h2>error output</h2>
+<span class="code">
+<div class="clipboard-copy-btn-container">
+<button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-stderr-adds()">Copy</button>
+</div>
+<pre id="root-0-test-stderr-adds()">warned
+</pre>
+</span>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="https://www.gradle.org">Raddle 0.1.0</a> at Jan 1, 1970, 12:00:00 AM</p>
+</div>
+</div>
+</body>
+</html>
+
+--- app.CalculatorTest/divides().html
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - divides()</title>
+<link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="../css/style.css" rel="stylesheet" type="text/css"/>
+<script src="../js/report.js" type="text/javascript"></script>
+</head>
+<body>
+<div id="content">
+<div class="breadcrumbs">
+<a class="breadcrumb" href="../index.html">all</a> &gt; 
+<a class="breadcrumb" href="index.html">app.CalculatorTest</a> &gt; 
+<span class="breadcrumb">divides()</span>
+</div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="failureGroup" href="#">Gradle Test Run :test</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Gradle Test Run :test</h2>
+<h1>divides()</h1>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">summary</a>
+</li>
+</ul>
+<div class="tab">
+<h2>summary</h2>
+<div>
+<div class="summary">
+<table>
+<tr>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">0</div>
+<p>skipped</p>
+</div>
+</td>
+<td>
+<div class="infoBox duration">
+<div class="counter">1.200s</div>
+<p>duration</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+<td>
+<div class="infoBox failures successRate">
+<div class="percent">0%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="result-details">
+<h3>Failure details</h3>
+<span class="code">
+<div class="clipboard-copy-btn-container">
+<button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-failure-divides()">Copy</button>
+</div>
+<pre id="root-0-test-failure-divides()">java.lang.IllegalStateException: broken &quot;badly&quot;
+	at app//app.Helper.fail(Helper.java:5)
+	at app//app.CalculatorTest.divides(CalculatorTest.java:12)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+Caused by: java.lang.RuntimeException: root
+	at app//app.Helper.root(Helper.java:9)
+	... 2 more
+Caused by: java.lang.Error
+	at java.base/java.lang.Thread.run(Unknown Source)
+</pre>
+</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="https://www.gradle.org">Raddle 0.1.0</a> at Jan 1, 1970, 12:00:00 AM</p>
+</div>
+</div>
+</body>
+</html>
+
+--- app.CalculatorTest/index.html
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - app.CalculatorTest</title>
+<link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="../css/style.css" rel="stylesheet" type="text/css"/>
+<script src="../js/report.js" type="text/javascript"></script>
+</head>
+<body>
+<div id="content">
+<div class="breadcrumbs">
+<a class="breadcrumb" href="../index.html">all</a> &gt; 
+<span class="breadcrumb">app.CalculatorTest</span>
+</div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="failureGroup" href="#">Gradle Test Run :test</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Gradle Test Run :test</h2>
+<h1>CalculatorTest</h1>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">summary</a>
+</li>
+<li>
+<a class="" href="#">standard output</a>
+</li>
+<li>
+<a class="" href="#">error output</a>
+</li>
+</ul>
+<div class="tab">
+<h2>summary</h2>
+<div>
+<div class="summary">
+<table>
+<tr>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox">
+<div class="counter">3</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>skipped</p>
+</div>
+</td>
+<td>
+<div class="infoBox duration">
+<div class="counter">1.212s</div>
+<p>duration</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+<td>
+<div class="infoBox failures successRate">
+<div class="percent">66%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">Failed</a>
+</li>
+<li>
+<a class="" href="#">Skipped</a>
+</li>
+<li>
+<a class="" href="#">All</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Failed</h2>
+<table class="test-results sortable">
+<thead>
+<tr>
+<th>Child</th>
+<th hidden="">Name</th>
+<th data-sort-default="desc">Tests</th>
+<th data-sort-default="desc">Failures</th>
+<th data-sort-default="desc">Skipped</th>
+<th data-sort-default="desc">Duration</th>
+<th>Success rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="failures">
+<a href="divides().html">divides()</a>
+</td>
+<td class="path" hidden="">divides()</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td data-sort-value="1200">1.200s</td>
+<td class="failures" data-sort-value="0">0%</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tab">
+<h2>Skipped</h2>
+<table class="test-results sortable">
+<thead>
+<tr>
+<th>Child</th>
+<th hidden="">Name</th>
+<th data-sort-default="desc">Tests</th>
+<th data-sort-default="desc">Failures</th>
+<th data-sort-default="desc">Skipped</th>
+<th data-sort-default="desc">Duration</th>
+<th>Success rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="skipped">
+<a href="skipped().html">skipped()</a>
+</td>
+<td class="path" hidden="">skipped()</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td data-sort-value="0">0s</td>
+<td class="skipped" data-sort-value="100">100%</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tab">
+<h2>All</h2>
+<table class="test-results sortable">
+<thead>
+<tr>
+<th>Child</th>
+<th hidden="">Name</th>
+<th data-sort-default="desc">Tests</th>
+<th data-sort-default="desc">Failures</th>
+<th data-sort-default="desc">Skipped</th>
+<th data-sort-default="desc">Duration</th>
+<th>Success rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="success">
+<a href="adds().html">adds()</a>
+</td>
+<td class="path" hidden="">adds()</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td data-sort-value="12">0.012s</td>
+<td class="success" data-sort-value="100">100%</td>
+</tr>
+<tr>
+<td class="failures">
+<a href="divides().html">divides()</a>
+</td>
+<td class="path" hidden="">divides()</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td data-sort-value="1200">1.200s</td>
+<td class="failures" data-sort-value="0">0%</td>
+</tr>
+<tr>
+<td class="skipped">
+<a href="skipped().html">skipped()</a>
+</td>
+<td class="path" hidden="">skipped()</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td data-sort-value="0">0s</td>
+<td class="skipped" data-sort-value="100">100%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<div class="tab">
+<h2>standard output</h2>
+<span class="code">
+<div class="clipboard-copy-btn-container">
+<button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-stdout-app.CalculatorTest">Copy</button>
+</div>
+<pre id="root-0-test-stdout-app.CalculatorTest">adding &lt;1&gt; &amp; ]]&gt; done
+</pre>
+</span>
+</div>
+<div class="tab">
+<h2>error output</h2>
+<span class="code">
+<div class="clipboard-copy-btn-container">
+<button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-stderr-app.CalculatorTest">Copy</button>
+</div>
+<pre id="root-0-test-stderr-app.CalculatorTest">warned
+</pre>
+</span>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="https://www.gradle.org">Raddle 0.1.0</a> at Jan 1, 1970, 12:00:00 AM</p>
+</div>
+</div>
+</body>
+</html>
+
+--- app.CalculatorTest/skipped().html
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - skipped()</title>
+<link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="../css/style.css" rel="stylesheet" type="text/css"/>
+<script src="../js/report.js" type="text/javascript"></script>
+</head>
+<body>
+<div id="content">
+<div class="breadcrumbs">
+<a class="breadcrumb" href="../index.html">all</a> &gt; 
+<a class="breadcrumb" href="index.html">app.CalculatorTest</a> &gt; 
+<span class="breadcrumb">skipped()</span>
+</div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="skippedGroup" href="#">Gradle Test Run :test</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Gradle Test Run :test</h2>
+<h1>skipped()</h1>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">summary</a>
+</li>
+</ul>
+<div class="tab">
+<h2>summary</h2>
+<div>
+<div class="summary">
+<table>
+<tr>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">0</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>skipped</p>
+</div>
+</td>
+<td>
+<div class="infoBox duration">
+<div class="counter">0s</div>
+<p>duration</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+<td>
+<div class="infoBox skipped successRate">
+<div class="percent">100%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="https://www.gradle.org">Raddle 0.1.0</a> at Jan 1, 1970, 12:00:00 AM</p>
+</div>
+</div>
+</body>
+</html>
+
+--- index.html
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - All Results</title>
+<link href="css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="css/style.css" rel="stylesheet" type="text/css"/>
+<script src="js/report.js" type="text/javascript"></script>
+</head>
+<body>
+<div id="content">
+<h1>All Results</h1>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="failureGroup" href="#">Gradle Test Run :test</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Gradle Test Run :test</h2>
+<h1>Gradle Test Run :test</h1>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">summary</a>
+</li>
+<li>
+<a class="" href="#">standard output</a>
+</li>
+<li>
+<a class="" href="#">error output</a>
+</li>
+</ul>
+<div class="tab">
+<h2>summary</h2>
+<div>
+<div class="summary">
+<table>
+<tr>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox">
+<div class="counter">5</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">2</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>skipped</p>
+</div>
+</td>
+<td>
+<div class="infoBox duration">
+<div class="counter">3.713s</div>
+<p>duration</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+<td>
+<div class="infoBox failures successRate">
+<div class="percent">60%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">Failed</a>
+</li>
+<li>
+<a class="" href="#">All</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Failed</h2>
+<table class="test-results sortable">
+<thead>
+<tr>
+<th>Child</th>
+<th>Name</th>
+<th data-sort-default="desc">Tests</th>
+<th data-sort-default="desc">Failures</th>
+<th data-sort-default="desc">Skipped</th>
+<th data-sort-default="desc">Duration</th>
+<th>Success rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="failures">
+<a href="app.CalculatorTest/index.html">CalculatorTest</a>
+</td>
+<td class="path">app.CalculatorTest</td>
+<td>3</td>
+<td>1</td>
+<td>1</td>
+<td data-sort-value="1212">1.212s</td>
+<td class="failures" data-sort-value="66">66%</td>
+</tr>
+<tr>
+<td class="failures">
+<a href="app.CalculatorTest$Inner/index.html">Inner</a>
+</td>
+<td class="path">app.CalculatorTest$Inner</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td data-sort-value="1">0.001s</td>
+<td class="failures" data-sort-value="0">0%</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tab">
+<h2>All</h2>
+<table class="test-results sortable">
+<thead>
+<tr>
+<th>Child</th>
+<th>Name</th>
+<th data-sort-default="desc">Tests</th>
+<th data-sort-default="desc">Failures</th>
+<th data-sort-default="desc">Skipped</th>
+<th data-sort-default="desc">Duration</th>
+<th>Success rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="failures">
+<a href="app.CalculatorTest/index.html">CalculatorTest</a>
+</td>
+<td class="path">app.CalculatorTest</td>
+<td>3</td>
+<td>1</td>
+<td>1</td>
+<td data-sort-value="1212">1.212s</td>
+<td class="failures" data-sort-value="66">66%</td>
+</tr>
+<tr>
+<td class="failures">
+<a href="app.CalculatorTest$Inner/index.html">Inner</a>
+</td>
+<td class="path">app.CalculatorTest$Inner</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td data-sort-value="1">0.001s</td>
+<td class="failures" data-sort-value="0">0%</td>
+</tr>
+<tr>
+<td class="success">
+<a href="other.SlowTest/index.html">SlowTest</a>
+</td>
+<td class="path">other.SlowTest</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td data-sort-value="2500">2.500s</td>
+<td class="success" data-sort-value="100">100%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<div class="tab">
+<h2>standard output</h2>
+<span class="code">
+<div class="clipboard-copy-btn-container">
+<button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-stdout-Gradle Test Run :test">Copy</button>
+</div>
+<pre id="root-0-test-stdout-Gradle Test Run :test">adding &lt;1&gt; &amp; ]]&gt; done
+</pre>
+</span>
+</div>
+<div class="tab">
+<h2>error output</h2>
+<span class="code">
+<div class="clipboard-copy-btn-container">
+<button class="clipboard-copy-btn" aria-label="Copy to clipboard" data-copy-element-id="root-0-test-stderr-Gradle Test Run :test">Copy</button>
+</div>
+<pre id="root-0-test-stderr-Gradle Test Run :test">warned
+</pre>
+</span>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="https://www.gradle.org">Raddle 0.1.0</a> at Jan 1, 1970, 12:00:00 AM</p>
+</div>
+</div>
+</body>
+</html>
+
+--- other.SlowTest/index.html
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<meta http-equiv="x-ua-compatible" content="IE=edge"/>
+<title>Test results - other.SlowTest</title>
+<link href="../css/base-style.css" rel="stylesheet" type="text/css"/>
+<link href="../css/style.css" rel="stylesheet" type="text/css"/>
+<script src="../js/report.js" type="text/javascript"></script>
+</head>
+<body>
+<div id="content">
+<div class="breadcrumbs">
+<a class="breadcrumb" href="../index.html">all</a> &gt; 
+<span class="breadcrumb">other.SlowTest</span>
+</div>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="successGroup" href="#">Gradle Test Run :test</a>
+</li>
+</ul>
+<div class="tab">
+<h2>Gradle Test Run :test</h2>
+<h1>SlowTest</h1>
+<div class="tab-container">
+<ul class="tabLinks">
+<li>
+<a class="" href="#">summary</a>
+</li>
+</ul>
+<div class="tab">
+<h2>summary</h2>
+<div>
+<div class="summary">
+<table>
+<tr>
+<td>
+<div class="summaryGroup">
+<table>
+<tr>
+<td>
+<div class="infoBox">
+<div class="counter">1</div>
+<p>tests</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">0</div>
+<p>failures</p>
+</div>
+</td>
+<td>
+<div class="infoBox">
+<div class="counter">0</div>
+<p>skipped</p>
+</div>
+</td>
+<td>
+<div class="infoBox duration">
+<div class="counter">2.500s</div>
+<p>duration</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+<td>
+<div class="infoBox success successRate">
+<div class="percent">100%</div>
+<p>successful</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+<table class="test-results sortable">
+<thead>
+<tr>
+<th>Child</th>
+<th hidden="">Name</th>
+<th data-sort-default="desc">Tests</th>
+<th data-sort-default="desc">Failures</th>
+<th data-sort-default="desc">Skipped</th>
+<th data-sort-default="desc">Duration</th>
+<th>Success rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="success">works()</td>
+<td class="path" hidden="">works()</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td data-sort-value="2500">2.500s</td>
+<td class="success" data-sort-value="100">100%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<p>
+<div>
+<label class="hidden" id="label-for-line-wrapping-toggle" for="line-wrapping-toggle">Wrap lines
+<input id="line-wrapping-toggle" type="checkbox" autocomplete="off"/>
+</label>
+</div>Generated by 
+<a href="https://www.gradle.org">Raddle 0.1.0</a> at Jan 1, 1970, 12:00:00 AM</p>
+</div>
+</div>
+</body>
+</html>
+
+[true, true, true]
 failed: There were failing tests. See the report at: file:///<dir>/html/index.html
 warned: There were failing tests. See the report at: file:///<dir>/html/index.html
 There are test sources present and no filters are applied, but the test task did not discover any tests to execute. This is likely due to a misconfiguration. Please check your test configuration. If this is not a misconfiguration, this error can be disabled by setting the 'failOnNoDiscoveredTests' property to false.
