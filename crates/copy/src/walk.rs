@@ -35,10 +35,12 @@ pub fn visit<'s, E: From<CopyError>>(
     specs.into_iter().try_for_each(|spec| {
         let (spec, roots) = spec?;
         let (file, directory) = spec.permissions();
+        let roots = spec.arranged(roots);
         roots.iter().filter(|root| root.exists()).try_for_each(|root| {
+            let walked = root.is_dir();
             entries(root).try_for_each(|entry| {
                 let entry = entry?;
-                let relative = Path::new(spec.destination()).join(within(root, &entry));
+                let relative = spec.placed(walked, within(root, &entry));
                 if entry.file_type().is_dir() {
                     if !seen.contains(&relative) {
                         pending

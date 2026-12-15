@@ -8,7 +8,7 @@ use tar::{Builder, EntryType, Header};
 use zip::{CompressionMethod, DateTime, ZipWriter, write::SimpleFileOptions};
 
 use super::{
-    CopyError, Permissions, Spec,
+    CopyError, Descriptor, Permissions, Spec,
     config::{
         ARCHIVE_DATE, ARCHIVE_DIRECTORY_MODE, ARCHIVE_FILE_MODE, DIRECTORY_FLAG, ENTRY_SEPARATOR, FILE_FLAG, MANIFEST,
         MANIFEST_DIRECTORY, MANIFEST_FILE, TAR_RECORD, TAR_TIME,
@@ -19,7 +19,7 @@ use super::{
 pub fn zip<'s, E: From<CopyError>>(
     archive: &Path,
     specs: impl IntoIterator<Item = Result<(&'s Spec, Vec<PathBuf>), E>>,
-    manifest: bool,
+    (manifest, descriptor): (bool, Option<&Descriptor>),
 ) -> Result<bool, E> {
     let (year, month, day) = ARCHIVE_DATE;
     let options = SimpleFileOptions::default()
@@ -39,9 +39,16 @@ pub fn zip<'s, E: From<CopyError>>(
                 .and_then(|()| writer.write_all(MANIFEST))
                 .map_err(failed)?;
         }
+        let (mut modules, mut described) = (Vec::new(), false);
         visit(specs, |relative, node| {
             if manifest && (named(relative, MANIFEST_DIRECTORY) || named(relative, MANIFEST_FILE)) {
                 return Ok(());
+            }
+            if let Some(descriptor) = descriptor.filter(|_| matches!(node, Node::File(..))) {
+                described |= descriptive(relative, descriptor.file_name());
+                if relative.parent() == Some(Path::new("")) {
+                    modules.push(relative.to_string_lossy().into_owned());
+                }
             }
             let added = match node {
                 Node::Directory(_, permissions) => writer
@@ -65,6 +72,16 @@ pub fn zip<'s, E: From<CopyError>>(
                 .into()
             })
         })?;
+        if let Some(descriptor) = descriptor.filter(|_| !described) {
+            writer
+                .start_file_from_path(
+                    Path::new(MANIFEST_DIRECTORY).join(descriptor.file_name()),
+                    options.unix_permissions(ARCHIVE_FILE_MODE),
+                )
+                .map_err(io::Error::other)
+                .and_then(|()| write!(writer, "{}", descriptor.rendered(&modules)))
+                .map_err(failed)?;
+        }
         writer
             .finish()
             .map_err(|error| CopyError::Io(io::Error::other(error)))?;
@@ -138,6 +155,15 @@ fn named(relative: &Path, name: &str) -> bool {
         .iter()
         .all(|part| names.next().is_some_and(|name| part.eq_ignore_ascii_case(name)))
         && names.next().is_none()
+}
+
+fn descriptive(relative: &Path, file_name: &str) -> bool {
+    relative
+        .parent()
+        .is_some_and(|parent| named(parent, MANIFEST_DIRECTORY))
+        && relative
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case(file_name))
 }
 
 fn created(archive: &Path) -> io::Result<File> {

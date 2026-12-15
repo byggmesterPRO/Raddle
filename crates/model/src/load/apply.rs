@@ -36,6 +36,8 @@ const fn fragment(plugin: Plugin) -> &'static str {
         Plugin::JavaPlatform => include_str!("plugins/java-platform.toml"),
         Plugin::Distribution => include_str!("plugins/distribution.toml"),
         Plugin::Application => include_str!("plugins/application.toml"),
+        Plugin::War => include_str!("plugins/war.toml"),
+        Plugin::Ear => include_str!("plugins/ear.toml"),
         Plugin::Publishing | Plugin::MavenPublish | Plugin::IvyPublish | Plugin::Signing => "",
     }
 }
@@ -73,7 +75,7 @@ pub fn apply(
 pub fn application(
     declared: Option<Spanned<ApplicationFile>>,
     plugins: &[Plugin],
-    (tasks, project): (&mut TaskFiles, &str),
+    (tasks, project): (&mut TaskFiles, (&str, Option<&str>)),
     source: Source,
 ) -> Result<(Source, Option<Provider>), LoadError> {
     match (declared, plugins.contains(&Plugin::Application)) {
@@ -124,9 +126,15 @@ fn declaring<'c>(
 
 pub fn conventions(
     plugins: &[Plugin],
-    (tasks, project): (&mut TaskFiles, &str),
+    (tasks, (project, description)): (&mut TaskFiles, (&str, Option<&str>)),
     application: Option<ApplicationFile>,
 ) -> Result<Option<Provider>, LoadError> {
+    if plugins.contains(&Plugin::War) {
+        tasks.values_mut().for_each(TaskFile::war_conventions);
+    }
+    if plugins.contains(&Plugin::Ear) {
+        TaskFile::ear_conventions(tasks, (project, description), plugins.contains(&Plugin::Java));
+    }
     if plugins.contains(&Plugin::Application) {
         application.unwrap_or_default().configure(tasks, project)
     } else if plugins.contains(&Plugin::Distribution) {

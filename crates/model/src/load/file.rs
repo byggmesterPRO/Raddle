@@ -2,6 +2,7 @@ mod application;
 mod build;
 mod copy;
 mod distribution;
+mod ear;
 mod notation;
 mod options;
 mod platform;
@@ -9,6 +10,7 @@ mod publishing;
 mod settings;
 mod split;
 mod testing;
+mod war;
 
 pub use application::ApplicationFile;
 pub use build::BuildFile;
@@ -20,7 +22,7 @@ pub use settings::{layout, resolved};
 pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
-use copy::{Copying, SpecFile};
+use copy::SpecFile;
 use notation::{FileNotation, Notations, Patterns, files, patterns};
 use options::OptionsFile;
 use testing::{FilterFile, FrameworkFile, ReportsFile, Testing};
@@ -29,7 +31,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use enum_map::EnumMap;
 use indexmap::IndexMap;
-use raddle_copy::Permissions;
+use raddle_copy::{Descriptor, Permissions};
 use raddle_toolchain::{JavaTool, Spec};
 use serde::Deserialize;
 use toml::Spanned;
@@ -98,6 +100,12 @@ pub struct TaskFile {
     archive: Option<String>,
     archive_base_name: Option<String>,
     archive_classifier: Option<String>,
+    web_xml: Option<String>,
+    lib: Option<Vec<SpecFile>>,
+    lib_dir_name: Option<String>,
+    app_directory: Option<String>,
+    generate_deployment_descriptor: Option<bool>,
+    deployment_descriptor: Option<Descriptor>,
     source: Option<Vec<FileNotation<FilePattern>>>,
     classpath: Option<Vec<FileNotation<String>>>,
     destination_directory: Option<String>,
@@ -145,30 +153,6 @@ pub struct TaskFile {
 }
 
 impl TaskFile {
-    fn copying(&mut self) -> Copying {
-        Copying::new(
-            (self.from.take(), self.into.take(), self.with.take()),
-            (self.file_permissions.take(), self.dir_permissions.take()),
-            (
-                self.archive.take(),
-                self.archive_base_name.take(),
-                self.archive_classifier.take(),
-            ),
-        )
-    }
-
-    fn distributed(&mut self, base_name: &str, contents: SpecFile) {
-        self.archive_base_name.get_or_insert_with(|| base_name.to_owned());
-        self.with
-            .get_or_insert_default()
-            .insert(0, SpecFile::archived(contents));
-    }
-
-    fn installed(&mut self, into: impl FnOnce() -> String, contents: SpecFile) {
-        self.into.get_or_insert_with(into);
-        self.with.get_or_insert_default().insert(0, contents);
-    }
-
     pub(crate) const fn declares_type(&self) -> bool {
         self.task_type.is_some()
     }
@@ -188,6 +172,12 @@ impl TaskFile {
             archive,
             archive_base_name,
             archive_classifier,
+            web_xml,
+            lib,
+            lib_dir_name,
+            app_directory,
+            generate_deployment_descriptor,
+            deployment_descriptor,
             source,
             classpath,
             destination_directory,
@@ -222,50 +212,36 @@ impl TaskFile {
             should_run_after,
             finalized_by,
         } = configuration;
-        self.description = description.or(self.description);
-        self.group = group.or(self.group);
-        self.command = command.or(self.command);
+        macro_rules! newer {
+            ($this:tt; $($field:ident),*) => {
+                $($this.$field = $field.or($this.$field);)*
+            };
+        }
+        newer!(
+            self;
+            description, group, command, into, file_permissions, dir_permissions, archive,
+            archive_base_name, archive_classifier, web_xml, lib_dir_name, app_directory,
+            generate_deployment_descriptor, deployment_descriptor, classpath, destination_directory,
+            title, main_class, main_module, jvm_args, args, application_name, executable_dir,
+            default_jvm_opts, output_directory, java_compiler, javadoc_tool, java_launcher,
+            test_classes_dirs, filter, test_framework, ignore_failures, enabled, timeout
+        );
         self.delete = extended(self.delete, delete);
         self.from = extended(self.from, from);
-        self.into = into.or(self.into);
         self.with = extended(self.with, with);
-        self.file_permissions = file_permissions.or(self.file_permissions);
-        self.dir_permissions = dir_permissions.or(self.dir_permissions);
-        self.archive = archive.or(self.archive);
-        self.archive_base_name = archive_base_name.or(self.archive_base_name);
-        self.archive_classifier = archive_classifier.or(self.archive_classifier);
+        self.lib = extended(self.lib, lib);
         self.source = extended(self.source, source);
-        self.classpath = classpath.or(self.classpath);
-        self.destination_directory = destination_directory.or(self.destination_directory);
         self.options = match (self.options, options) {
             (Some(base), Some(more)) => Some(base.configure(more)),
             (base, more) => more.or(base),
         };
-        self.title = title.or(self.title);
-        self.main_class = main_class.or(self.main_class);
-        self.main_module = main_module.or(self.main_module);
-        self.jvm_args = jvm_args.or(self.jvm_args);
-        self.args = args.or(self.args);
-        self.application_name = application_name.or(self.application_name);
-        self.executable_dir = executable_dir.or(self.executable_dir);
-        self.default_jvm_opts = default_jvm_opts.or(self.default_jvm_opts);
-        self.output_directory = output_directory.or(self.output_directory);
-        self.java_compiler = java_compiler.or(self.java_compiler);
-        self.javadoc_tool = javadoc_tool.or(self.javadoc_tool);
-        self.java_launcher = java_launcher.or(self.java_launcher);
-        self.test_classes_dirs = test_classes_dirs.or(self.test_classes_dirs);
         self.reports = ReportsFile::merged(self.reports, reports);
-        self.filter = filter.or(self.filter);
-        self.test_framework = test_framework.or(self.test_framework);
-        self.ignore_failures = ignore_failures.or(self.ignore_failures);
         self.inputs.extend(inputs);
         self.sources.extend(sources);
         self.outputs.extend(outputs);
         self.destroys.extend(destroys);
-        self.enabled = enabled.or(self.enabled);
         self.only_if.extend(only_if);
         self.cacheable |= cacheable;
-        self.timeout = timeout.or(self.timeout);
         self.depends_on.extend(depends_on);
         self.must_run_after.extend(must_run_after);
         self.should_run_after.extend(should_run_after);

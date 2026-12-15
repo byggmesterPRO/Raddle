@@ -1,0 +1,19 @@
+---
+source: crates/exec/tests/java.rs
+description: "--- settings.toml\nname = \"shop\"\ninclude = [\"api\", \"lib\"]\n--- api/build.toml\nplugins = [\"java\"]\nversion = \"1.0\"\n--- api/src/main/java/api/Api.java\npackage api;\n\npublic interface Api {}\n--- lib/build.toml\nplugins = [\"java\"]\nversion = \"1.0\"\n--- lib/src/main/java/lib/Greeting.java\npackage lib;\n\npublic final class Greeting {}\n--- build.toml\nplugins = [\"war\"]\nversion = \"2.0\"\n[dependencies]\nimplementation = [{ project = \":lib\" }]\nprovidedCompile = [{ project = \":api\" }]\n[tasks.war]\nweb-xml = \"config/shop-web.xml\"\n--- config/shop-web.xml\n<web-app/>\n--- src/main/java/shop/Servlet.java\npackage shop;\n\npublic final class Servlet {}\n--- src/main/resources/shop.properties\nname=shop\n--- src/main/webapp/index.html\n<html></html>\n--- src/main/webapp/WEB-INF/jboss-web.xml\n<jboss-web/>\n"
+---
+8 actionable tasks: 8 executed
+META-INF/ 40775
+META-INF/MANIFEST.MF 100664
+WEB-INF/ 40775
+WEB-INF/classes/ 40775
+WEB-INF/classes/shop/ 40775
+WEB-INF/classes/shop/Servlet.class 100664
+WEB-INF/classes/shop.properties 100664
+WEB-INF/lib/ 40775
+WEB-INF/lib/lib-1.0.jar 100664
+WEB-INF/web.xml 100664
+WEB-INF/jboss-web.xml 100664
+index.html 100664
+web.xml: "<web-app/>"
+7 actionable tasks: 7 up-to-date

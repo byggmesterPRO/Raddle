@@ -1,0 +1,31 @@
+[tasks.war]
+type = "War"
+description = "Generates a war archive with all the compiled classes, the web-app content and the libraries."
+group = "build"
+
+[tasks.assemble]
+depends-on = ["war"]
+
+[configurations.providedCompile]
+role = "resolvable-dependency-scope"
+description = "Additional compile classpath for libraries that should not be part of the WAR archive."
+
+[configurations.providedRuntime]
+role = "resolvable-dependency-scope"
+description = "Additional runtime classpath for libraries that should not be part of the WAR archive."
+extends-from = ["providedCompile"]
+
+[configurations.implementation]
+extends-from = ["providedCompile"]
+
+[configurations.runtimeClasspath]
+extends-from = ["providedRuntime"]
+
+[configurations.runtimeElements]
+extends-from = ["providedRuntime"]
+
+[configurations.testRuntimeClasspath]
+extends-from = ["providedRuntime"]
+
+[configurations.archives]
+artifacts = ["war"]

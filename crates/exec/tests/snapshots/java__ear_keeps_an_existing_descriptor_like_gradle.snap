@@ -1,0 +1,9 @@
+---
+source: crates/exec/tests/java.rs
+description: "--- settings.toml\nname = \"described\"\n--- build.toml\nplugins = [\"ear\"]\n[tasks.ear]\ngenerate-deployment-descriptor = true\n--- src/main/application/META-INF/APPLICATION.xml\n<application/>\n--- src/main/application/notes.txt\nnotes\n"
+---
+1 actionable task: 1 executed
+META-INF/ 40775
+META-INF/MANIFEST.MF 100664
+META-INF/APPLICATION.xml 100664
+notes.txt 100664

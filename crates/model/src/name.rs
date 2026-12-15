@@ -51,9 +51,16 @@ pub enum TaskProperty {
     Filter,
     TestFramework,
     IgnoreFailures,
+    WebXml,
+    Lib,
+    LibDirName,
+    AppDirectory,
+    GenerateDeploymentDescriptor,
+    DeploymentDescriptor,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, IntoStaticStr, Display)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, IntoStaticStr)]
+#[strum(prefix = "raddle.")]
 pub enum TaskType {
     DefaultTask,
     Exec,
@@ -63,6 +70,8 @@ pub enum TaskType {
     Zip,
     Tar,
     Jar,
+    War,
+    Ear,
     JavaCompile,
     Javadoc,
     JavaExec,
@@ -85,32 +94,12 @@ pub enum TaskType {
 }
 
 impl TaskType {
-    pub(crate) const fn qualified(self) -> &'static str {
-        match self {
-            Self::DefaultTask => "raddle.DefaultTask",
-            Self::Exec => "raddle.Exec",
-            Self::Delete => "raddle.Delete",
-            Self::Copy => "raddle.Copy",
-            Self::Sync => "raddle.Sync",
-            Self::Zip => "raddle.Zip",
-            Self::Tar => "raddle.Tar",
-            Self::Jar => "raddle.Jar",
-            Self::JavaCompile => "raddle.JavaCompile",
-            Self::Javadoc => "raddle.Javadoc",
-            Self::JavaExec => "raddle.JavaExec",
-            Self::CreateStartScripts => "raddle.CreateStartScripts",
-            Self::Test => "raddle.Test",
-            Self::GenerateMavenPom => "raddle.GenerateMavenPom",
-            Self::GenerateModuleMetadata => "raddle.GenerateModuleMetadata",
-            Self::PublishToMavenRepository => "raddle.PublishToMavenRepository",
-            Self::PublishToMavenLocal => "raddle.PublishToMavenLocal",
-            Self::GenerateIvyDescriptor => "raddle.GenerateIvyDescriptor",
-            Self::PublishToIvyRepository => "raddle.PublishToIvyRepository",
-            Self::Sign => "raddle.Sign",
-        }
+    pub(crate) fn type_name(self) -> (&'static str, &'static str) {
+        let qualified: &'static str = self.into();
+        (qualified.rsplit('.').next().unwrap_or(qualified), qualified)
     }
 
-    pub(crate) const fn properties(self) -> &'static [TaskProperty] {
+    const fn properties(self) -> &'static [&'static [TaskProperty]] {
         match self {
             Self::DefaultTask
             | Self::GenerateMavenPom
@@ -120,42 +109,44 @@ impl TaskType {
             | Self::GenerateIvyDescriptor
             | Self::PublishToIvyRepository
             | Self::Sign => &[],
-            Self::Exec => &[TaskProperty::Command],
-            Self::Delete => &[TaskProperty::Delete],
-            Self::Copy | Self::Sync => COPIED.split_at(COPIED.len() - 3).0,
-            Self::Zip | Self::Tar => COPIED.split_at(COPIED.len() - 1).0,
-            Self::Jar => COPIED,
-            Self::JavaCompile => &[
+            Self::Exec => &[&[TaskProperty::Command]],
+            Self::Delete => &[&[TaskProperty::Delete]],
+            Self::Copy | Self::Sync => &[COPIED],
+            Self::Zip | Self::Tar => &[COPIED, ARCHIVED],
+            Self::Jar => &[COPIED, ARCHIVED, CLASSIFIED],
+            Self::War => &[COPIED, ARCHIVED, CLASSIFIED, WEB],
+            Self::Ear => &[COPIED, ARCHIVED, CLASSIFIED, ENTERPRISE],
+            Self::JavaCompile => &[&[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
                 TaskProperty::DestinationDirectory,
                 TaskProperty::Options,
                 TaskProperty::JavaCompiler,
-            ],
-            Self::Javadoc => &[
+            ]],
+            Self::Javadoc => &[&[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
                 TaskProperty::DestinationDirectory,
                 TaskProperty::Title,
                 TaskProperty::JavadocTool,
-            ],
-            Self::JavaExec => &[
+            ]],
+            Self::JavaExec => &[&[
                 TaskProperty::Classpath,
                 TaskProperty::MainClass,
                 TaskProperty::MainModule,
                 TaskProperty::JvmArgs,
                 TaskProperty::Args,
                 TaskProperty::JavaLauncher,
-            ],
-            Self::CreateStartScripts => &[
+            ]],
+            Self::CreateStartScripts => &[&[
                 TaskProperty::Classpath,
                 TaskProperty::MainClass,
                 TaskProperty::ApplicationName,
                 TaskProperty::ExecutableDir,
                 TaskProperty::DefaultJvmOpts,
                 TaskProperty::OutputDirectory,
-            ],
-            Self::Test => &[
+            ]],
+            Self::Test => &[&[
                 TaskProperty::TestClassesDirs,
                 TaskProperty::Classpath,
                 TaskProperty::JavaLauncher,
@@ -163,8 +154,12 @@ impl TaskType {
                 TaskProperty::Filter,
                 TaskProperty::TestFramework,
                 TaskProperty::IgnoreFailures,
-            ],
+            ]],
         }
+    }
+
+    pub(crate) fn accepts(self, property: TaskProperty) -> bool {
+        self.properties().iter().any(|group| group.contains(&property))
     }
 
     pub(crate) const fn options(self) -> &'static [TaskOption] {
@@ -172,9 +167,7 @@ impl TaskType {
     }
 
     pub(crate) fn toolchain(self) -> Option<(JavaTool, TaskProperty)> {
-        TOOLS
-            .into_iter()
-            .find(|(_, property)| self.properties().contains(property))
+        TOOLS.into_iter().find(|&(_, property)| self.accepts(property))
     }
 }
 
@@ -192,9 +185,16 @@ const COPIED: &[TaskProperty] = &[
     TaskProperty::With,
     TaskProperty::FilePermissions,
     TaskProperty::DirPermissions,
-    TaskProperty::Archive,
-    TaskProperty::ArchiveBaseName,
-    TaskProperty::ArchiveClassifier,
+];
+const ARCHIVED: &[TaskProperty] = &[TaskProperty::Archive, TaskProperty::ArchiveBaseName];
+const CLASSIFIED: &[TaskProperty] = &[TaskProperty::ArchiveClassifier];
+const WEB: &[TaskProperty] = &[TaskProperty::Classpath, TaskProperty::WebXml];
+const ENTERPRISE: &[TaskProperty] = &[
+    TaskProperty::Lib,
+    TaskProperty::LibDirName,
+    TaskProperty::AppDirectory,
+    TaskProperty::GenerateDeploymentDescriptor,
+    TaskProperty::DeploymentDescriptor,
 ];
 
 pub trait Noun {

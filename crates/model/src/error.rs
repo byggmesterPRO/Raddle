@@ -68,7 +68,7 @@ pub enum LoadErrorKind {
     #[error(transparent)]
     #[diagnostic(code(raddle::root_name))]
     RootName(#[from] NameError),
-    #[error("Could not set unknown property '{property}' for task '{task}' of type {}.", .task_type.qualified())]
+    #[error("Could not set unknown property '{property}' for task '{task}' of type {}.", .task_type.type_name().1)]
     #[diagnostic(code(raddle::unknown_property))]
     UnknownProperty {
         task: Path,
@@ -269,16 +269,15 @@ impl MissingValue {
     }
 
     pub fn describe(self, task: impl Display) -> impl Display {
-        let Self { task_type, property } = self;
+        let ((name, qualified), property) = (self.task_type.type_name(), self.property);
         fmt::from_fn(move |f| {
             writeln!(
                 f,
-                "A problem was found with the configuration of task '{task}' (type '{task_type}')."
+                "A problem was found with the configuration of task '{task}' (type '{name}')."
             )?;
             writeln!(
                 f,
-                "  - Type '{}' property '{property}' doesn't have a configured value.",
-                task_type.qualified()
+                "  - Type '{qualified}' property '{property}' doesn't have a configured value."
             )?;
             writeln!(f, "    ")?;
             writeln!(

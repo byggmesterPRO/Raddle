@@ -296,5 +296,5 @@ impl TryFrom<String> for FilePattern {
 pub enum FileSource {
     Pattern(FilePattern),
     Outputs(TaskId),
-    Configuration(ConfigurationId),
+    Configuration(ConfigurationId, Option<ConfigurationId>),
 }

@@ -1,0 +1,58 @@
+---
+source: crates/exec/tests/java.rs
+description: "--- settings.toml\nname = \"suite\"\ninclude = [\"beans\", \"util\"]\n--- beans/build.toml\nplugins = [\"java\"]\nversion = \"1.0\"\n--- beans/src/main/java/beans/Bean.java\npackage beans;\n\npublic final class Bean {}\n--- util/build.toml\nplugins = [\"java\"]\n--- util/src/main/java/util/Strings.java\npackage util;\n\npublic final class Strings {}\n--- build.toml\nplugins = [\"ear\"]\ndescription = \"Suite & modules\"\n[dependencies]\ndeploy = [{ project = \":beans\" }, { files = [\"modules/shop.war\"] }]\nearlib = [{ project = \":util\" }]\n[tasks.ear.deployment-descriptor]\napplication-name = \"suite\"\ninitialize-in-order = true\nmodules = [{ path = \"beans-1.0.jar\", type = \"java\" }]\nsecurity-roles = [{ role-name = \"admin\", description = \"Administrators\" }]\n[tasks.legacyEar]\ntype = \"Ear\"\narchive-base-name = \"legacy\"\nlib-dir-name = \"APP-INF/lib\"\ndeployment-descriptor = { version = \"1.3\" }\n--- modules/shop.war\nwar\n--- src/main/application/META-INF/jboss-app.xml\n<jboss-app/>\n"
+---
+6 actionable tasks: 6 executed
+META-INF/ 40775
+META-INF/MANIFEST.MF 100664
+lib/ 40775
+lib/util.jar 100664
+META-INF/jboss-app.xml 100664
+shop.war 100664
+beans-1.0.jar 100664
+META-INF/application.xml 100664
+<?xml version="1.0"?>
+<application xmlns="http://java.sun.com/xml/ns/javaee" xsi:schemaLocation="http://java.sun.com/xml/ns/javaee http://java.sun.com/xml/ns/javaee/application_6.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="6">
+  <application-name>suite</application-name>
+  <description>Suite &amp; modules</description>
+  <display-name>suite</display-name>
+  <initialize-in-order>true</initialize-in-order>
+  <module>
+    <java>beans-1.0.jar</java>
+  </module>
+  <module>
+    <web>
+      <web-uri>shop.war</web-uri>
+      <context-root>shop</context-root>
+    </web>
+  </module>
+  <security-role>
+    <description>Administrators</description>
+    <role-name>admin</role-name>
+  </security-role>
+  <library-directory>lib</library-directory>
+</application>
+
+META-INF/ 40775
+META-INF/MANIFEST.MF 100664
+APP-INF/ 40775
+APP-INF/lib/ 40775
+APP-INF/lib/util.jar 100664
+META-INF/jboss-app.xml 100664
+shop.war 100664
+beans-1.0.jar 100664
+META-INF/application.xml 100664
+<?xml version="1.0"?>
+<!DOCTYPE application PUBLIC "-//Sun Microsystems, Inc.//DTD J2EE Application 1.3//EN" "http://java.sun.com/dtd/application_1_3.dtd">
+<application version="1.3">
+  <module>
+    <web>
+      <web-uri>shop.war</web-uri>
+      <context-root>shop</context-root>
+    </web>
+  </module>
+  <module>
+    <ejb>beans-1.0.jar</ejb>
+  </module>
+  <library-directory>APP-INF/lib</library-directory>
+</application>

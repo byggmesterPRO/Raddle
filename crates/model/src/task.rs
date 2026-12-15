@@ -32,6 +32,7 @@ pub enum Work<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(clippy::large_enum_variant, reason = "boxing is ruled out")]
 pub(crate) enum Implementation {
     Action(Action),
     Builtin(Builtin),
@@ -139,7 +140,7 @@ impl TaskSpec {
 
     #[must_use]
     pub fn type_name(&self) -> (&'static str, &'static str) {
-        let task_type = |task_type: TaskType| (task_type.into(), task_type.qualified());
+        let task_type = TaskType::type_name;
         match &self.implementation {
             Some(Implementation::Builtin(builtin)) => builtin.type_name(),
             Some(Implementation::Action(action)) => task_type(action.task_type()),
@@ -284,9 +285,8 @@ pub(crate) enum OnlyIf {
 
 impl OnlyIf {
     fn reason(&self) -> &str {
-        match self {
-            Self::Property { because, .. } | Self::File { because, .. } => because.as_deref().unwrap_or(ONLY_IF_SPEC),
-        }
+        let (Self::Property { because, .. } | Self::File { because, .. }) = self;
+        because.as_deref().unwrap_or(ONLY_IF_SPEC)
     }
 
     fn is_satisfied(&self, properties: &Properties, project: ProjectId, dir: &FsPath) -> io::Result<bool> {

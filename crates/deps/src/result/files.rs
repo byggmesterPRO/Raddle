@@ -28,6 +28,7 @@ mod written;
 use located::{descriptors, file_type, legacy_type, module_files, variant_files, variant_kind};
 use verified::Sink;
 
+#[derive(PartialEq, Eq)]
 pub enum File<'b> {
     Pattern(&'b Path, &'b FilePattern),
     Path(PathBuf),

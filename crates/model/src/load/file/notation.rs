@@ -30,6 +30,8 @@ pub enum FileNotation<T> {
 pub enum Wiring {
     Outputs(Reference),
     Configuration(Reference),
+    #[serde(skip)]
+    Excluding(Reference, Reference),
 }
 
 struct NotationVisitor<T>(PhantomData<T>);
@@ -69,6 +71,11 @@ impl<T> FileNotation<T> {
         Self::Wired(Wiring::Configuration(Spanned::new(Range::default(), name.to_owned())))
     }
 
+    pub(super) fn excluding(name: &str, excluded: &str) -> Self {
+        let reference = |name: &str| Spanned::new(Range::default(), name.to_owned());
+        Self::Wired(Wiring::Excluding(reference(name), reference(excluded)))
+    }
+
     pub(super) fn source(
         self,
         pattern: impl FnOnce(T) -> FilePattern,
@@ -77,9 +84,13 @@ impl<T> FileNotation<T> {
         match self {
             Self::Pattern(text) => Ok(FileSource::Pattern(pattern(text))),
             Self::Wired(Wiring::Outputs(task)) => resolver.task(&task).map(FileSource::Outputs),
-            Self::Wired(Wiring::Configuration(configuration)) => {
-                resolver.configuration(&configuration).map(FileSource::Configuration)
-            }
+            Self::Wired(Wiring::Configuration(configuration)) => resolver
+                .configuration(&configuration)
+                .map(|configuration| FileSource::Configuration(configuration, None)),
+            Self::Wired(Wiring::Excluding(configuration, excluded)) => Ok(FileSource::Configuration(
+                resolver.configuration(&configuration)?,
+                Some(resolver.configuration(&excluded)?),
+            )),
         }
     }
 }

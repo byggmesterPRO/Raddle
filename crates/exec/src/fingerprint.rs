@@ -44,8 +44,11 @@ pub fn roots<'a>(
                 let dir = build.projects().dir(tasks.project(*task));
                 roots.extend(tasks.spec(*task).outputs().map(|pattern| Root::Pattern(dir, pattern)));
             }
-            FileSource::Configuration(configuration) => {
-                roots.extend(raddle_deps::files_in(build, *configuration, session)?);
+            FileSource::Configuration(configuration, excluded) => {
+                let excluded = excluded.map(|excluded| raddle_deps::files_in(build, excluded, session));
+                let excluded = excluded.transpose()?.unwrap_or_default();
+                let files = raddle_deps::files_in(build, *configuration, session)?.into_iter();
+                roots.extend(files.filter(|file| !excluded.contains(file)));
             }
         }
         Ok(roots)

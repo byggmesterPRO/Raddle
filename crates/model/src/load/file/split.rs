@@ -104,7 +104,7 @@ impl TypedProperties {
                 TaskType::DefaultTask
             }
         });
-        if let Some(property) = self.given().find(|property| !task_type.properties().contains(property)) {
+        if let Some(property) = self.given().find(|property| !task_type.accepts(*property)) {
             return Err(UnknownProperty { property, task_type }.into());
         }
         let Self {
@@ -139,9 +139,13 @@ impl TypedProperties {
             TaskType::Delete => Some(action(Action::Delete(
                 delete.into_iter().flatten().map(FilePattern::path).collect(),
             ))),
-            TaskType::Copy | TaskType::Sync | TaskType::Zip | TaskType::Tar | TaskType::Jar => {
-                copying.implementation(task_type, resolver)?
-            }
+            TaskType::Copy
+            | TaskType::Sync
+            | TaskType::Zip
+            | TaskType::Tar
+            | TaskType::Jar
+            | TaskType::War
+            | TaskType::Ear => copying.implementation(task_type, classpath, resolver)?,
             TaskType::JavaCompile => Some(match (classpath, destination_directory) {
                 (None, _) => missing(TaskProperty::Classpath),
                 (_, None) => missing(TaskProperty::DestinationDirectory),
