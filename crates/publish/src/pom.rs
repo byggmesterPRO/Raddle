@@ -3,7 +3,7 @@ use std::{
     fmt::{self, Formatter},
 };
 
-use raddle_model::{Build, Coordinates, Declared, PublicationId};
+use raddle_model::{Build, Coordinates, Declared, Marker, PublicationId};
 
 use super::{
     component::{self, Excludes, Variant},
@@ -78,6 +78,8 @@ pub struct Pom<'a> {
     coordinates: Coordinates<'a>,
     packaging: &'a str,
     marker: bool,
+    name: Option<&'a str>,
+    description: Option<&'a str>,
     management: Vec<Entry<'a>>,
     dependencies: Vec<Entry<'a>>,
 }
@@ -86,6 +88,7 @@ impl<'a> Pom<'a> {
     pub fn new(build: &'a Build, id: PublicationId) -> Result<Self, Failure> {
         let publication = build.publications().get(id);
         let coordinates = publication.coordinates();
+        let marker = publication.marker().map(Marker::parts);
         let (mut dependencies, mut constraints, mut platforms) = (Vec::new(), Vec::new(), Vec::new());
         component::variants(build, publication).try_for_each(|variant| {
             build
@@ -104,10 +107,28 @@ impl<'a> Pom<'a> {
                 })
         })?;
         constraints.extend(platforms);
+        dependencies.extend(marker.map(|(plugin, ..)| {
+            let Coordinates {
+                group,
+                artifact,
+                version,
+            } = build.publications().get(plugin).coordinates();
+            Entry {
+                group,
+                artifact,
+                version: Some(Cow::Borrowed(version)),
+                kind: None,
+                classifier: None,
+                scope: None,
+                excludes: Excludes::Listed(&[]),
+            }
+        }));
         Ok(Self {
             packaging: component::packaging(&component::component_artifacts(build, publication)),
             coordinates,
             marker: build.publications().publishes_metadata(id),
+            name: marker.and_then(|(_, name, _)| name),
+            description: marker.and_then(|(.., description)| description),
             management: constraints,
             dependencies,
         })
@@ -212,6 +233,9 @@ impl fmt::Display for Pom<'_> {
         if self.packaging != DEFAULT_PACKAGING {
             text(f, 1, "packaging", self.packaging)?;
         }
+        self.name.map_or(Ok(()), |name| text(f, 1, "name", name))?;
+        self.description
+            .map_or(Ok(()), |description| text(f, 1, "description", description))?;
         if !self.management.is_empty() {
             nested(f, 1, "dependencyManagement", |f| entries(f, 2, &self.management))?;
         }

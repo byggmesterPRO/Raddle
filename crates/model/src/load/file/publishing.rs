@@ -1,15 +1,15 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, btree_map::Entry};
 
 use serde::Deserialize;
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
-    Component, Convention, Identity, IvyRoot, LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties,
-    Publication, PublicationKind, Publications, PublishingRepository, Repository, RepositoryFile, RepositoryRoot,
-    Scope,
+    Component, Convention, DevelopmentError, Identity, IvyRoot, LoadError, LoadErrorKind, Marker, Plugin, ProjectId,
+    Projects, Properties, Publication, PublicationId, PublicationKind, Publications, PublishingRepository, Repository,
+    RepositoryFile, RepositoryRoot, Scope,
     config::{
         COMPONENT_CONTAINER, DEFAULT_VERSION, GET, GROUP, IVY_PUBLICATION, JAVA_COMPONENT, MAVEN_PUBLICATION,
-        PUBLICATION_TYPES, SET, VERSION,
+        PLUGIN_MARKER_MAVEN, PLUGIN_MARKER_SUFFIX, PLUGIN_MAVEN_PUBLICATION, PUBLICATION_TYPES, SET, VERSION,
     },
     is_identifier,
 };
@@ -56,9 +56,52 @@ impl PublishingFile {
             ..self
         }
     }
+
+    pub(super) fn developed(mut self) -> Result<Self, LoadError> {
+        match self.publications.get_mut(PLUGIN_MAVEN_PUBLICATION) {
+            Some(plugin) if plugin.kind() == PublicationKind::Ivy => {
+                return Err(DevelopmentError::PluginPublicationType.into());
+            }
+            Some(plugin) => plugin.java(),
+            None => {
+                let mut plugin = PublicationFile::default();
+                plugin.java();
+                self.publications.insert(PLUGIN_MAVEN_PUBLICATION.to_owned(), plugin);
+            }
+        }
+        Ok(self)
+    }
+
+    pub(super) fn mark(
+        &mut self,
+        (name, id): (&str, &str),
+        (display_name, description): (Option<String>, Option<String>),
+    ) -> Result<(), LoadError> {
+        match self.publications.entry(format!("{name}{PLUGIN_MARKER_MAVEN}")) {
+            Entry::Occupied(slot) => Err(DevelopmentError::DuplicatePublication(slot.remove_entry().0).into()),
+            Entry::Vacant(slot) => {
+                slot.insert(PublicationFile {
+                    group_id: Some(id.to_owned()),
+                    artifact_id: Some(format!("{id}{PLUGIN_MARKER_SUFFIX}")),
+                    marker: Some(MarkerFile {
+                        display_name,
+                        description,
+                    }),
+                    ..PublicationFile::default()
+                });
+                Ok(())
+            }
+        }
+    }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
+struct MarkerFile {
+    display_name: Option<String>,
+    description: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct PublicationFile {
     #[serde(rename = "type")]
@@ -70,11 +113,28 @@ struct PublicationFile {
     organisation: Option<String>,
     module: Option<String>,
     revision: Option<String>,
+    #[serde(skip)]
+    marker: Option<MarkerFile>,
 }
 
 type Overrides = (Option<String>, Option<String>, Option<String>);
 
 impl PublicationFile {
+    fn java(&mut self) {
+        self.from.get_or_insert(Component::Java);
+    }
+
+    fn marker(&mut self, plugin: Option<PublicationId>) -> Option<Marker> {
+        let (
+            MarkerFile {
+                display_name,
+                description,
+            },
+            plugin,
+        ) = self.marker.take().zip(plugin)?;
+        Some(Marker::new(plugin, display_name, description))
+    }
+
     fn kind(&self) -> PublicationKind {
         self.kind.unwrap_or(PublicationKind::Maven)
     }
@@ -89,6 +149,7 @@ impl PublicationFile {
             organisation,
             module,
             revision,
+            marker: _,
         } = self;
         let kind = kind.unwrap_or(PublicationKind::Maven);
         let ((owner, _), (_, stray), own, others) = match kind {
@@ -147,13 +208,18 @@ pub fn publications(
         }
         let applies = |convention| plugins[project].iter().any(|plugin| plugin.applies(convention));
         let typed = |kind| applies(Convention::publications(kind));
-        declared.into_iter().try_for_each(|(name, file)| {
+        let plugin = declared
+            .keys()
+            .position(|name| name == PLUGIN_MAVEN_PUBLICATION)
+            .map(|index| PublicationId::from(publications.len() + index));
+        declared.into_iter().try_for_each(|(name, mut file)| {
             let kind = file.kind();
             if !typed(kind) {
                 let known = PUBLICATION_TYPES[usize::from(typed(PublicationKind::Ivy))]
                     [usize::from(typed(PublicationKind::Maven))];
                 return Err(LoadError::from(LoadErrorKind::PublicationType(kind.into(), known)));
             }
+            let marker = file.marker(plugin);
             let (kind, from, overrides) = file.into_parts()?;
             if from.is_some() && !applies(Convention::JavaComponent) {
                 return Err(LoadErrorKind::UnknownObjectProperty(GET, JAVA_COMPONENT, COMPONENT_CONTAINER).into());
@@ -163,7 +229,11 @@ pub fn publications(
             }
             let identity = identity((properties, &modules[project]), project, overrides);
             let signed = signing.as_ref().and_then(|signing| signing.signs(&name));
-            publications.push(Publication::new((project, name, kind), (from, signed), identity));
+            publications.push(Publication::new(
+                (project, name, kind),
+                (from, signed, marker),
+                identity,
+            ));
             Ok(())
         })?;
         let mut names = Vec::new();

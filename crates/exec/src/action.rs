@@ -18,7 +18,7 @@ use super::{
     fingerprint,
     history::{Change, Changes, Entry, Record, Snapshot},
     job::{self, Done, Execution, Job, Message, Shared},
-    jvm::{compile, javadoc, launch, scripts, test},
+    jvm::{compile, development, javadoc, launch, scripts, test},
     operations,
 };
 
@@ -275,6 +275,7 @@ fn act(run: TaskRun, (snapshot, rerun): (&Snapshot, bool), shared: Shared<'_, '_
             )?
         }
         Action::CreateStartScripts(start) => scripts::write((build, session), (dir, main_class, run.previous), start)?,
+        Action::PluginDevelopment(work) => development::run((build, session), dir, work)?,
         Action::Test(suite) => test::run(
             (build, session),
             (dir, id, run.task.name().unwrap_or_default()),

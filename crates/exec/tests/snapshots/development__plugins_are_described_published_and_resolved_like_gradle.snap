@@ -1,0 +1,131 @@
+---
+source: crates/exec/tests/development.rs
+description: "--- settings.toml\nname = \"greeting\"\n--- gradle.properties\ngroup=org.example\nversion=1.0\n--- build.toml\nplugins = [\"java-gradle-plugin\", \"maven-publish\"]\n[publishing]\nrepositories = [{ maven = { name = \"internal\", url = \"build/repo\" } }]\n[gradle-plugin.plugins.greeting]\nid = \"org.example.greeting\"\nimplementation-class = \"org.example.GreetingPlugin\"\ndisplay-name = \"Greeting plugin\"\ndescription = \"Says hello & waves\"\n[gradle-plugin.plugins.farewell]\nimplementation-class = \"org.example.FarewellPlugin\"\n--- src/main/resources/greeting.txt\nhello\n--- consumer/settings.toml\nname = \"consumer\"\n[plugin-management]\nrepositories = [{ maven = \"../build/repo\" }]\n--- consumer/build.toml\nplugins = [{ id = \"org.example.greeting\", version = \"1.0\", apply = false }]\n"
+---
+
+------------------------------------------------------------
+Tasks runnable from root project 'greeting'
+------------------------------------------------------------
+
+Build tasks
+-----------
+assemble - Assembles the outputs of this project.
+build - Assembles and tests this project.
+buildDependents - Assembles and tests this project and all projects that depend on it.
+buildNeeded - Assembles and tests this project and all projects it depends on.
+classes - Assembles main classes.
+clean - Deletes the build directory.
+jar - Assembles a jar archive containing the classes of the 'main' feature.
+testClasses - Assembles test classes.
+
+Build Setup tasks
+-----------------
+wrapper - Generates Gradle wrapper files.
+
+Documentation tasks
+-------------------
+javadoc - Generates Javadoc API documentation for the 'main' feature.
+
+Help tasks
+----------
+buildEnvironment - Displays all buildscript dependencies declared in root project 'greeting'.
+dependencies - Displays all dependencies declared in root project 'greeting'.
+dependencyInsight - Displays the insight into a specific dependency in root project 'greeting'.
+help - Displays a help message.
+projects - Displays the sub-projects of root project 'greeting'.
+properties - Displays the properties of root project 'greeting'.
+tasks - Displays the tasks runnable from root project 'greeting'.
+
+Plugin development tasks
+------------------------
+pluginDescriptors - Generates plugin descriptors from plugin declarations.
+pluginUnderTestMetadata - Generates the metadata for plugin functional tests.
+
+Publishing tasks
+----------------
+generateMetadataFileForFarewellPluginMarkerMavenPublication - Generates the Gradle metadata file for publication 'farewellPluginMarkerMaven'.
+generateMetadataFileForGreetingPluginMarkerMavenPublication - Generates the Gradle metadata file for publication 'greetingPluginMarkerMaven'.
+generateMetadataFileForPluginMavenPublication - Generates the Gradle metadata file for publication 'pluginMaven'.
+generatePomFileForFarewellPluginMarkerMavenPublication - Generates the Maven POM file for publication 'farewellPluginMarkerMaven'.
+generatePomFileForGreetingPluginMarkerMavenPublication - Generates the Maven POM file for publication 'greetingPluginMarkerMaven'.
+generatePomFileForPluginMavenPublication - Generates the Maven POM file for publication 'pluginMaven'.
+publish - Publishes all publications produced by this project.
+publishAllPublicationsToInternalRepository - Publishes all Maven publications produced by this project to the internal repository.
+publishFarewellPluginMarkerMavenPublicationToInternalRepository - Publishes Maven publication 'farewellPluginMarkerMaven' to Maven repository 'internal'.
+publishFarewellPluginMarkerMavenPublicationToMavenLocal - Publishes Maven publication 'farewellPluginMarkerMaven' to the local Maven repository.
+publishGreetingPluginMarkerMavenPublicationToInternalRepository - Publishes Maven publication 'greetingPluginMarkerMaven' to Maven repository 'internal'.
+publishGreetingPluginMarkerMavenPublicationToMavenLocal - Publishes Maven publication 'greetingPluginMarkerMaven' to the local Maven repository.
+publishPluginMavenPublicationToInternalRepository - Publishes Maven publication 'pluginMaven' to Maven repository 'internal'.
+publishPluginMavenPublicationToMavenLocal - Publishes Maven publication 'pluginMaven' to the local Maven repository.
+publishToMavenLocal - Publishes all Maven publications produced by this project to the local Maven cache.
+
+Verification tasks
+------------------
+check - Runs all checks.
+test - Runs the test suite.
+
+Rules
+-----
+Pattern: clean<TaskName>: Cleans the output files of a task.
+Pattern: build<ConfigurationName>: Assembles the artifacts of a configuration.
+
+To see all tasks and more detail, run raddle tasks --all
+
+To see more detail about a task, run raddle help --task <task>
+
+failures: 
+farewell/farewell.gradle.plugin/1.0/farewell.gradle.plugin-1.0.pom
+farewell/farewell.gradle.plugin/1.0/farewell.gradle.plugin-1.0.pom.md5
+farewell/farewell.gradle.plugin/1.0/farewell.gradle.plugin-1.0.pom.sha1
+farewell/farewell.gradle.plugin/1.0/farewell.gradle.plugin-1.0.pom.sha256
+farewell/farewell.gradle.plugin/1.0/farewell.gradle.plugin-1.0.pom.sha512
+org/example/greeting/1.0/greeting-1.0.jar
+org/example/greeting/1.0/greeting-1.0.jar.md5
+org/example/greeting/1.0/greeting-1.0.jar.sha1
+org/example/greeting/1.0/greeting-1.0.jar.sha256
+org/example/greeting/1.0/greeting-1.0.jar.sha512
+org/example/greeting/1.0/greeting-1.0.module
+org/example/greeting/1.0/greeting-1.0.module.md5
+org/example/greeting/1.0/greeting-1.0.module.sha1
+org/example/greeting/1.0/greeting-1.0.module.sha256
+org/example/greeting/1.0/greeting-1.0.module.sha512
+org/example/greeting/1.0/greeting-1.0.pom
+org/example/greeting/1.0/greeting-1.0.pom.md5
+org/example/greeting/1.0/greeting-1.0.pom.sha1
+org/example/greeting/1.0/greeting-1.0.pom.sha256
+org/example/greeting/1.0/greeting-1.0.pom.sha512
+org/example/greeting/org.example.greeting.gradle.plugin/1.0/org.example.greeting.gradle.plugin-1.0.pom
+org/example/greeting/org.example.greeting.gradle.plugin/1.0/org.example.greeting.gradle.plugin-1.0.pom.md5
+org/example/greeting/org.example.greeting.gradle.plugin/1.0/org.example.greeting.gradle.plugin-1.0.pom.sha1
+org/example/greeting/org.example.greeting.gradle.plugin/1.0/org.example.greeting.gradle.plugin-1.0.pom.sha256
+org/example/greeting/org.example.greeting.gradle.plugin/1.0/org.example.greeting.gradle.plugin-1.0.pom.sha512
+implementation-class=org.example.GreetingPlugin
+implementation-class=org.example.FarewellPlugin
+
+jar: ["META-INF/", "META-INF/MANIFEST.MF", "META-INF/gradle-plugins/", "META-INF/gradle-plugins/farewell.properties", "META-INF/gradle-plugins/org.example.greeting.properties", "greeting.txt"]
+metadata: implementation-classpath=<dir>/build/classes/java/main;<dir>/build/resources/main
+
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.example.greeting</groupId>
+  <artifactId>org.example.greeting.gradle.plugin</artifactId>
+  <version>1.0</version>
+  <packaging>pom</packaging>
+  <name>Greeting plugin</name>
+  <description>Says hello &amp; waves</description>
+  <dependencies>
+    <dependency>
+      <groupId>org.example</groupId>
+      <artifactId>greeting</artifactId>
+      <version>1.0</version>
+    </dependency>
+  </dependencies>
+</project>
+
+consumer: classpath ["greeting-1.0.jar"]
+Missing implementationClass for greeting
+Unresolved reference: gradle-plugin
+loaded
+
+publication tasks without automated publishing: 0

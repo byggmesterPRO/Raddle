@@ -1,59 +1,29 @@
+mod command;
+mod development;
+mod publishing;
+
 use std::{
-    fmt,
     hash::{Hash, Hasher},
-    process, slice,
+    slice,
 };
 
+use enum_map::Enum;
 use raddle_copy::{Contents, Descriptor, Kind};
-use serde::Deserialize;
+use strum::EnumCount;
+
+pub use command::Command;
+pub use development::{Development, PluginDescriptor};
+pub use publishing::{Publish, PublishingAction};
 
 use super::{
-    Compile, FilePattern, FileSource, Javadoc, Launch, StartScripts, TaskId, Test, config::UNDERSTOOD_STRUCTURES,
-    name::TaskType, publishing::PublishingAction,
+    Compile, FilePattern, FileSource, Javadoc, Launch, PublicationId, RepositoryId, StartScripts, TaskId, Test,
+    config::UNDERSTOOD_STRUCTURES, name::TaskType,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(try_from = "Vec<String>")]
-pub struct Command {
-    program: String,
-    args: Vec<String>,
-}
-
-impl fmt::Display for Command {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.program)
-    }
-}
-
-impl Hash for Command {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        words(state, [&self.program]);
-        words(state, &self.args);
-    }
-}
-
-impl From<&Command> for process::Command {
-    fn from(command: &Command) -> Self {
-        let mut process = Self::new(&command.program);
-        process.args(&command.args);
-        process
-    }
-}
-
-impl TryFrom<Vec<String>> for Command {
-    type Error = &'static str;
-
-    fn try_from(words: Vec<String>) -> Result<Self, Self::Error> {
-        let mut words = words.into_iter();
-        let program = words
-            .next()
-            .filter(|program| !program.is_empty())
-            .ok_or("a command must name a program")?;
-        Ok(Self {
-            program,
-            args: words.collect(),
-        })
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumCount)]
+pub enum Role {
+    Destroyer,
+    Producer,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +48,7 @@ pub enum Action {
     CreateStartScripts(StartScripts),
     Test(Test),
     Publishing(PublishingAction),
+    PluginDevelopment(Development),
 }
 
 impl Action {
@@ -106,6 +77,7 @@ impl Action {
                 (&[], &launch.classpath, &[])
             }
             Self::Test(test) => (test.classes(), test.classpath(), &[]),
+            Self::PluginDevelopment(development) => (&[], development.classpath(), &[]),
             Self::Exec(_) | Self::Clean(_) | Self::Delete(_) | Self::Publishing(_) => (&[], &[], &[]),
         }
     }
@@ -122,6 +94,7 @@ impl Action {
             })
             | Self::CreateStartScripts(StartScripts { output, .. }) => slice::from_ref(output),
             Self::Publishing(action) => action.output().map_or_default(slice::from_ref),
+            Self::PluginDevelopment(development) => slice::from_ref(development.output()),
             Self::Exec(_) | Self::Clean(_) | Self::Delete(_) | Self::JavaExec(..) => &[],
         }
     }
@@ -144,7 +117,7 @@ impl Action {
 
     #[must_use]
     pub fn caching_disabled(&self) -> &'static str {
-        match self.task_type() {
+        match TaskType::from(self) {
             TaskType::DefaultTask | TaskType::JavaCompile | TaskType::Javadoc | TaskType::Test => {
                 "Caching has not been enabled for the task"
             }
@@ -160,6 +133,8 @@ impl Action {
             | TaskType::War
             | TaskType::Ear
             | TaskType::CreateStartScripts
+            | TaskType::GeneratePluginDescriptors
+            | TaskType::PluginUnderTestMetadata
             | TaskType::GenerateMavenPom
             | TaskType::PublishToMavenRepository
             | TaskType::PublishToMavenLocal
@@ -167,43 +142,20 @@ impl Action {
             | TaskType::Sign => "Not worth caching",
         }
     }
-
-    pub(crate) fn task_type(&self) -> TaskType {
-        match self {
-            Self::Exec(_) => TaskType::Exec,
-            Self::Clean(_) | Self::Delete(_) => TaskType::Delete,
-            Self::Copy(copied) => copied.kind.into(),
-            Self::JavaCompile(_) => TaskType::JavaCompile,
-            Self::Javadoc(_) => TaskType::Javadoc,
-            Self::JavaExec(..) => TaskType::JavaExec,
-            Self::CreateStartScripts(_) => TaskType::CreateStartScripts,
-            Self::Test(_) => TaskType::Test,
-            Self::Publishing(action) => action.task_type(),
-        }
-    }
-}
-
-impl From<Kind> for TaskType {
-    fn from(kind: Kind) -> Self {
-        match kind {
-            Kind::Copy => Self::Copy,
-            Kind::Sync => Self::Sync,
-            Kind::Zip => Self::Zip,
-            Kind::Tar => Self::Tar,
-            Kind::Jar => Self::Jar,
-            Kind::War => Self::War,
-            Kind::Ear => Self::Ear,
-        }
-    }
 }
 
 impl Hash for Action {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        words(state, [self.task_type().type_name().0]);
+        words(state, [TaskType::from(self).type_name().0]);
         match self {
             Self::Exec(command) => command.hash(state),
             Self::Clean(_) => {}
             Self::Publishing(action) => words(state, action.output()),
+            Self::PluginDevelopment(development) => {
+                sources(state, development.classpath());
+                development.descriptors().hash(state);
+                words(state, [development.output()]);
+            }
             Self::Delete(paths) => words(state, paths),
             Self::Copy(copy) => copied(state, copy),
             Self::JavaCompile(compile) => {
@@ -293,4 +245,21 @@ fn words<W: AsRef<str>>(state: &mut impl Hasher, words: impl IntoIterator<Item =
         state.write(&u64::try_from(word.len()).unwrap_or(u64::MAX).to_le_bytes());
         state.write(word.as_bytes());
     });
+}
+
+impl From<&Action> for TaskType {
+    fn from(action: &Action) -> Self {
+        match action {
+            Action::Exec(_) => Self::Exec,
+            Action::Clean(_) | Action::Delete(_) => Self::Delete,
+            Action::Copy(copied) => copied.kind.into(),
+            Action::JavaCompile(_) => Self::JavaCompile,
+            Action::Javadoc(_) => Self::Javadoc,
+            Action::JavaExec(..) => Self::JavaExec,
+            Action::CreateStartScripts(_) => Self::CreateStartScripts,
+            Action::Test(_) => Self::Test,
+            Action::Publishing(action) => action.into(),
+            Action::PluginDevelopment(development) => development.into(),
+        }
+    }
 }

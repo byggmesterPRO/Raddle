@@ -17,15 +17,15 @@ use wiring::wired;
 
 use super::{
     Action, Builtin, Compatibility, ConfigurationId, Configurations, Convention, FilePattern, FileSource, JavaFile,
-    LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, PublicationId, Publish, ReferenceError,
-    Relation, RepositoryId, Scope, TaskId, TaskSpec, Tasks, Toolchains,
+    LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, PublicationId, Publish, PublishingAction,
+    ReferenceError, Relation, RepositoryId, Scope, TaskId, TaskSpec, Tasks, Toolchains,
     apply::{self, TaskFiles},
     config, dependency,
     error::Source,
     file::{self, Invalid, Publishing, Reference, Relations, TaskFile, UnknownProperty, Unresolved},
     plugins::BaseFile,
     project::composite_providers,
-    publishing::{PublicationKind, Publications, PublishingAction},
+    publishing::{PublicationKind, Publications},
     task::Implementation,
 };
 

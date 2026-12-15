@@ -1,8 +1,8 @@
 use super::{
     ApplicationFile, AttributesSchemaFile, BTreeMap, BaseFile, BuildscriptFile, ComponentFile, ConfigurationFile,
-    ConfigurationNoun, DependencyNotation, Deserialize, ExclusiveFile, IndexMap, JavaFile, JavaPlatformFile,
-    LockingFile, ModuleFile, Name, PluginSpec, PublishingFile, RepositoryFile, SigningFile, Spanned, Task, TaskFile,
-    TransformFile,
+    ConfigurationNoun, DependencyNotation, Deserialize, ExclusiveFile, GradlePluginFile, IndexMap, JavaFile,
+    JavaPlatformFile, LockingFile, ModuleFile, Name, PluginSpec, PublishingFile, RepositoryFile, SigningFile, Spanned,
+    Task, TaskFile, TransformFile,
 };
 
 #[derive(Debug, Default, Deserialize)]
@@ -43,6 +43,7 @@ pub struct BuildFile {
     pub base: Option<Spanned<BaseFile>>,
     pub application: Option<Spanned<ApplicationFile>>,
     pub java_platform: Option<Spanned<JavaPlatformFile>>,
+    pub gradle_plugin: Option<Spanned<GradlePluginFile>>,
     pub publishing: Option<Spanned<PublishingFile>>,
     pub signing: Option<Spanned<SigningFile>>,
 }

@@ -1,0 +1,19 @@
+[package]
+name = "raddle-name"
+description = "task types, task properties and validated build names"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+itertools.workspace = true
+raddle-copy.workspace = true
+raddle-option.workspace = true
+raddle-toolchain.workspace = true
+serde.workspace = true
+strum.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

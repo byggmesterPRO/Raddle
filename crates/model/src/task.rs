@@ -9,10 +9,9 @@ use strum::EnumIter;
 use typed_index_collections::TiVec;
 
 use super::{
-    Action, Builtin, FilePattern, FileSource, JavaTool, Path, ProjectId, Properties, Scope, TaskId,
+    Action, Builtin, FilePattern, FileSource, JavaTool, Path, ProjectId, Properties, Role, Scope, TaskId,
     config::{ENABLED_SPEC, ONLY_IF_SPEC},
-    error::MissingValue,
-    name::{Role, TaskProperty, TaskType},
+    name::{MissingValue, TaskProperty, TaskType},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumIter)]
@@ -112,7 +111,7 @@ impl TaskSpec {
     }
 
     pub(crate) fn toolchain(&self) -> Option<(JavaTool, TaskProperty, Option<&Spec>)> {
-        let (tool, property) = self.action()?.task_type().toolchain()?;
+        let (tool, property) = TaskType::from(self.action()?).toolchain()?;
         Some((tool, property, self.toolchain.as_ref()))
     }
 
@@ -134,7 +133,7 @@ impl TaskSpec {
     pub fn options(&self) -> &'static [TaskOption] {
         match self.builtin() {
             Some(builtin) => builtin.options(),
-            None => self.action().map_or(TaskType::DefaultTask, Action::task_type).options(),
+            None => self.action().map_or(TaskType::DefaultTask, TaskType::from).options(),
         }
     }
 
@@ -143,7 +142,7 @@ impl TaskSpec {
         let task_type = TaskType::type_name;
         match &self.implementation {
             Some(Implementation::Builtin(builtin)) => builtin.type_name(),
-            Some(Implementation::Action(action)) => task_type(action.task_type()),
+            Some(Implementation::Action(action)) => task_type(action.into()),
             Some(Implementation::Invalid(missing)) => task_type(missing.task_type()),
             None => task_type(TaskType::DefaultTask),
         }

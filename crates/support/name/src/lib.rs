@@ -1,21 +1,15 @@
-use std::{borrow::Borrow, marker::PhantomData};
+mod config;
+mod name;
 
-use enum_map::Enum;
-use itertools::Itertools;
+use std::fmt::{self, Display};
+
+use raddle_copy::Kind;
+use raddle_option::TaskOption;
+use raddle_toolchain::JavaTool;
 use serde::Deserialize;
-use strum::{Display, EnumCount, IntoStaticStr};
-use thiserror::Error;
+use strum::{Display, IntoStaticStr};
 
-use super::{
-    JavaTool, Path, TaskOption,
-    config::{FORBIDDEN, FORBIDDEN_AT_EDGE},
-};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumCount)]
-pub enum Role {
-    Destroyer,
-    Producer,
-}
+pub use name::{Configuration, Name, NameError, Noun, Project, Task, validate};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, IntoStaticStr, Display)]
 #[strum(serialize_all = "camelCase")]
@@ -57,6 +51,7 @@ pub enum TaskProperty {
     AppDirectory,
     GenerateDeploymentDescriptor,
     DeploymentDescriptor,
+    PluginClasspath,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, IntoStaticStr)]
@@ -77,6 +72,8 @@ pub enum TaskType {
     JavaExec,
     CreateStartScripts,
     Test,
+    GeneratePluginDescriptors,
+    PluginUnderTestMetadata,
     #[serde(skip)]
     GenerateMavenPom,
     #[serde(skip)]
@@ -94,7 +91,8 @@ pub enum TaskType {
 }
 
 impl TaskType {
-    pub(crate) fn type_name(self) -> (&'static str, &'static str) {
+    #[must_use]
+    pub fn type_name(self) -> (&'static str, &'static str) {
         let qualified: &'static str = self.into();
         (qualified.rsplit('.').next().unwrap_or(qualified), qualified)
     }
@@ -155,18 +153,23 @@ impl TaskType {
                 TaskProperty::TestFramework,
                 TaskProperty::IgnoreFailures,
             ]],
+            Self::GeneratePluginDescriptors => &[&[TaskProperty::OutputDirectory]],
+            Self::PluginUnderTestMetadata => &[&[TaskProperty::PluginClasspath, TaskProperty::OutputDirectory]],
         }
     }
 
-    pub(crate) fn accepts(self, property: TaskProperty) -> bool {
+    #[must_use]
+    pub fn accepts(self, property: TaskProperty) -> bool {
         self.properties().iter().any(|group| group.contains(&property))
     }
 
-    pub(crate) const fn options(self) -> &'static [TaskOption] {
+    #[must_use]
+    pub const fn options(self) -> &'static [TaskOption] {
         OPTIONS.split_at(if matches!(self, Self::Test) { 2 } else { 1 }).0
     }
 
-    pub(crate) fn toolchain(self) -> Option<(JavaTool, TaskProperty)> {
+    #[must_use]
+    pub fn toolchain(self) -> Option<(JavaTool, TaskProperty)> {
         TOOLS.into_iter().find(|&(_, property)| self.accepts(property))
     }
 }
@@ -197,103 +200,48 @@ const ENTERPRISE: &[TaskProperty] = &[
     TaskProperty::DeploymentDescriptor,
 ];
 
-pub trait Noun {
-    const DESCRIPTION: &'static str;
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Task {}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Project {}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Configuration {}
-
-impl Noun for Task {
-    const DESCRIPTION: &'static str = "task name";
-}
-
-impl Noun for Project {
-    const DESCRIPTION: &'static str = "project name";
-}
-
-impl Noun for Configuration {
-    const DESCRIPTION: &'static str = "configuration name";
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
-#[serde(try_from = "String", bound = "N: Noun")]
-pub struct Name<N> {
-    text: String,
-    noun: PhantomData<N>,
-}
-
-impl<N: Noun> Name<N> {
-    pub fn into_string(self) -> String {
-        self.text
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.text
+impl From<Kind> for TaskType {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Copy => Self::Copy,
+            Kind::Sync => Self::Sync,
+            Kind::Zip => Self::Zip,
+            Kind::Tar => Self::Tar,
+            Kind::Jar => Self::Jar,
+            Kind::War => Self::War,
+            Kind::Ear => Self::Ear,
+        }
     }
 }
 
-impl<N> Borrow<str> for Name<N> {
-    fn borrow(&self) -> &str {
-        &self.text
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MissingValue {
+    task_type: TaskType,
+    property: TaskProperty,
 }
 
-impl<N: Noun> TryFrom<String> for Name<N> {
-    type Error = NameError;
+impl MissingValue {
+    #[must_use]
+    pub const fn new(task_type: TaskType, property: TaskProperty) -> Self {
+        Self { task_type, property }
+    }
 
-    fn try_from(text: String) -> Result<Self, NameError> {
-        validate(&text, N::DESCRIPTION).map(|()| Self {
-            text,
-            noun: PhantomData,
+    #[must_use]
+    pub const fn task_type(self) -> TaskType {
+        self.task_type
+    }
+
+    pub fn describe(self, task: impl Display) -> impl Display {
+        let ((name, qualified), property) = (self.task_type.type_name(), self.property);
+        fmt::from_fn(move |f| {
+            write!(
+                f,
+                "A problem was found with the configuration of task '{task}' (type '{name}').\n  \
+                 - Type '{qualified}' property '{property}' doesn't have a configured value.\n    \n    \
+                 Reason: This property isn't marked as optional and no value has been configured.\n    \n    \
+                 Possible solutions:\n      1. Assign a value to '{property}'.\n      \
+                 2. Mark property '{property}' as optional."
+            )
         })
-    }
-}
-
-#[derive(Debug, Error)]
-pub enum NameError {
-    #[error("The {0} must not be empty.")]
-    Empty(&'static str),
-    #[error(
-        "The {description} '{name}' must not contain any of the following characters: [{}].",
-        FORBIDDEN.iter().format(", ")
-    )]
-    Forbidden { description: &'static str, name: String },
-    #[error("The {description} '{name}' must not start or end with a '{FORBIDDEN_AT_EDGE}'.")]
-    Edge { description: &'static str, name: String },
-    #[error("Included build '{0}' does not exist.")]
-    MissingBuild(String),
-    #[error("Included build '{0}' is not a directory.")]
-    BuildNotDirectory(String),
-    #[error("Included build {0} has build name 'buildSrc' which cannot be used as it is a reserved name.")]
-    ReservedBuild(String),
-    #[error("Included build {dir} has build path {path} which is the same as included build {existing}")]
-    SamePath { dir: String, path: Path, existing: String },
-    #[error("Included build in {dir} has name '{name}' which is the same as a project of the main build.")]
-    ProjectName { dir: String, name: String },
-}
-
-pub fn validate(name: &str, description: &'static str) -> Result<(), NameError> {
-    let owned = || name.to_owned();
-    if name.is_empty() {
-        Err(NameError::Empty(description))
-    } else if name.contains(FORBIDDEN) {
-        Err(NameError::Forbidden {
-            description,
-            name: owned(),
-        })
-    } else if name.starts_with(FORBIDDEN_AT_EDGE) || name.ends_with(FORBIDDEN_AT_EDGE) {
-        Err(NameError::Edge {
-            description,
-            name: owned(),
-        })
-    } else {
-        Ok(())
     }
 }

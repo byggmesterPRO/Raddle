@@ -5,9 +5,8 @@ use strum::{Display, IntoStaticStr};
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
-    ConfigurationId, Configurations, FilePattern, IvyRepository, ProjectId, PublicationId, RepositoryId, TaskId,
+    ConfigurationId, Configurations, IvyRepository, ProjectId, PublicationId, RepositoryId,
     config::{GRADLE_ARTIFACT_PATTERN, IDENTIFIER_CHARACTERS, JAVA_VARIANTS, MODULE_SEPARATOR},
-    name::TaskType,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Display, IntoStaticStr, Deserialize)]
@@ -79,13 +78,14 @@ pub struct Publication {
     kind: PublicationKind,
     component: Option<Component>,
     signing: Option<bool>,
+    marker: Option<Marker>,
     identity: Identity,
 }
 
 impl Publication {
     pub(crate) fn new(
         (project, name, kind): (ProjectId, String, PublicationKind),
-        (component, signing): (Option<Component>, Option<bool>),
+        (component, signing, marker): (Option<Component>, Option<bool>, Option<Marker>),
         identity: Identity,
     ) -> Self {
         Self {
@@ -94,8 +94,14 @@ impl Publication {
             kind,
             component,
             signing,
+            marker,
             identity,
         }
+    }
+
+    #[must_use]
+    pub const fn marker(&self) -> Option<&Marker> {
+        self.marker.as_ref()
     }
 
     #[must_use]
@@ -247,50 +253,24 @@ fn owned_by<K: From<usize> + Into<usize>, T>(
     (start..end).map(K::from)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Publish {
-    pub publication: PublicationId,
-    pub descriptor: TaskId,
-    pub metadata: Option<TaskId>,
+#[derive(Debug)]
+pub struct Marker {
+    plugin: PublicationId,
+    name: Option<String>,
+    description: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PublishingAction {
-    GenerateMavenPom(PublicationId, FilePattern),
-    GenerateIvyDescriptor(PublicationId, FilePattern),
-    GenerateModuleMetadata(PublicationId, FilePattern),
-    PublishToMavenLocal(Publish),
-    PublishToMavenRepository(Publish, RepositoryId),
-    PublishToIvyRepository(Publish, RepositoryId),
-    Sign(Publish),
-}
-
-impl PublishingAction {
-    pub(crate) const fn output(&self) -> Option<&FilePattern> {
-        match self {
-            Self::GenerateMavenPom(_, output)
-            | Self::GenerateIvyDescriptor(_, output)
-            | Self::GenerateModuleMetadata(_, output) => Some(output),
-            Self::PublishToMavenLocal(_)
-            | Self::PublishToMavenRepository(..)
-            | Self::PublishToIvyRepository(..)
-            | Self::Sign(_) => None,
+impl Marker {
+    pub(crate) const fn new(plugin: PublicationId, name: Option<String>, description: Option<String>) -> Self {
+        Self {
+            plugin,
+            name,
+            description,
         }
     }
 
-    pub(crate) const fn is_untracked(&self) -> bool {
-        matches!(self, Self::GenerateIvyDescriptor(..) | Self::GenerateModuleMetadata(..))
-    }
-
-    pub(crate) const fn task_type(&self) -> TaskType {
-        match self {
-            Self::GenerateMavenPom(..) => TaskType::GenerateMavenPom,
-            Self::GenerateIvyDescriptor(..) => TaskType::GenerateIvyDescriptor,
-            Self::GenerateModuleMetadata(..) => TaskType::GenerateModuleMetadata,
-            Self::PublishToMavenLocal(_) => TaskType::PublishToMavenLocal,
-            Self::PublishToMavenRepository(..) => TaskType::PublishToMavenRepository,
-            Self::PublishToIvyRepository(..) => TaskType::PublishToIvyRepository,
-            Self::Sign(_) => TaskType::Sign,
-        }
+    #[must_use]
+    pub fn parts(&self) -> (PublicationId, Option<&str>, Option<&str>) {
+        (self.plugin, self.name.as_deref(), self.description.as_deref())
     }
 }

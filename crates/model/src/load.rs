@@ -33,8 +33,9 @@ use super::{
     Action, AttributeValue, Build, Builtin, CapabilityRequest, CatalogError, Command, Compatibility, Compile,
     Configuration, ConfigurationId, Configurations, Copied, Credentials, Exclude, FilePattern, FileSource,
     IvyRepository, IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency,
-    NotationError, Path, ProjectId, Projects, Properties, Property, Provider, PublicationId, Publish, ReferenceError,
-    Relation, Repository, RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks, Test, Toolchains,
+    NotationError, Path, ProjectId, Projects, Properties, Property, Provider, PublicationId, Publish, PublishingAction,
+    ReferenceError, Relation, Repository, RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks,
+    Test, Toolchains, action,
     config::{
         self, BASE_EXTENSION, BUILD_FILE, CATALOG_FILE, DESCRIPTION, GROUP, JAVA_EXTENSION, PUBLISHING_EXTENSION,
         SIGNING_EXTENSION, VERSION,
@@ -197,6 +198,7 @@ fn declaration(
         base,
         application,
         java_platform,
+        gradle_plugin,
         publishing,
         signing,
     } = file;
@@ -222,6 +224,7 @@ fn declaration(
             let project = (name, description.as_deref());
             let (source, main_class) = apply::application(application, &plugins, (&mut tasks, project), source)?;
             let source = apply::platform(java_platform, &plugins, (&configurations, &dependencies), source)?;
+            let (source, publishing) = apply::gradle_plugin(gradle_plugin, &plugins, (&mut tasks, publishing), source)?;
             if let Some(consistency) = java.consistent_resolution {
                 consistency.apply(&mut configurations);
             }

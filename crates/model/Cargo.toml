@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 regex.workspace = true
 raddle-copy.workspace = true
+raddle-name.workspace = true
 raddle-option.workspace = true
 raddle-rows.workspace = true
 raddle-text.workspace = true

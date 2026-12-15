@@ -4,9 +4,9 @@ use derive_more::From;
 use enum_map::EnumMap;
 
 use super::{
-    Action, Command, FilePattern, Implementation, JavaTool, Javadoc, Launching, MissingValue, Notations, OptionsFile,
-    Patterns, Reference, Relation, Relations, Resolve, Spec, TaskFile, TaskProperty, TaskSpec, TaskType, Testing,
-    Unresolved, config::JAVADOC_DIRECTORY, copy::Copying, files, patterns,
+    Action, Command, FilePattern, Implementation, Javadoc, Launching, MissingValue, Notations, OptionsFile, Patterns,
+    Reference, Relation, Relations, Resolve, Spec, TaskFile, TaskProperty, TaskSpec, TaskType, Testing, Unresolved,
+    config::JAVADOC_DIRECTORY, copy::Copying, development::Developing, files, patterns, tools::Tools,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,42 +21,6 @@ pub enum Invalid {
     Reference(Unresolved),
 }
 
-struct Tools {
-    compiler: Option<Spec>,
-    javadoc: Option<Spec>,
-    launcher: Option<Spec>,
-}
-
-impl TaskFile {
-    const fn tools(&mut self) -> Tools {
-        Tools {
-            compiler: self.java_compiler.take(),
-            javadoc: self.javadoc_tool.take(),
-            launcher: self.java_launcher.take(),
-        }
-    }
-}
-
-impl Tools {
-    fn given(&self) -> impl Iterator<Item = TaskProperty> {
-        [
-            (TaskProperty::JavaCompiler, self.compiler.is_some()),
-            (TaskProperty::JavadocTool, self.javadoc.is_some()),
-            (TaskProperty::JavaLauncher, self.launcher.is_some()),
-        ]
-        .into_iter()
-        .filter_map(|(property, given)| given.then_some(property))
-    }
-
-    fn into_spec(self, tool: JavaTool) -> Option<Spec> {
-        match tool {
-            JavaTool::Javac => self.compiler,
-            JavaTool::Javadoc => self.javadoc,
-            JavaTool::Java => self.launcher,
-        }
-    }
-}
-
 struct TypedProperties {
     command: Option<Command>,
     delete: Option<Vec<String>>,
@@ -68,6 +32,7 @@ struct TypedProperties {
     title: Option<String>,
     launching: Launching,
     testing: Testing,
+    developing: Developing,
     tools: Tools,
 }
 
@@ -89,6 +54,7 @@ impl TypedProperties {
         .filter_map(|(property, given)| given.then_some(property))
         .chain(self.launching.given())
         .chain(self.testing.given())
+        .chain(self.developing.given())
         .chain(self.tools.given())
     }
 
@@ -118,6 +84,7 @@ impl TypedProperties {
             title,
             launching,
             testing,
+            developing,
             tools,
         } = self;
         let toolchain = task_type.toolchain().and_then(|(tool, _)| tools.into_spec(tool));
@@ -165,13 +132,16 @@ impl TypedProperties {
             TaskType::JavaExec => Some(launching.java_exec(files(classpath, resolver)?, resolver.infers_module_path())),
             TaskType::CreateStartScripts => Some(launching.start_scripts(files(classpath, resolver)?)),
             TaskType::Test => Some(testing.test(files(classpath, resolver)?, resolver)?),
+            TaskType::GeneratePluginDescriptors | TaskType::PluginUnderTestMetadata => {
+                Some(developing.implementation(task_type, launching.output_directory, resolver)?)
+            }
         };
         Ok((implementation, toolchain))
     }
 }
 
 pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, Relations), Invalid> {
-    let (launching, testing, tools) = (task.launching(), task.testing(), task.tools());
+    let (launching, testing, tools, developing) = (task.launching(), task.testing(), task.tools(), task.developing());
     let copying = task.copying();
     let TaskFile {
         description,
@@ -209,6 +179,7 @@ pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, R
         title,
         launching,
         testing,
+        developing,
         tools,
     };
     let (implementation, toolchain) = typed.into_implementation(task_type, resolver)?;

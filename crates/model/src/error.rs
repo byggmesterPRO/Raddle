@@ -1,16 +1,14 @@
-use std::{
-    borrow::Cow,
-    fmt::{self, Display},
-    io,
-    path::PathBuf,
-};
+use std::{borrow::Cow, io, path::PathBuf};
 
 use miette::{Diagnostic, NamedSource, SourceSpan};
 use thiserror::Error;
 
 use super::{
     Path,
-    config::{IDENTIFIER_PATTERN, PLATFORM_DEPENDENCIES},
+    config::{
+        DECORATED_IVY_PUBLICATION, IDENTIFIER_PATTERN, MAVEN_PUBLICATION_TYPE, PLATFORM_DEPENDENCIES,
+        PLUGIN_MAVEN_PUBLICATION,
+    },
     name::{NameError, TaskProperty, TaskType},
 };
 
@@ -161,6 +159,9 @@ pub enum LoadErrorKind {
     #[error("Publication with name '{0}' not found.")]
     #[diagnostic(code(raddle::signing))]
     UnknownPublication(String),
+    #[error(transparent)]
+    #[diagnostic(code(raddle::plugin_development))]
+    Development(#[from] DevelopmentError),
     #[error("Distribution '{0}' must not have an empty distributionBaseName.")]
     #[diagnostic(code(raddle::distribution))]
     EmptyDistributionBaseName(&'static str),
@@ -253,41 +254,14 @@ pub enum CatalogError {
     Bundle { bundle: String, library: String },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MissingValue {
-    task_type: TaskType,
-    property: TaskProperty,
-}
-
-impl MissingValue {
-    pub(crate) const fn new(task_type: TaskType, property: TaskProperty) -> Self {
-        Self { task_type, property }
-    }
-
-    pub(crate) const fn task_type(self) -> TaskType {
-        self.task_type
-    }
-
-    pub fn describe(self, task: impl Display) -> impl Display {
-        let ((name, qualified), property) = (self.task_type.type_name(), self.property);
-        fmt::from_fn(move |f| {
-            writeln!(
-                f,
-                "A problem was found with the configuration of task '{task}' (type '{name}')."
-            )?;
-            writeln!(
-                f,
-                "  - Type '{qualified}' property '{property}' doesn't have a configured value."
-            )?;
-            writeln!(f, "    ")?;
-            writeln!(
-                f,
-                "    Reason: This property isn't marked as optional and no value has been configured."
-            )?;
-            writeln!(f, "    ")?;
-            writeln!(f, "    Possible solutions:")?;
-            writeln!(f, "      1. Assign a value to '{property}'.")?;
-            write!(f, "      2. Mark property '{property}' as optional.")
-        })
-    }
+#[derive(Debug, Error)]
+pub enum DevelopmentError {
+    #[error("Missing implementationClass for {0}")]
+    MissingImplementationClass(String),
+    #[error("Cannot add a Publication with name '{0}' as a Publication with that name already exists.")]
+    DuplicatePublication(String),
+    #[error(
+        "The domain object '{PLUGIN_MAVEN_PUBLICATION}' ({DECORATED_IVY_PUBLICATION}) is not a subclass of the given type ({MAVEN_PUBLICATION_TYPE})."
+    )]
+    PluginPublicationType,
 }

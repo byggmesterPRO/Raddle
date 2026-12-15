@@ -2361,6 +2361,7 @@ dependencies = [
  "raddle-model",
  "raddle-plan",
  "raddle-publish",
+ "raddle-script",
  "raddle-testing",
  "raddle-testing-jvm",
  "raddle-text",
@@ -2433,6 +2434,7 @@ dependencies = [
  "java-properties",
  "miette",
  "raddle-copy",
+ "raddle-name",
  "raddle-option",
  "raddle-rows",
  "raddle-testing",
@@ -2445,6 +2447,19 @@ dependencies = [
  "thiserror",
  "toml",
  "typed-index-collections",
+]
+
+[[package]]
+name = "raddle-name"
+version = "0.1.0"
+dependencies = [
+ "itertools",
+ "raddle-copy",
+ "raddle-option",
+ "raddle-toolchain",
+ "serde",
+ "strum",
+ "thiserror",
 ]
 
 [[package]]

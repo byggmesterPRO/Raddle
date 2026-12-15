@@ -2,6 +2,7 @@ use std::{borrow::Cow, cmp::Ordering, fmt};
 
 use derive_more::{From, Into};
 use glob::{Pattern, PatternError};
+use raddle_name as name;
 use serde::{Deserialize, Serialize};
 
 mod action;
@@ -10,13 +11,12 @@ mod dependency;
 mod error;
 mod java;
 mod load;
-mod name;
 mod project;
 mod publishing;
 mod resolution;
 mod task;
 
-pub use action::{Action, Command, Copied};
+pub use action::{Action, Command, Copied, Development, PluginDescriptor, Publish, PublishingAction, Role};
 pub use config::{BUILD_FILE, IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR, SETTINGS_FILE, STATE_DIR};
 pub use dependency::{
     Addition, ArtifactSelection, AttributeRule, AttributeSchema, AttributeValue, CapabilityRequest, CapabilityRules,
@@ -26,19 +26,19 @@ pub use dependency::{
     PluginError, Repository, RichVersion, RuleDependency, RuleTarget, Substitute, Transform, TransformAction,
     VariantRule, VersionConstraint,
 };
-pub use error::{CatalogError, LoadError, LoadErrorKind, MissingValue, NotationError, ReferenceError};
+pub use error::{CatalogError, LoadError, LoadErrorKind, NotationError, ReferenceError};
 pub use java::{Calculation, Compile, JavaTool, Javadoc, Language, Launch, StartScripts, Test, Toolchain};
 pub(crate) use java::{Compatibility, JavaVersion, Toolchains};
 pub use load::{load, user_home};
-pub use name::Role;
 pub use project::{
     Input, MainClass, Network, Projects, Properties, Property, Provider, Scope, StartParameter, Writes, allprojects,
     composite_providers, project_properties, project_property,
 };
 pub use publishing::{
-    Component, Coordinates, Publication, PublicationKind, Publications, Publish, PublishingAction,
-    PublishingRepository, RepositoryRoot, is_identifier,
+    Component, Coordinates, Marker, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
+    is_identifier,
 };
+pub use raddle_name::MissingValue;
 pub use raddle_option::{Argument, Builtin, OptionError, TaskOption, Token};
 pub use resolution::{
     CapabilityRule, CapabilitySelect, ComponentRequest, FailOn, LockMode, Locking, ResolutionStrategy, SelectionRule,

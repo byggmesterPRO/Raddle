@@ -1,6 +1,7 @@
 mod application;
 mod build;
 mod copy;
+mod development;
 mod distribution;
 mod ear;
 mod notation;
@@ -10,10 +11,12 @@ mod publishing;
 mod settings;
 mod split;
 mod testing;
+mod tools;
 mod war;
 
 pub use application::ApplicationFile;
 pub use build::BuildFile;
+pub use development::GradlePluginFile;
 pub use distribution::distribute;
 pub use notation::Unresolved;
 pub use platform::JavaPlatformFile;
@@ -38,18 +41,20 @@ use toml::Spanned;
 
 use super::{
     Action, Command, Compatibility, Compile, ConfigurationId, Convention, Copied, FilePattern, FileSource, IvyRoot,
-    Javadoc, Launch, LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation,
-    Repository, Scope, StartScripts, TaskId, TaskSpec, Test, config,
+    Javadoc, Launch, LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, PublicationId,
+    ReferenceError, Relation, Repository, Scope, StartScripts, TaskId, TaskSpec, Test,
+    action::{Development, PluginDescriptor},
+    config,
     dependencies::{
         AttributesSchemaFile, BuildscriptFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile,
         JavaFile, LockingFile, ModuleFile, RepositoryFile, TransformFile,
     },
-    error::MissingValue,
-    name::{self, Configuration as ConfigurationNoun, Name, Project, Task, TaskProperty, TaskType},
+    error::DevelopmentError,
+    name::{self, Configuration as ConfigurationNoun, MissingValue, Name, Project, Task, TaskProperty, TaskType},
     plugins::{BaseFile, PluginManagementFile, PluginSpec},
     project::{Include, Layout, MainClass, Provider},
     publishing::{
-        Component, Identity, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
+        Component, Identity, Marker, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
         is_identifier,
     },
     read,
@@ -83,7 +88,7 @@ pub trait Resolve {
     fn installation(&self) -> Option<TaskId>;
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct TaskFile {
     description: Option<String>,
@@ -127,6 +132,9 @@ pub struct TaskFile {
     filter: Option<FilterFile>,
     test_framework: Option<FrameworkFile>,
     ignore_failures: Option<bool>,
+    plugin_classpath: Notations,
+    #[serde(skip)]
+    declarations: Option<Vec<PluginDescriptor>>,
     #[serde(default)]
     inputs: Vec<FileNotation<FilePattern>>,
     #[serde(default)]
@@ -199,6 +207,8 @@ impl TaskFile {
             filter,
             test_framework,
             ignore_failures,
+            plugin_classpath,
+            declarations,
             inputs,
             sources,
             outputs,
@@ -224,7 +234,8 @@ impl TaskFile {
             generate_deployment_descriptor, deployment_descriptor, classpath, destination_directory,
             title, main_class, main_module, jvm_args, args, application_name, executable_dir,
             default_jvm_opts, output_directory, java_compiler, javadoc_tool, java_launcher,
-            test_classes_dirs, filter, test_framework, ignore_failures, enabled, timeout
+            test_classes_dirs, filter, test_framework, ignore_failures, enabled, timeout, plugin_classpath,
+            declarations
         );
         self.delete = extended(self.delete, delete);
         self.from = extended(self.from, from);

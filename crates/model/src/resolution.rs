@@ -8,9 +8,8 @@ use serde::Deserialize;
 use typed_index_collections::TiVec;
 
 use super::{
-    AttributeSchema, ComponentDetails, ComponentRule, ConfigurationId, Module, ModulePattern, PlatformOwner, ProjectId,
-    Transform, VersionConstraint,
-    dependency::{ArtifactSelection, Content, DependencyRule, Exclusive, Substitute},
+    ArtifactSelection, AttributeSchema, ComponentDetails, ComponentRule, ConfigurationId, Content, DependencyRule,
+    Exclusive, Module, ModulePattern, PlatformOwner, ProjectId, Substitute, Transform, VersionConstraint,
 };
 
 fn matches(pattern: &ModulePattern, group: &str, name: &str) -> bool {

@@ -175,6 +175,8 @@ pub(crate) enum Plugin {
     Java,
     JavaLibrary,
     JavaPlatform,
+    #[strum(serialize = "java-gradle-plugin")]
+    JavaGradle,
     Distribution,
     Application,
     War,
@@ -187,20 +189,10 @@ pub(crate) enum Plugin {
 
 impl Plugin {
     pub(crate) const fn rules(self) -> &'static [&'static str] {
-        match self {
-            Self::Base => &[CLEAN_RULE_DESCRIPTION, BUILD_RULE_DESCRIPTION],
-            Self::JvmEcosystem
-            | Self::Java
-            | Self::JavaLibrary
-            | Self::JavaPlatform
-            | Self::Distribution
-            | Self::Application
-            | Self::War
-            | Self::Ear
-            | Self::Publishing
-            | Self::MavenPublish
-            | Self::IvyPublish
-            | Self::Signing => &[],
+        if matches!(self, Self::Base) {
+            &[CLEAN_RULE_DESCRIPTION, BUILD_RULE_DESCRIPTION]
+        } else {
+            &[]
         }
     }
 
@@ -211,6 +203,13 @@ impl Plugin {
             Self::Java => &[Self::Base, Self::JvmEcosystem, Self::Java],
             Self::JavaLibrary => &[Self::Base, Self::JvmEcosystem, Self::Java, Self::JavaLibrary],
             Self::JavaPlatform => &[Self::Base, Self::JvmEcosystem, Self::JavaPlatform],
+            Self::JavaGradle => &[
+                Self::Base,
+                Self::JvmEcosystem,
+                Self::Java,
+                Self::JavaLibrary,
+                Self::JavaGradle,
+            ],
             Self::Distribution => &[Self::Base, Self::Distribution],
             Self::Application => &[
                 Self::Base,
@@ -242,6 +241,7 @@ impl Plugin {
                 | Self::Java
                 | Self::JavaLibrary
                 | Self::JavaPlatform
+                | Self::JavaGradle
                 | Self::Distribution
                 | Self::Application
                 | Self::War
