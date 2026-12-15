@@ -212,11 +212,10 @@ pub fn setup(context: (&Build, &Session), dir: &Path, task: TaskId, compile: &Co
 pub fn command<'p>(
     setup: &'p Setup,
     temporary: &Path,
-    compile: &Compile,
+    (arguments, module_version): (&[String], Option<&str>),
     sources: impl Iterator<Item = &'p Path>,
     incremental: bool,
 ) -> Result<Process, ActionError> {
-    let arguments = compile.arguments.as_slice();
     let options = Options {
         language: setup.language,
         destination: &setup.destination,
@@ -227,7 +226,7 @@ pub fn command<'p>(
             .then_some(setup.sourcepath.as_slice()),
     };
     let modules = Modules {
-        version: compile.module_version.as_deref(),
+        version: module_version,
         path: &setup.module_path,
     };
     let classpath = iter::once(setup.destination.as_path())

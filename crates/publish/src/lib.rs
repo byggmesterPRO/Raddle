@@ -9,6 +9,7 @@ mod metadata;
 mod module;
 mod pom;
 mod repository;
+mod sign;
 mod validate;
 mod xml;
 
@@ -35,7 +36,7 @@ pub fn pom(build: &Build, publication: PublicationId) -> Result<Pom<'_>, Publish
     Pom::new(build, publication).map_err(PublishError::from)
 }
 
-pub fn run(build: &Build, dir: &Path, action: &PublishingAction) -> Result<(), PublishError> {
+pub fn run(build: &Build, (dir, task): (&Path, impl Display), action: &PublishingAction) -> Result<(), PublishError> {
     let publications = build.publications();
     let (publish, destination) = match action {
         PublishingAction::GenerateMavenPom(id, path) => return generate(&dir.join(path.as_ref()), pom(build, *id)?),
@@ -46,6 +47,7 @@ pub fn run(build: &Build, dir: &Path, action: &PublishingAction) -> Result<(), P
             let module = Module::new(build, *id)?;
             return Ok(write(&dir.join(path.as_ref()), |out| module.write(out))?);
         }
+        PublishingAction::Sign(publish) => return sign::sign(build, dir, publish, task),
         PublishingAction::PublishToMavenLocal(publish) => (publish, None),
         PublishingAction::PublishToMavenRepository(publish, target)
         | PublishingAction::PublishToIvyRepository(publish, target) => {

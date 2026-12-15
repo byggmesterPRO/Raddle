@@ -34,6 +34,9 @@ pub fn requests(
                 let (target, artifact, problem) = management.target(&id, version.as_deref());
                 let (target, artifact) = (target.map(str::to_owned), artifact.map(str::to_owned));
                 let plugin = core(&id);
+                if let Some(conflict) = plugin.and_then(|plugin| plugin.conflict(&applied)) {
+                    return Err((Rejected::Plugin(PluginError::Incompatible(id, conflict)), span));
+                }
                 let external = plugin.is_none() && problem.is_none();
                 let marker = marker(&id, (&target, &artifact)).filter(|_| external);
                 let marker = marker.transpose().map_err(|error| (Rejected::Reference(error), span))?;

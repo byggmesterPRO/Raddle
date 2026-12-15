@@ -1093,3 +1093,52 @@ fn build_environment_renders_the_buildscript_classpath_like_gradle() {
         .join("\n");
     assert_fixture_snapshot!(BUILDSCRIPT, out);
 }
+
+const JAVA_PLUGINS: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    include = ["lib", "platform"]
+    --- repo/g/core/1/core-1.pom
+    <project><groupId>g</groupId><artifactId>core</artifactId><version>1</version></project>
+    --- repo/g/core/1/core-1.jar
+    core
+    --- repo/g/api/1/api-1.pom
+    <project><groupId>g</groupId><artifactId>api</artifactId><version>1</version></project>
+    --- repo/g/api/1/api-1.jar
+    api
+    --- build.toml
+    --- lib/build.toml
+    plugins = ["java-library"]
+    repositories = [{ maven = "../repo" }]
+    [dependencies]
+    api = ["g:api:1"]
+    compileOnlyApi = ["g:core:1"]
+    --- platform/build.toml
+    plugins = ["java-platform"]
+    repositories = [{ maven = "../repo" }]
+    [constraints]
+    api = ["g:core:1"]
+"#};
+
+#[test]
+fn java_library_and_platform_configurations_follow_gradle() {
+    let dir = unpack(JAVA_PLUGINS).expect("fixture unpacks");
+    let (build, _) = load(dir.path(), StartParameter::default()).expect("build loads");
+    let [lib, platform] = [0, 1].map(|index| build.projects().children(Projects::ROOT)[index]);
+    let report = [lib, platform]
+        .map(|project| raddle_help::render(&build, project, &Invocation::Dependencies { configuration: None }))
+        .join("\n");
+    let rejected = [
+        "plugins = [\"java\", \"java-platform\"]\n",
+        "plugins = [\"java-platform\", \"java-library\"]\n",
+        "plugins = [\"java-platform\"]\n[dependencies]\nruntime = [\"g:core:1\"]\n",
+        "plugins = [\"java-platform\"]\n[java-platform]\nallow-dependencies = true\n[dependencies]\nruntime = [\"g:core:1\"]\n",
+        "[java-platform]\nallow-dependencies = true\n",
+    ]
+    .map(|text| {
+        std::fs::write(dir.path().join("platform/build.toml"), text).expect("build file writes");
+        load(dir.path(), StartParameter::default()).map_or_else(|error| format!("{error}\n"), |_| "loaded\n".to_owned())
+    })
+    .concat();
+    assert_fixture_snapshot!(JAVA_PLUGINS, format!("{report}\n{rejected}"));
+}

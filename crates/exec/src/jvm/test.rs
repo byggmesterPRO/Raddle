@@ -10,7 +10,7 @@ use raddle_console::{Event, LogLevel};
 use raddle_deps::Session;
 use raddle_model::{Build, JavaTool, TaskId, Test};
 use raddle_plan::NodeId;
-use raddle_testing_jvm::{self as testing, Filter, Launched};
+use raddle_testing_jvm::{self as testing, Filter, Framework, Launched};
 
 use super::{
     ActionError, Exited, Shared,
@@ -28,7 +28,7 @@ pub fn run(
     (timeout, node): (Option<Duration>, NodeId),
     shared: Shared<'_, '_>,
 ) -> Result<bool, ActionError> {
-    let filter = Filter::new((test.includes(), test.excludes()), tests);
+    let filter = Filter::new(test.filter(), tests);
     let [junit, html] = test.reports().each_ref().map(|report| dir.join(report.as_ref()));
     let temporary = dir.join(TEMPORARY_DIRECTORY).join(task);
     let reports = temporary.join(TEST_REPORTS_DIRECTORY);
@@ -41,7 +41,7 @@ pub fn run(
     let classpath = entries(fingerprint::roots((build, session), dir, test.classpath())?)?;
     let file = temporary.join(TEST_ARGUMENTS_FILE);
     let started = SystemTime::now();
-    let selected = match arguments(&file, (&classes, &classpath), filter, &reports) {
+    let selected = match arguments(&file, (&classes, &classpath), (filter, test.framework()), &reports) {
         Ok(selected) => selected,
         Err(source) => return Err(ActionError::ArgumentsFile { path: file, source }),
     };
@@ -70,7 +70,7 @@ pub fn run(
         Launched::read(&reports)?
     };
     let results = reported.parse()?;
-    testing::write(&results, (&junit, &html), started)?;
+    testing::write(&results, (&junit, &html), (started, build.tasks().path(id)))?;
     shared.print(
         node,
         (Event::TEST_EVENT, LogLevel::Lifecycle),
@@ -90,14 +90,14 @@ pub fn run(
 fn arguments(
     file: &Path,
     (classes, classpath): (&[PathBuf], &[PathBuf]),
-    filter: Filter<'_>,
+    selection: (Filter<'_>, (Framework, &[String], &[String])),
     reports: &Path,
 ) -> io::Result<usize> {
     file.parent().map_or(Ok(()), fs::create_dir_all)?;
     let (mut out, mut text) = (BufWriter::new(File::create(file)?), String::new());
     argument(&mut out, &mut text, format_args!("{CLASSPATH_FLAG}"))?;
     argument(&mut out, &mut text, format_args!("{}", Joined(classpath)))?;
-    let selected = testing::launcher(classes, filter, reports, |next| argument(&mut out, &mut text, next))?;
+    let selected = testing::launcher(classes, selection, reports, |next| argument(&mut out, &mut text, next))?;
     out.flush().map(|()| selected)
 }
 

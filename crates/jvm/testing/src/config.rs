@@ -64,3 +64,28 @@ pub(crate) const ESCAPE: char = '\\';
 pub(crate) const FAILED: &str = "FAILED";
 pub(crate) const LOCATION_PREFIX: &str = " at ";
 pub(crate) const DISPLAY_NAME: &str = "display-name: ";
+pub(crate) const ENGINE_OPTION: &str = "--include-engine=";
+pub(crate) const INCLUDE_TAG_OPTION: &str = "--include-tag=";
+pub(crate) const EXCLUDE_TAG_OPTION: &str = "--exclude-tag=";
+pub(crate) const VINTAGE_ENGINE: &str = "junit-vintage";
+pub(crate) const TESTNG_ENGINE: &str = "testng";
+pub(crate) const DOCTYPE: &str = "<!DOCTYPE html>";
+pub(crate) const MARKUP_DEPTH: usize = 24;
+pub(crate) const BASE_STYLE: (&str, &str) = ("css/base-style.css", include_str!("report/base-style.css"));
+pub(crate) const STYLE: (&str, &str) = ("css/style.css", include_str!("report/style.css"));
+pub(crate) const SCRIPT: (&str, &str) = ("js/report.js", include_str!("report/report.js"));
+pub(crate) const PARENT: &str = "../";
+pub(crate) const PAGE_EXTENSION: &str = ".html";
+pub(crate) const ROOT_PREFIX: &str = "Gradle Test Run ";
+pub(crate) const ALL_RESULTS: &str = "All Results";
+pub(crate) const TITLE_PREFIX: &str = "Test results - ";
+pub(crate) const GENERATOR: &str = concat!("Raddle ", env!("CARGO_PKG_VERSION"));
+pub(crate) const GENERATOR_LINK: &str = "https://www.gradle.org";
+pub(crate) const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+pub(crate) const URL_SAFE: &str = "-._~!$'()*,;&=@:+";
+pub(crate) const SUMMARY: &str = "summary";
+pub(crate) const SUCCESS_STATUS: &str = "success";
+pub(crate) const SKIPPED_STATUS: &str = "skipped";
+pub(crate) const FAILURES_STATUS: &str = "failures";

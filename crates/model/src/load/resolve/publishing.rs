@@ -55,6 +55,7 @@ pub enum PublishingTask {
     Local(PublicationId),
     Remote(PublicationId, RepositoryId),
     Repository(RepositoryId),
+    Sign(PublicationId),
 }
 
 impl PublishingTask {
@@ -81,6 +82,7 @@ impl PublishingTask {
                     Some(Self::Descriptor(publication)),
                     Some(Self::Metadata(publication)),
                     (kind == PublicationKind::Maven).then_some(Self::Local(publication)),
+                    publications.get(publication).signing().map(|_| Self::Sign(publication)),
                 ]
                 .into_iter()
                 .flatten()
@@ -111,6 +113,7 @@ impl PublishingTask {
                 repository(target)
             )),
             Self::Repository(target) => Cow::Owned(format!("publishAllPublicationsTo{}Repository", repository(target))),
+            Self::Sign(id) => Cow::Owned(format!("sign{}Publication", publication(id))),
         }
     }
 
@@ -150,6 +153,7 @@ impl PublishingTask {
                 publications.repository(target).kind(),
                 repository(target)
             )),
+            Self::Sign(id) => Cow::Owned(format!("Signs all artifacts in the '{}' publication.", publication(id))),
         }
     }
 
@@ -169,6 +173,7 @@ impl PublishingTask {
             metadata: published.filter(|_| publications.publishes_metadata(publication)),
         };
         let generators = [Some(publish.descriptor), published].into_iter().flatten();
+        let generators = generators.chain(task(Self::Sign(publication)));
         let depends_on = generators.chain(artifacts((publications, configurations), publication));
         (publish, depends_on.collect())
     }
@@ -236,6 +241,11 @@ impl PublishingTask {
                 let (publish, depends_on) = publish(publication);
                 (Some(PublishingAction::PublishToMavenLocal(publish)), true, depends_on)
             }
+            Self::Sign(publication) => {
+                let (publish, mut depends_on) = publish(publication);
+                depends_on.retain(|&dependency| Some(dependency) != task(self));
+                (Some(PublishingAction::Sign(publish)), true, depends_on)
+            }
             Self::Remote(publication, target) => {
                 let (publish, depends_on) = publish(publication);
                 let action = match publications.repository(target).kind() {
@@ -245,8 +255,9 @@ impl PublishingTask {
                 (Some(action), true, depends_on)
             }
         };
+        let group = (!matches!(self, Self::Sign(_))).then_some(Cow::Borrowed(PUBLISH_GROUP));
         let spec = TaskSpec::generated(
-            (Some(self.description(publications)), Some(Cow::Borrowed(PUBLISH_GROUP))),
+            (Some(self.description(publications)), group),
             action.map(|action| Implementation::Action(Action::Publishing(action))),
             enabled,
         );

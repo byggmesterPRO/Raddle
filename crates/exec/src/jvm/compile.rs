@@ -61,7 +61,11 @@ pub fn run(
         (&mut analyzer, &mut classpath),
         (shared, node, started),
     );
-    let javac = (&setup, temporary.as_path(), compile);
+    let javac = (
+        &setup,
+        temporary.as_path(),
+        (compile.arguments.as_slice(), compile.module_version.as_deref()),
+    );
     let process = (dir, spec.timeout(), node);
     match decision {
         None => {
@@ -150,12 +154,12 @@ fn decide<'a>(
 }
 
 fn compiled<'p>(
-    (setup, temporary, compile): (&'p Setup, &Path, &Compile),
+    (setup, temporary, arguments): (&'p Setup, &Path, (&[String], Option<&str>)),
     (sources, incremental): (impl Iterator<Item = &'p Path>, bool),
     (dir, timeout, node): (&Path, Option<Duration>, NodeId),
     shared: Shared<'_, '_>,
 ) -> Result<bool, ActionError> {
-    let process = javac::command(setup, temporary, compile, sources, incremental)?;
+    let process = javac::command(setup, temporary, arguments, sources, incremental)?;
     spawn(
         (process, &setup.javac.display()),
         dir,

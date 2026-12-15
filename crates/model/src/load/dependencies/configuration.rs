@@ -144,6 +144,10 @@ pub struct ConfigurationFile {
 }
 
 impl ConfigurationFile {
+    pub(crate) fn parents(&self) -> impl Iterator<Item = &str> {
+        self.extends_from.iter().map(Spanned::get_ref).map(String::as_str)
+    }
+
     pub(crate) fn configure(mut self, configuration: Self) -> Self {
         let Self {
             description,

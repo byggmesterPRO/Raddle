@@ -1,0 +1,31 @@
+[configurations.api]
+role = "dependency-scope"
+
+[configurations.apiElements]
+role = "consumable"
+extends-from = ["api"]
+attributes = { "org.gradle.usage" = "java-api", "org.gradle.category" = "platform" }
+
+[configurations.enforcedApiElements]
+role = "consumable"
+extends-from = ["api"]
+attributes = { "org.gradle.usage" = "java-api", "org.gradle.category" = "enforced-platform" }
+
+[configurations.runtime]
+role = "dependency-scope"
+extends-from = ["api"]
+
+[configurations.runtimeElements]
+role = "consumable"
+extends-from = ["runtime"]
+attributes = { "org.gradle.usage" = "java-runtime", "org.gradle.category" = "platform" }
+
+[configurations.enforcedRuntimeElements]
+role = "consumable"
+extends-from = ["runtime"]
+attributes = { "org.gradle.usage" = "java-runtime", "org.gradle.category" = "enforced-platform" }
+
+[configurations.classpath]
+role = "resolvable"
+extends-from = ["runtime"]
+attributes = { "org.gradle.usage" = "java-runtime", "org.gradle.libraryelements" = "jar" }

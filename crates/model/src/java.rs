@@ -1,5 +1,6 @@
 use std::{fmt, path::Path as FsPath};
 
+use raddle_testing_jvm::Framework;
 use raddle_toolchain::{Environment, Registry, Spec, Unavailable, major_version};
 pub use raddle_toolchain::{JavaTool, Toolchain};
 use serde::{
@@ -180,8 +181,7 @@ pub struct Test {
     pub(crate) classes: Vec<FileSource>,
     pub(crate) classpath: Vec<FileSource>,
     pub(crate) reports: [FilePattern; 2],
-    pub(crate) includes: Vec<String>,
-    pub(crate) excludes: Vec<String>,
+    pub(crate) selection: (Framework, Vec<String>, [usize; 3]),
     pub(crate) ignore_failures: bool,
 }
 
@@ -202,13 +202,15 @@ impl Test {
     }
 
     #[must_use]
-    pub fn includes(&self) -> &[String] {
-        &self.includes
+    pub fn filter(&self) -> (&[String], &[String]) {
+        let (_, patterns, [excludes, tags, _]) = &self.selection;
+        (&patterns[..*excludes], &patterns[*excludes..*tags])
     }
 
     #[must_use]
-    pub fn excludes(&self) -> &[String] {
-        &self.excludes
+    pub fn framework(&self) -> (Framework, &[String], &[String]) {
+        let (framework, patterns, [_, tags, excluded]) = &self.selection;
+        (*framework, &patterns[*tags..*excluded], &patterns[*excluded..])
     }
 
     #[must_use]

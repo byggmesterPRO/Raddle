@@ -1,0 +1,110 @@
+---
+source: crates/help/tests/reports.rs
+description: "--- settings.toml\nname = \"demo\"\ninclude = [\"lib\", \"platform\"]\n--- repo/g/core/1/core-1.pom\n<project><groupId>g</groupId><artifactId>core</artifactId><version>1</version></project>\n--- repo/g/core/1/core-1.jar\ncore\n--- repo/g/api/1/api-1.pom\n<project><groupId>g</groupId><artifactId>api</artifactId><version>1</version></project>\n--- repo/g/api/1/api-1.jar\napi\n--- build.toml\n--- lib/build.toml\nplugins = [\"java-library\"]\nrepositories = [{ maven = \"../repo\" }]\n[dependencies]\napi = [\"g:api:1\"]\ncompileOnlyApi = [\"g:core:1\"]\n--- platform/build.toml\nplugins = [\"java-platform\"]\nrepositories = [{ maven = \"../repo\" }]\n[constraints]\napi = [\"g:core:1\"]\n"
+---
+
+------------------------------------------------------------
+Project ':lib'
+------------------------------------------------------------
+
+annotationProcessor - Annotation processors and their dependencies for source set 'main'.
+No dependencies
+
+api - API dependencies for the 'main' feature. (n)
+\--- g:api:1 (n)
+
+apiElements - API elements for the 'main' feature. (n)
++--- g:api:1 (n)
+\--- g:core:1 (n)
+
+compileClasspath - Compile classpath for source set 'main'.
++--- g:core:1
+\--- g:api:1
+
+compileOnly - Compile-only dependencies for the 'main' feature. (n)
+\--- g:core:1 (n)
+
+compileOnlyApi - Compile-only API dependencies for the 'main' feature. (n)
+\--- g:core:1 (n)
+
+default - Configuration for default artifacts. (n)
+\--- g:api:1 (n)
+
+implementation - Implementation dependencies for the 'main' feature. (n)
+\--- g:api:1 (n)
+
+runtimeClasspath - Runtime classpath of source set 'main'.
+\--- g:api:1
+
+runtimeElements - Runtime elements for the 'main' feature. (n)
+\--- g:api:1 (n)
+
+runtimeOnly - Runtime-only dependencies for the 'main' feature. (n)
+No dependencies
+
+testAnnotationProcessor - Annotation processors and their dependencies for source set 'test'.
+No dependencies
+
+testCompileClasspath - Compile classpath for source set 'test'.
++--- g:core:1
+\--- g:api:1
+
+testCompileOnly - Compile only dependencies for source set 'test'. (n)
+\--- g:core:1 (n)
+
+testImplementation - Implementation only dependencies for source set 'test'. (n)
+\--- g:api:1 (n)
+
+testRuntimeClasspath - Runtime classpath of source set 'test'.
+\--- g:api:1
+
+testRuntimeOnly - Runtime only dependencies for source set 'test'. (n)
+No dependencies
+
+(n) - A dependency or dependency configuration that cannot be resolved.
+
+A web-based, searchable dependency report is available by adding the --scan option.
+
+
+------------------------------------------------------------
+Project ':platform'
+------------------------------------------------------------
+
+api (n)
+\--- g:core:1 (n)
+
+apiElements (n)
+\--- g:core:1 (n)
+
+classpath
+No dependencies
+
+enforcedApiElements (n)
+\--- g:core:1 (n)
+
+enforcedRuntimeElements (n)
+\--- g:core:1 (n)
+
+runtime (n)
+\--- g:core:1 (n)
+
+runtimeElements (n)
+\--- g:core:1 (n)
+
+(n) - A dependency or dependency configuration that cannot be resolved.
+
+A web-based, searchable dependency report is available by adding the --scan option.
+
+An exception occurred applying plugin request [id: 'java-platform']
+> Failed to apply plugin 'org.gradle.java-platform'.
+   > The "java-platform" plugin cannot be applied together with the "java" (or "java-library") plugin. A project is either a platform or a library but cannot be both at the same time.
+An exception occurred applying plugin request [id: 'java-library']
+> Failed to apply plugin 'org.gradle.java-library'.
+   > The "java" or "java-library" plugin cannot be applied together with the "java-platform" plugin. A project is either a platform or a library but cannot be both at the same time.
+Adding dependencies to platforms is not allowed by default.
+Most likely you want to add constraints instead.
+If you did this intentionally, you need to configure the platform extension to allow dependencies:
+    javaPlatform.allowDependencies()
+Found dependencies in the 'runtime' configuration.
+loaded
+Unresolved reference: java-platform

@@ -51,6 +51,7 @@ parking_lot = "0.13"
 pgp = { version = "0.22", default-features = false }
 postcard = { version = "1.1", features = ["use-std"] }
 proptest = "1.12"
+rand = "0.8"
 regex = "1.13"
 roxmltree = "0.21"
 rustc-hash = "2.1"
