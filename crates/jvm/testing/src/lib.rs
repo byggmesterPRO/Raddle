@@ -4,7 +4,7 @@ mod error;
 mod events;
 mod filter;
 mod framework;
-mod html;
+mod report;
 mod results;
 mod xml;
 
@@ -50,7 +50,11 @@ pub fn launcher(
     detect::classes(dirs, filter, |class| argument(format_args!("{CLASS_OPTION}{class}")))
 }
 
-pub fn write(results: &Results<'_>, (junit, html): (&Path, &Path), started: SystemTime) -> Result<(), TestError> {
+pub fn write(
+    results: &Results<'_>,
+    (junit, html): (&Path, &Path),
+    (started, task): (SystemTime, &dyn fmt::Display),
+) -> Result<(), TestError> {
     fs::create_dir_all(junit).map_err(|source| TestError::Write {
         path: junit.to_path_buf(),
         source,
@@ -80,8 +84,10 @@ pub fn write(results: &Results<'_>, (junit, html): (&Path, &Path), started: Syst
             source,
         })
     })?;
-    let index = html.join(INDEX_FILE);
-    file(&index, |out| html::index(out, results)).map_err(|source| TestError::Write { path: index, source })
+    report::write(html, results, task, started).map_err(|source| TestError::Write {
+        path: html.join(INDEX_FILE),
+        source,
+    })
 }
 
 pub fn verdict(

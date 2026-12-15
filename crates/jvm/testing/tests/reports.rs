@@ -115,13 +115,30 @@ fn results_are_logged_and_written_like_gradle() {
     let (junit, html) = (dir.path().join("test-results"), dir.path().join("html"));
     fs::create_dir_all(&junit).expect("results directory is created");
     fs::write(junit.join("TEST-stale.xml"), "").expect("stale result is written");
-    write(&results, (&junit, &html), UNIX_EPOCH).expect("reports are written");
+    write(&results, (&junit, &html), (UNIX_EPOCH, &":test")).expect("reports are written");
     let mut written = fs::read_dir(&junit)
         .expect("results are listed")
         .map(|entry| entry.expect("entry reads").file_name().to_string_lossy().into_owned())
         .collect::<Vec<_>>();
     written.sort_unstable();
     let read = |path: &Path| fs::read_to_string(path).expect("report reads").replace("\r\n", "\n");
+    let mut pages = walkdir::WalkDir::new(&html)
+        .sort_by_file_name()
+        .into_iter()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().extension().is_some_and(|extension| extension == "html"))
+        .map(|entry| {
+            let relative = entry.path().strip_prefix(&html).unwrap_or_else(|_| entry.path());
+            format!(
+                "--- {}\n{}",
+                relative.display().to_string().replace('\\', "/"),
+                read(entry.path())
+            )
+        })
+        .collect::<Vec<_>>();
+    pages.sort_unstable();
+    let resources =
+        ["css/base-style.css", "css/style.css", "js/report.js"].map(|resource| html.join(resource).is_file());
     let verdicts = [false, true].map(
         |ignore| match verdict(&results, Filter::new((&[], &[]), &[]), &html, ignore) {
             Ok(Some(warning)) => format!("warned: {warning}"),
@@ -149,7 +166,8 @@ fn results_are_logged_and_written_like_gradle() {
         format!("{written:?}"),
         read(&junit.join("TEST-app.CalculatorTest.xml")),
         read(&junit.join("TEST-app.CalculatorTest$Inner.xml")),
-        read(&html.join("index.html")),
+        pages.join("\n"),
+        format!("{resources:?}"),
         verdicts.join("\n"),
         unmatched.join("\n"),
         unavailable,

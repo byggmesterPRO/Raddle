@@ -70,7 +70,7 @@ pub fn run(
         Launched::read(&reports)?
     };
     let results = reported.parse()?;
-    testing::write(&results, (&junit, &html), started)?;
+    testing::write(&results, (&junit, &html), (started, build.tasks().path(id)))?;
     shared.print(
         node,
         (Event::TEST_EVENT, LogLevel::Lifecycle),
