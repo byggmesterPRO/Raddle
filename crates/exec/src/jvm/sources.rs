@@ -9,18 +9,22 @@ use super::config::RECURSIVE;
 
 pub fn source_root(root: &Root<'_>) -> Option<PathBuf> {
     match root {
-        Root::Pattern(base, pattern) => root_of(base, pattern),
+        Root::Pattern(base, pattern) => root_of(base, pattern).filter(|root| !root.exists() || root.is_dir()),
         Root::Path(_) => None,
     }
 }
 
+pub fn is_module(infer_module_path: bool, roots: &[Root<'_>]) -> bool {
+    infer_module_path
+        && roots.iter().all(|root| source_root(root).is_some())
+        && is_module_source(infer_module_path, roots.iter().filter_map(source_root))
+}
+
 pub fn module_roots(infer_module_path: bool, roots: &[Root<'_>]) -> Vec<PathBuf> {
-    roots
-        .iter()
-        .map(source_root)
-        .collect::<Option<Vec<_>>>()
-        .filter(|roots| is_module_source(infer_module_path, roots.iter().map(PathBuf::as_path)))
-        .unwrap_or_default()
+    if !is_module(infer_module_path, roots) {
+        return Vec::new();
+    }
+    roots.iter().filter_map(source_root).collect()
 }
 
 fn root_of(base: &Path, pattern: &FilePattern) -> Option<PathBuf> {

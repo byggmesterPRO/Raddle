@@ -19,7 +19,7 @@ use super::{
         JAVADOC_NO_TIMESTAMP, JAVADOC_OPTIONS_FILE, JAVADOC_QUIET, JAVADOC_WINDOW_TITLE, LINE_SEPARATOR,
         TEMPORARY_DIRECTORY,
     },
-    created, entries, fingerprint, launched, operations, sources::module_roots, toolchain,
+    created, entries, fingerprint, launched, operations, sources::is_module, toolchain,
 };
 
 struct Core;
@@ -141,7 +141,7 @@ pub fn command(
     operations::delete(dir, [&javadoc.destination])?;
     let destination = created(dir.join(javadoc.destination.as_ref()))?;
     let roots = fingerprint::roots((build, session), dir, &javadoc.source)?;
-    let module = !module_roots(javadoc.infer_module_path, &roots).is_empty();
+    let module = is_module(javadoc.infer_module_path, &roots);
     let classpath = entries(fingerprint::roots((build, session), dir, &javadoc.classpath)?)?;
     let [classpath, module_path] = inferred(module, classpath);
     let sources = fingerprint::files(roots)?;
