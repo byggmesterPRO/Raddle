@@ -19,7 +19,9 @@ use super::{
         JAVADOC_NO_TIMESTAMP, JAVADOC_OPTIONS_FILE, JAVADOC_QUIET, JAVADOC_WINDOW_TITLE, LINE_SEPARATOR,
         TEMPORARY_DIRECTORY,
     },
-    created, entries, fingerprint, launched, operations, sources::is_module, toolchain,
+    created, entries, fingerprint, launched, operations,
+    sources::is_module,
+    toolchain,
 };
 
 struct Core;

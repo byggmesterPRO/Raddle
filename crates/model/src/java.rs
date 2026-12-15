@@ -24,12 +24,8 @@ impl JavaVersion {
         major_version(text).map(Self::of)
     }
 
-    const fn of(major: u32) -> Self {
-        Self(if major < HIGHEST_JAVA_VERSION {
-            major as u8
-        } else {
-            HIGHEST_JAVA_VERSION as u8
-        })
+    fn of(major: u32) -> Self {
+        Self(u8::try_from(major.min(HIGHEST_JAVA_VERSION)).unwrap_or(u8::MAX))
     }
 
     #[must_use]
@@ -40,11 +36,8 @@ impl JavaVersion {
 
 impl fmt::Display for JavaVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.major() <= LEGACY_JAVA_VERSION {
-            write!(f, "1.{}", self.0)
-        } else {
-            write!(f, "{}", self.0)
-        }
+        let legacy = if self.major() <= LEGACY_JAVA_VERSION { "1." } else { "" };
+        write!(f, "{legacy}{}", self.0)
     }
 }
 
@@ -86,8 +79,7 @@ pub struct Compatibility {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Compile {
     pub source: Vec<FileSource>,
-    pub classpath: Vec<FileSource>,
-    pub processors: Vec<FileSource>,
+    pub(crate) inputs: (Vec<FileSource>, usize),
     pub destination: FilePattern,
     pub headers: Option<String>,
     pub generated: Option<String>,
@@ -99,6 +91,11 @@ pub struct Compile {
 }
 
 impl Compile {
+    #[must_use]
+    pub fn paths(&self) -> (&[FileSource], &[FileSource]) {
+        self.inputs.0.split_at(self.inputs.1)
+    }
+
     #[must_use]
     pub fn language(&self, toolchain: &Toolchain) -> Option<Language> {
         let source = self
@@ -246,7 +243,11 @@ impl Toolchains {
         let (tool, property, spec) = request.unwrap_or((JavaTool::Java, TaskProperty::JavaLauncher, None));
         self.registry
             .find(spec.unwrap_or(&self.specs[project]), tool)
-            .map_err(|source| Calculation { task: task.to_owned(), property, source })
+            .map_err(|source| Calculation {
+                task: task.to_owned(),
+                property,
+                source,
+            })
     }
 }
 

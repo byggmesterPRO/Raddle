@@ -20,7 +20,9 @@ pub fn inferred(module: bool, mut classpath: Vec<PathBuf>) -> [Vec<PathBuf>; 2] 
     }
     let mut manifest = Vec::new();
     classpath.retain(|entry| entry.exists());
-    let module_path = classpath.extract_if(.., |entry| is_module(entry, &mut manifest)).collect();
+    let module_path = classpath
+        .extract_if(.., |entry| is_module(entry, &mut manifest))
+        .collect();
     [classpath, module_path]
 }
 

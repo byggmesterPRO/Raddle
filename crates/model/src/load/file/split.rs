@@ -146,7 +146,9 @@ impl TypedProperties {
                 (None, _) => missing(TaskProperty::Classpath),
                 (_, None) => missing(TaskProperty::DestinationDirectory),
                 (classpath, Some(destination)) => action(Action::JavaCompile(
-                    options.unwrap_or_default().compile((source, classpath, destination), resolver)?,
+                    options
+                        .unwrap_or_default()
+                        .compile((source, classpath, destination), resolver)?,
                 )),
             }),
             TaskType::Javadoc => Some(action(Action::Javadoc(Javadoc {

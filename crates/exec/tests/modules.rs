@@ -14,7 +14,7 @@ const OPTIONS: Options = Options {
 
 fn summary(dir: &Path, requested: &[&str]) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
-    let plan = plan(&build, current, requested, &[]).expect("plan builds");
+    let plan = plan(&build, current, requested, &[] as &[&str]).expect("plan builds");
     let summary = quietly(|output| execute(&build, &plan, OPTIONS, output)).expect("history is writable");
     let statistics = summary.to_string();
     summary.into_failures().iter().fold(statistics, |mut out, failure| {
@@ -44,6 +44,8 @@ const MODULAR: &str = indoc! {r#"
     --- lib/build.toml
     plugins = ["java"]
     version = "1.0"
+    [tasks.compileJava]
+    options = { release = 17 }
     --- lib/src/main/java/module-info.java
     module lib {
         exports lib;

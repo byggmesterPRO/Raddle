@@ -30,7 +30,10 @@ const JARS: [(&str, &[(&str, &str)]); 6] = [
     (
         "released.jar",
         &[
-            ("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nMulti-Release: TRUE\r\n\r\n"),
+            (
+                "META-INF/MANIFEST.MF",
+                "Manifest-Version: 1.0\r\nMulti-Release: TRUE\r\n\r\n",
+            ),
             ("META-INF/versions/11/module-info.class", ""),
         ],
     ),
@@ -48,7 +51,8 @@ const JARS: [(&str, &[(&str, &str)]); 6] = [
 fn archive(path: &Path, entries: &[(&str, &str)]) {
     let mut zip = ZipWriter::new(File::create(path).expect("archive is created"));
     entries.iter().for_each(|(name, text)| {
-        zip.start_file(*name, SimpleFileOptions::default()).expect("entry starts");
+        zip.start_file(*name, SimpleFileOptions::default())
+            .expect("entry starts");
         zip.write_all(text.as_bytes()).expect("entry is written");
     });
     zip.finish().expect("archive is finished");
@@ -64,7 +68,8 @@ fn names(paths: &[PathBuf]) -> String {
 #[test]
 fn module_path_is_inferred_like_gradle() {
     let dir = unpack(ENTRIES).expect("fixture unpacks");
-    JARS.iter().for_each(|(name, entries)| archive(&dir.path().join(name), entries));
+    JARS.iter()
+        .for_each(|(name, entries)| archive(&dir.path().join(name), entries));
     let entries = || {
         ["classes", "flat"]
             .into_iter()

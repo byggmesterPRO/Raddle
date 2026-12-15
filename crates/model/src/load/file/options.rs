@@ -44,8 +44,12 @@ impl OptionsFile {
         } = self;
         Ok(Compile {
             source: patterns(source, resolver)?,
-            classpath: files(classpath, resolver)?,
-            processors: files(annotation_processor_path, resolver)?,
+            inputs: {
+                let mut inputs = files(classpath, resolver)?;
+                let split = inputs.len();
+                inputs.extend(files(annotation_processor_path, resolver)?);
+                (inputs, split)
+            },
             destination: FilePattern::path(destination),
             headers: header_output_directory,
             generated: generated_source_output_directory,

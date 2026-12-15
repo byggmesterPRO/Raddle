@@ -28,8 +28,7 @@ pub(crate) fn is_module(jar: &Path, manifest: &mut Vec<u8>) -> bool {
     if attribute(&text, AUTOMATIC_MODULE_NAME_ATTRIBUTE).is_some() {
         return true;
     }
-    let multi_release =
-        attribute(&text, MULTI_RELEASE_ATTRIBUTE).is_some_and(|value| value.eq_ignore_ascii_case(TRUE));
+    let multi_release = attribute(&text, MULTI_RELEASE_ATTRIBUTE).is_some_and(|value| value.eq_ignore_ascii_case(TRUE));
     archive
         .file_names_raw()
         .any(|name| name == MODULE_INFO_CLASS_FILE.as_bytes() || multi_release && versioned(name))

@@ -99,7 +99,7 @@ impl Action {
                     (files, &[], &[])
                 }
             }
-            Self::JavaCompile(compile) => (&compile.source, &compile.classpath, &compile.processors),
+            Self::JavaCompile(compile) => (&compile.source, compile.paths().0, compile.paths().1),
             Self::Javadoc(javadoc) => (&javadoc.source, &javadoc.classpath, &[]),
             Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
                 (&[], &launch.classpath, &[])
@@ -216,8 +216,7 @@ impl Hash for Action {
             }
             Self::JavaCompile(compile) => {
                 sources(state, &compile.source);
-                sources(state, &compile.classpath);
-                sources(state, &compile.processors);
+                sources(state, &compile.inputs.0);
                 words(
                     state,
                     [
@@ -228,8 +227,8 @@ impl Hash for Action {
                     .map(Option::unwrap_or_default),
                 );
                 words(state, &compile.arguments);
-                (compile.release, &compile.module_version, compile.infer_module_path).hash(state);
-                compile.compatibility.hash(state);
+                (compile.inputs.1, compile.release, compile.infer_module_path).hash(state);
+                (compile.compatibility, &compile.module_version).hash(state);
             }
             Self::Javadoc(javadoc) => {
                 sources(state, &javadoc.source);

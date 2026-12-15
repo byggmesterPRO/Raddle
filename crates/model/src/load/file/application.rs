@@ -39,22 +39,28 @@ impl ApplicationFile {
             Some(executable_dir.as_deref().unwrap_or(EXECUTABLE_DIR)),
         )?;
         if let Some(run) = tasks.get_mut(RUN_TASK) {
-            run.classpath.get_or_insert_with(|| runtime_classpath(main_module.is_some()));
-            run.convene(Launching {
-                main_class: main_class.as_deref().map(String::from),
-                main_module,
-                jvm_args: Some(Vec::from(application_default_jvm_args.as_slice())),
-                ..Launching::default()
-            });
+            let classpath = runtime_classpath(main_module.is_some());
+            run.convene(
+                Some(classpath),
+                Launching {
+                    main_class: main_class.as_deref().map(String::from),
+                    main_module,
+                    jvm_args: Some(Vec::from(application_default_jvm_args.as_slice())),
+                    ..Launching::default()
+                },
+            );
         }
         if let Some(scripts) = tasks.get_mut(START_SCRIPTS_TASK) {
-            scripts.convene(Launching {
-                main_class,
-                application_name: Some(application_name),
-                executable_dir,
-                default_jvm_opts: Some(application_default_jvm_args),
-                ..Launching::default()
-            });
+            scripts.convene(
+                None,
+                Launching {
+                    main_class,
+                    application_name: Some(application_name),
+                    executable_dir,
+                    default_jvm_opts: Some(application_default_jvm_args),
+                    ..Launching::default()
+                },
+            );
         }
         Ok(())
     }
@@ -88,7 +94,7 @@ impl TaskFile {
         }
     }
 
-    fn convene(&mut self, conventions: Launching) {
+    fn convene(&mut self, classpath: Option<Vec<FileNotation<String>>>, conventions: Launching) {
         let Launching {
             main_class,
             main_module,
@@ -99,6 +105,7 @@ impl TaskFile {
             default_jvm_opts,
             output_directory,
         } = conventions;
+        self.classpath = self.classpath.take().or(classpath);
         self.main_class = self.main_class.take().or(main_class);
         self.main_module = self.main_module.take().or(main_module);
         self.jvm_args = self.jvm_args.take().or(jvm_args);

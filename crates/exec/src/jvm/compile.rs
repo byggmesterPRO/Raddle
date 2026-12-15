@@ -20,7 +20,8 @@ use super::{
     },
     fingerprint,
     javac::{self, Setup},
-    sources::source_root, spawn,
+    sources::source_root,
+    spawn,
 };
 
 struct Sources<'a> {
@@ -43,7 +44,7 @@ pub fn run(
     let arena = Bump::new();
     let bytes = fs::read(&data).ok();
     let sources = sources(&arena, context, dir, compile, shared)?;
-    let keys = (action, compile.processors.as_slice());
+    let keys = (action, compile.paths().1);
     let toolchain = (setup.javac.as_path(), setup.language);
     let configuration = *fingerprint::configuration(context, dir, keys, toolchain, shared.files)?.as_bytes();
     let current = fingerprint::outputs(dir, spec, shared.files)?;
@@ -169,12 +170,7 @@ fn compiled<'p>(
     )
 }
 
-fn snapshot_of<'a>(
-    analyzer: &mut Analyzer<'a>,
-    setup: &Setup,
-    shared: Shared<'_, '_>,
-    node: NodeId,
-) -> ClassSet<'a> {
+fn snapshot_of<'a>(analyzer: &mut Analyzer<'a>, setup: &Setup, shared: Shared<'_, '_>, node: NodeId) -> ClassSet<'a> {
     let started = Instant::now();
     let snapshot = analyzer.classpath(setup.classpath.iter().chain(&setup.module_path).map(PathBuf::as_path));
     let elapsed = verbose(started.elapsed());

@@ -18,7 +18,9 @@ use super::{
         CLASSPATH_SEPARATOR, COMPILER_ARGUMENTS_FILE, MODULE_PATH_FLAG, MODULE_SOURCE_PATH_FLAG, MODULE_VERSION_FLAG,
         PROCESSING_VERSION, UNSHARED_TABLE,
     },
-    created, entries, escaped, fingerprint, launched, sources::module_roots, toolchain,
+    created, entries, escaped, fingerprint, launched,
+    sources::module_roots,
+    toolchain,
 };
 
 pub struct Setup {
@@ -194,7 +196,8 @@ pub fn setup(context: (&Build, &Session), dir: &Path, task: TaskId, compile: &Co
         compile.infer_module_path,
         &fingerprint::roots(context, dir, &compile.source)?,
     );
-    let classpath = entries(fingerprint::roots(context, dir, &compile.classpath)?)?;
+    let (classpath, processors) = compile.paths();
+    let classpath = entries(fingerprint::roots(context, dir, classpath)?)?;
     let [classpath, module_path] = inferred(!sourcepath.is_empty(), classpath);
     Ok(Setup {
         javac,
@@ -205,7 +208,7 @@ pub fn setup(context: (&Build, &Session), dir: &Path, task: TaskId, compile: &Co
         classpath,
         module_path,
         sourcepath,
-        processors: entries(fingerprint::roots(context, dir, &compile.processors)?)?,
+        processors: entries(fingerprint::roots(context, dir, processors)?)?,
     })
 }
 
