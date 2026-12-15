@@ -44,7 +44,7 @@ pub fn run<'a>(
         recycle,
     );
     let mut scheduler = Scheduler::new(build, plan, (options, info), history, console);
-    let compilers = Compilers::default();
+    let compilers = Compilers::new(build.properties().gradle_user_home().unwrap_or(state), options.daemon);
     thread::scope(|scope| {
         let shared = Shared {
             messages: &messages,

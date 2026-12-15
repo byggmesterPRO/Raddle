@@ -11,6 +11,7 @@ const OPTIONS: Options = Options {
     keep_going: false,
     rerun: false,
     build_cache: None,
+    daemon: false,
 };
 
 fn summary(dir: &Path, requested: &[&str]) -> String {

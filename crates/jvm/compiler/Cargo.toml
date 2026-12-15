@@ -9,7 +9,6 @@ license.workspace = true
 [dependencies]
 blake3.workspace = true
 parking_lot.workspace = true
-wait-timeout.workspace = true
 zip.workspace = true
 
 [lints]

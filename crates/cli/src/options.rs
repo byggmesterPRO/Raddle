@@ -6,7 +6,8 @@ use raddle_exec::Options;
 use raddle_model::{Properties, Scope, compare_ignoring_case};
 
 use super::config::{
-    CACHING_PROPERTY, CONFIGURATION_CACHE_PROPERTY, PARALLEL_PROPERTY, TRUE, WORKERS_HINT, WORKERS_PROPERTY,
+    CACHING_PROPERTY, CONFIGURATION_CACHE_PROPERTY, DAEMON_PROPERTY, PARALLEL_PROPERTY, TRUE, WORKERS_HINT,
+    WORKERS_PROPERTY,
 };
 
 #[derive(Debug, Args)]
@@ -19,6 +20,24 @@ pub struct Execution {
     parallelism: Parallelism,
     #[command(flatten)]
     caching: Caching,
+    #[command(flatten)]
+    daemon: Daemon,
+}
+
+#[derive(Debug, Args)]
+struct Daemon {
+    #[arg(
+        long,
+        overrides_with = "no_daemon",
+        help = "Keeps the Java compiler running between builds. Starts it if not running."
+    )]
+    daemon: bool,
+    #[arg(
+        long,
+        overrides_with = "daemon",
+        help = "Stops the Java compiler when the build ends."
+    )]
+    no_daemon: bool,
 }
 
 #[derive(Debug, Args)]
@@ -102,6 +121,11 @@ pub fn options<'c>(
         keep_going: execution.keep_going,
         rerun: execution.rerun_tasks,
         build_cache: build_cache.filter(|_| caching),
+        daemon: execution.daemon.daemon
+            || (!execution.daemon.no_daemon
+                && properties
+                    .get(Scope::Build, DAEMON_PROPERTY)
+                    .is_none_or(|value| compare_ignoring_case(value.trim(), TRUE).is_eq())),
     })
 }
 

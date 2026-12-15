@@ -8,6 +8,7 @@ pub(crate) const PARALLEL_PROPERTY: &str = "org.gradle.parallel";
 pub(crate) const WORKERS_PROPERTY: &str = "org.gradle.workers.max";
 pub(crate) const TRUE: &str = "true";
 pub(crate) const CACHING_PROPERTY: &str = "org.gradle.caching";
+pub(crate) const DAEMON_PROPERTY: &str = "org.gradle.daemon";
 pub(crate) const CONFIGURATION_CACHE_PROPERTY: &str = "org.gradle.configuration-cache";
 pub(crate) const BUILD_CACHE: &str = "caches/raddle-build-cache-1";
 pub(crate) const LOG_LEVEL_PROPERTY: &str = "org.gradle.logging.level";

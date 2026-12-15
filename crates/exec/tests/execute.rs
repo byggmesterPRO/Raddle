@@ -25,6 +25,7 @@ const OPTIONS: Options = Options {
     keep_going: false,
     rerun: false,
     build_cache: None,
+    daemon: false,
 };
 
 fn summaries(fixture: &str, requested: &[&str], options: &[Options]) -> String {

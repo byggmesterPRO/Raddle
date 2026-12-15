@@ -35,6 +35,8 @@ pub struct Options<'c> {
     pub keep_going: bool,
     pub rerun: bool,
     pub build_cache: Option<&'c Path>,
+    /// Whether the Java compiler keeps running after the build, like gradle's daemon and its compiler workers.
+    pub daemon: bool,
 }
 
 pub fn execute<'a>(

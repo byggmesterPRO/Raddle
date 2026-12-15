@@ -41,7 +41,7 @@ pub struct Shared<'p, 'a> {
     pub(super) session: &'p Session,
     pub(super) cache: Option<&'p Path>,
     pub(super) state: &'p Path,
-    pub(super) compilers: &'p Compilers,
+    pub(super) compilers: &'p Compilers<'p>,
     pub(super) rerun_tasks: bool,
     pub(super) level: LogLevel,
 }

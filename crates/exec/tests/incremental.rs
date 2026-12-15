@@ -10,6 +10,7 @@ const OPTIONS: Options = Options {
     keep_going: false,
     rerun: false,
     build_cache: None,
+    daemon: false,
 };
 const REQUESTED: [&str; 1] = [":compileJava"];
 const EXCLUDED: [&str; 0] = [];

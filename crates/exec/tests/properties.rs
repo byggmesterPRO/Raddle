@@ -118,6 +118,7 @@ proptest! {
                     keep_going,
                     rerun: false,
                     build_cache: None,
+                    daemon: false,
                 };
                 let summary = quietly(|output| execute(&build, &plan, options, output, &mut |_, _| {})).expect("history is writable");
                 prop_assert!(summary.is_success(), "{summary}");

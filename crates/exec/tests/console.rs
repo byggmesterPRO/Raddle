@@ -13,6 +13,7 @@ const OPTIONS: Options = Options {
     keep_going: false,
     rerun: false,
     build_cache: None,
+    daemon: false,
 };
 
 const INFO: (LogLevel, ConsoleOutput) = (LogLevel::Info, ConsoleOutput::Plain);

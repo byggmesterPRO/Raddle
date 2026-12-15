@@ -164,14 +164,7 @@ fn compiled<'p>(
     let file = javac::arguments(setup, temporary, arguments, sources, incremental)?;
     let root = shared.state.parent().unwrap_or(dir);
     let output = || shared.recycled.try_recv().unwrap_or_default();
-    let served = timeout.map_or_else(
-        || {
-            shared
-                .compilers
-                .compile(setup.jdk(), (shared.state, root, &file), output)
-        },
-        |_| None,
-    );
+    let served = timeout.map_or_else(|| shared.compilers.compile(setup.jdk(), &file, output), |_| None);
     match served {
         Some((0, output)) => {
             shared.emit(node, (Event::STDERR, LogLevel::Quiet), output);

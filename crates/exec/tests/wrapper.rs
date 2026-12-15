@@ -12,6 +12,7 @@ const OPTIONS: Options = Options {
     keep_going: false,
     rerun: false,
     build_cache: None,
+    daemon: false,
 };
 
 const FILES: [&str; 3] = ["gradle/wrapper/gradle-wrapper.properties", "gradlew", "gradlew.bat"];

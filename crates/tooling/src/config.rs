@@ -20,4 +20,5 @@ pub(crate) const OPTIONS: Options<'static> = Options {
     keep_going: false,
     rerun: false,
     build_cache: None,
+    daemon: true,
 };

@@ -17,6 +17,7 @@ const OPTIONS: Options = Options {
     keep_going: false,
     rerun: false,
     build_cache: None,
+    daemon: false,
 };
 
 const PLUGIN: &str = indoc! {r#"
