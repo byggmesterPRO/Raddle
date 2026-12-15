@@ -4,18 +4,20 @@ use serde::Deserialize;
 use toml::Spanned;
 
 use super::{
-    Feature, LoadError, Plugin,
-    config::{APPLICATION_EXTENSION, CLEAN_RULE_PREFIX},
-    dependencies::ConfigurationFile,
+    Feature, LoadError, LoadErrorKind, Plugin,
+    config::{APPLICATION_EXTENSION, CLEAN_RULE_PREFIX, JAVA_PLATFORM_EXTENSION, PLATFORM_RUNTIME},
+    dependencies::{ConfigurationFile, DependencyNotation},
     error::Source,
     extension,
-    file::{ApplicationFile, TaskFile, distribute},
+    file::{ApplicationFile, JavaPlatformFile, TaskFile, distribute},
     name::{Configuration, Name, Task},
 };
 
 pub type TaskFiles = BTreeMap<Name<Task>, TaskFile>;
 
 pub type ConfigurationFiles = BTreeMap<Name<Configuration>, ConfigurationFile>;
+
+type Declarations = BTreeMap<Spanned<String>, Vec<DependencyNotation>>;
 
 #[derive(Deserialize)]
 struct Fragment {
@@ -30,9 +32,11 @@ const fn fragment(plugin: Plugin) -> &'static str {
         Plugin::Base => include_str!("plugins/base.toml"),
         Plugin::JvmEcosystem => include_str!("plugins/jvm-ecosystem.toml"),
         Plugin::Java => include_str!("plugins/java.toml"),
+        Plugin::JavaLibrary => include_str!("plugins/java-library.toml"),
+        Plugin::JavaPlatform => include_str!("plugins/java-platform.toml"),
         Plugin::Distribution => include_str!("plugins/distribution.toml"),
         Plugin::Application => include_str!("plugins/application.toml"),
-        Plugin::Publishing | Plugin::MavenPublish | Plugin::IvyPublish => "",
+        Plugin::Publishing | Plugin::MavenPublish | Plugin::IvyPublish | Plugin::Signing => "",
     }
 }
 
@@ -76,6 +80,45 @@ pub fn application(
         (Some(declared), false) => Err(extension(APPLICATION_EXTENSION, declared.span(), source)),
         (declared, _) => conventions(plugins, (tasks, project), declared.map(Spanned::into_inner)).map(|()| source),
     }
+}
+
+pub fn platform(
+    declared: Option<Spanned<JavaPlatformFile>>,
+    plugins: &[Plugin],
+    (configurations, dependencies): (&ConfigurationFiles, &Declarations),
+    source: Source,
+) -> Result<Source, LoadError> {
+    let applied = plugins.contains(&Plugin::JavaPlatform);
+    match declared {
+        Some(declared) if !applied => Err(extension(JAVA_PLATFORM_EXTENSION, declared.span(), source)),
+        Some(declared) if declared.get_ref().allows_dependencies() => Ok(source),
+        _ if !applied => Ok(source),
+        _ => match declaring(PLATFORM_RUNTIME, (configurations, dependencies), &mut Vec::new()) {
+            Some(name) => Err(LoadErrorKind::PlatformDependencies(name.to_owned()).into()),
+            None => Ok(source),
+        },
+    }
+}
+
+fn declaring<'c>(
+    name: &'c str,
+    (configurations, dependencies): (&'c ConfigurationFiles, &Declarations),
+    visited: &mut Vec<&'c str>,
+) -> Option<&'c str> {
+    if visited.contains(&name) {
+        return None;
+    }
+    visited.push(name);
+    if dependencies
+        .iter()
+        .any(|(declared, list)| declared.get_ref() == name && !list.is_empty())
+    {
+        return Some(name);
+    }
+    configurations
+        .get(name)?
+        .parents()
+        .find_map(|parent| declaring(parent, (configurations, dependencies), visited))
 }
 
 pub fn conventions(
@@ -127,7 +170,13 @@ mod tests {
             toml::from_str::<Fragment>(fragment(plugin)).is_ok_and(|parsed| {
                 matches!(
                     plugin,
-                    Plugin::JvmEcosystem | Plugin::Publishing | Plugin::MavenPublish | Plugin::IvyPublish
+                    Plugin::JvmEcosystem
+                        | Plugin::JavaLibrary
+                        | Plugin::JavaPlatform
+                        | Plugin::Publishing
+                        | Plugin::MavenPublish
+                        | Plugin::IvyPublish
+                        | Plugin::Signing
                 ) || !parsed.tasks.is_empty()
             })
         }));

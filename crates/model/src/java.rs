@@ -1,5 +1,6 @@
 use std::{fmt, path::Path as FsPath};
 
+use raddle_testing_jvm::Framework;
 use raddle_toolchain::{Environment, Registry, Spec, Unavailable, major_version};
 pub use raddle_toolchain::{JavaTool, Toolchain};
 use serde::{
@@ -91,6 +92,8 @@ pub struct Compile {
     pub headers: Option<String>,
     pub generated: Option<String>,
     pub arguments: Vec<String>,
+    pub module_version: Option<String>,
+    pub infer_module_path: bool,
     pub(crate) release: Option<u8>,
     pub(crate) compatibility: Compatibility,
 }
@@ -154,12 +157,14 @@ pub struct Javadoc {
     pub classpath: Vec<FileSource>,
     pub destination: FilePattern,
     pub title: String,
+    pub infer_module_path: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Launch {
     pub classpath: Vec<FileSource>,
     pub main_class: Option<String>,
+    pub main_module: Option<String>,
     pub jvm_args: Vec<String>,
 }
 
@@ -176,8 +181,7 @@ pub struct Test {
     pub(crate) classes: Vec<FileSource>,
     pub(crate) classpath: Vec<FileSource>,
     pub(crate) reports: [FilePattern; 2],
-    pub(crate) includes: Vec<String>,
-    pub(crate) excludes: Vec<String>,
+    pub(crate) selection: (Framework, Vec<String>, [usize; 3]),
     pub(crate) ignore_failures: bool,
 }
 
@@ -198,13 +202,15 @@ impl Test {
     }
 
     #[must_use]
-    pub fn includes(&self) -> &[String] {
-        &self.includes
+    pub fn filter(&self) -> (&[String], &[String]) {
+        let (_, patterns, [excludes, tags, _]) = &self.selection;
+        (&patterns[..*excludes], &patterns[*excludes..*tags])
     }
 
     #[must_use]
-    pub fn excludes(&self) -> &[String] {
-        &self.excludes
+    pub fn framework(&self) -> (Framework, &[String], &[String]) {
+        let (framework, patterns, [_, tags, excluded]) = &self.selection;
+        (*framework, &patterns[*tags..*excluded], &patterns[*excluded..])
     }
 
     #[must_use]
@@ -240,10 +246,7 @@ impl Toolchains {
         let (tool, property, spec) = request.unwrap_or((JavaTool::Java, TaskProperty::JavaLauncher, None));
         self.registry
             .find(spec.unwrap_or(&self.specs[project]), tool)
-            .map_err(|source| {
-                let task = task.to_owned();
-                Calculation { task, property, source }
-            })
+            .map_err(|source| Calculation { task: task.to_owned(), property, source })
     }
 }
 

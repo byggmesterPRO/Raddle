@@ -53,6 +53,12 @@ impl Resolve for Context<'_> {
             .map_or_default(JavaFile::compatibility)
     }
 
+    fn infers_module_path(&self) -> bool {
+        self.archives
+            .and_then(|(_, java)| java.as_ref())
+            .is_none_or(JavaFile::infers_module_path)
+    }
+
     fn api_title(&self) -> String {
         let name = self.publications.implicit(self.owner).artifact;
         self.version()

@@ -29,9 +29,14 @@ fn summary(dir: &Path, requested: &[&str]) -> String {
 fn normalized(dir: &Path, text: &str) -> String {
     let root = dunce::canonicalize(dir).expect("fixture dir resolves");
     let root = root.to_string_lossy().replace('\\', "/");
-    text.replace("\r\n", "\n")
+    let text = text
+        .replace("\r\n", "\n")
         .replace(&format!("file:///{}", root.trim_start_matches('/')), "file:///<dir>")
-        .replace(&root, "<dir>")
+        .replace(&root, "<dir>");
+    match text.split_once("</a> at ") {
+        Some((before, after)) => format!("{before}</a> at <date>{}", &after[after.find("</p>").unwrap_or(0)..]),
+        None => text,
+    }
 }
 
 fn report(dir: &Path, file: &str) -> String {

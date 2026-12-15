@@ -9,12 +9,16 @@ use std::{
 };
 
 use raddle_deps::Session;
+use raddle_java_modules::inferred;
 use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG, TaskId};
 
 use super::{
     ActionError,
-    config::{CLASSPATH_SEPARATOR, COMPILER_ARGUMENTS_FILE, PROCESSING_VERSION, UNSHARED_TABLE},
-    created, entries, escaped, fingerprint, launched, toolchain,
+    config::{
+        CLASSPATH_SEPARATOR, COMPILER_ARGUMENTS_FILE, MODULE_PATH_FLAG, MODULE_SOURCE_PATH_FLAG, MODULE_VERSION_FLAG,
+        PROCESSING_VERSION, UNSHARED_TABLE,
+    },
+    created, entries, escaped, fingerprint, launched, sources::module_roots, toolchain,
 };
 
 pub struct Setup {
@@ -24,6 +28,8 @@ pub struct Setup {
     pub(crate) headers: Option<PathBuf>,
     pub(crate) generated: Option<PathBuf>,
     pub(crate) classpath: Vec<PathBuf>,
+    pub(crate) module_path: Vec<PathBuf>,
+    pub(crate) sourcepath: Vec<PathBuf>,
     pub(crate) processors: Vec<PathBuf>,
 }
 
@@ -43,7 +49,12 @@ struct Options<'a> {
     headers: Option<&'a Path>,
     generated: Option<&'a Path>,
     processors: &'a [PathBuf],
-    sourcepath: bool,
+    sourcepath: Option<&'a [PathBuf]>,
+}
+
+struct Modules<'a> {
+    version: Option<&'a str>,
+    path: &'a [PathBuf],
 }
 
 impl<W: Write, S> Arguments<W, S> {
@@ -102,9 +113,9 @@ impl<W: Write> Arguments<W, Main> {
         self.path("-d", Some(options.destination))?;
         self.path("-h", options.headers)?;
         self.word("-g")?;
-        if options.sourcepath {
+        if let Some(sourcepath) = options.sourcepath {
             self.word("-sourcepath")?;
-            self.word("")?;
+            self.joined(sourcepath.iter().map(|path| path.to_string_lossy()))?;
         }
         if options
             .language
@@ -125,9 +136,21 @@ impl<W: Write> Arguments<W, Main> {
 }
 
 impl<W: Write> Arguments<W, Classpath> {
-    fn classpath<'p>(mut self, classpath: impl Iterator<Item = &'p Path> + Clone) -> io::Result<Arguments<W, User>> {
+    fn classpath<'p>(
+        mut self,
+        classpath: impl Iterator<Item = &'p Path> + Clone,
+        modules: &Modules<'_>,
+    ) -> io::Result<Arguments<W, User>> {
         self.word("-classpath")?;
         self.joined(classpath.map(Path::to_string_lossy))?;
+        if let Some(version) = modules.version {
+            self.word(MODULE_VERSION_FLAG)?;
+            self.word(version)?;
+        }
+        if !modules.path.is_empty() {
+            self.word(MODULE_PATH_FLAG)?;
+            self.joined(modules.path.iter().map(|path| path.to_string_lossy()))?;
+        }
         Ok(self.next())
     }
 }
@@ -167,13 +190,21 @@ pub fn setup(context: (&Build, &Session), dir: &Path, task: TaskId, compile: &Co
             .transpose()
     });
     let (generated, headers) = (generated?, headers?);
+    let sourcepath = module_roots(
+        compile.infer_module_path,
+        &fingerprint::roots(context, dir, &compile.source)?,
+    );
+    let classpath = entries(fingerprint::roots(context, dir, &compile.classpath)?)?;
+    let [classpath, module_path] = inferred(!sourcepath.is_empty(), classpath);
     Ok(Setup {
         javac,
         language,
         destination,
         headers,
         generated,
-        classpath: entries(fingerprint::roots(context, dir, &compile.classpath)?)?,
+        classpath,
+        module_path,
+        sourcepath,
         processors: entries(fingerprint::roots(context, dir, &compile.processors)?)?,
     })
 }
@@ -181,7 +212,7 @@ pub fn setup(context: (&Build, &Session), dir: &Path, task: TaskId, compile: &Co
 pub fn command<'p>(
     setup: &'p Setup,
     temporary: &Path,
-    arguments: &[String],
+    (arguments, module_version): (&[String], Option<&str>),
     sources: impl Iterator<Item = &'p Path>,
     incremental: bool,
 ) -> Result<Process, ActionError> {
@@ -191,7 +222,12 @@ pub fn command<'p>(
         headers: setup.headers.as_deref(),
         generated: setup.generated.as_deref(),
         processors: &setup.processors,
-        sourcepath: !arguments.iter().any(|argument| argument == "--module-source-path"),
+        sourcepath: (!arguments.iter().any(|argument| argument == MODULE_SOURCE_PATH_FLAG))
+            .then_some(setup.sourcepath.as_slice()),
+    };
+    let modules = Modules {
+        version: module_version,
+        path: &setup.module_path,
     };
     let classpath = iter::once(setup.destination.as_path())
         .filter(move |_| incremental)
@@ -202,7 +238,7 @@ pub fn command<'p>(
         .and_then(|out| {
             Arguments::new(BufWriter::new(out))
                 .main(&options)?
-                .classpath(classpath)?
+                .classpath(classpath, &modules)?
                 .user(arguments)?
                 .sources(sources)?
                 .flush()

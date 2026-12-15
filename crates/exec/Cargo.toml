@@ -15,6 +15,7 @@ raddle-plan.workspace = true
 raddle-help.workspace = true
 raddle-publish.workspace = true
 raddle-java-incremental.workspace = true
+raddle-java-modules.workspace = true
 raddle-testing-jvm.workspace = true
 raddle-text.workspace = true
 blake3.workspace = true
@@ -41,6 +42,8 @@ tempfile.workspace = true
 
 [dev-dependencies]
 dunce.workspace = true
+pgp.workspace = true
+rand.workspace = true
 proptest.workspace = true
 raddle-testing.workspace = true
 insta.workspace = true

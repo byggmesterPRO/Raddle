@@ -1,0 +1,17 @@
+[package]
+name = "raddle-java-modules"
+description = "java module detection: module sources, module jars and classes directories split off the classpath onto the module path"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+zip.workspace = true
+
+[dev-dependencies]
+itertools.workspace = true
+raddle-testing.workspace = true
+
+[lints]
+workspace = true

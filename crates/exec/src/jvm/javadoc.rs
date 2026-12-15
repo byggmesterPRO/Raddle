@@ -9,15 +9,17 @@ use std::{
 
 use itertools::Itertools;
 use raddle_deps::Session;
+use raddle_java_modules::inferred;
 use raddle_model::{Build, JavaTool, Javadoc, TaskId};
 
 use super::{
     ActionError,
     config::{
-        CLASSPATH_SEPARATOR, JAVADOC_CLASSPATH, JAVADOC_DESTINATION, JAVADOC_DOC_TITLE, JAVADOC_NO_TIMESTAMP,
-        JAVADOC_OPTIONS_FILE, JAVADOC_QUIET, JAVADOC_WINDOW_TITLE, LINE_SEPARATOR, TEMPORARY_DIRECTORY,
+        CLASSPATH_SEPARATOR, JAVADOC_CLASSPATH, JAVADOC_DESTINATION, JAVADOC_DOC_TITLE, JAVADOC_MODULE_PATH,
+        JAVADOC_NO_TIMESTAMP, JAVADOC_OPTIONS_FILE, JAVADOC_QUIET, JAVADOC_WINDOW_TITLE, LINE_SEPARATOR,
+        TEMPORARY_DIRECTORY,
     },
-    created, entries, fingerprint, launched, operations, toolchain,
+    created, entries, fingerprint, launched, operations, sources::is_module, toolchain,
 };
 
 struct Core;
@@ -93,15 +95,15 @@ impl<W: Write> OptionsFile<W, Core> {
         }
     }
 
-    fn core(mut self, classpath: &[PathBuf]) -> io::Result<OptionsFile<W, Standard>> {
-        if !classpath.is_empty() {
-            let mut separator = [0; 4];
-            let separator = CLASSPATH_SEPARATOR.encode_utf8(&mut separator);
-            self.option(
-                JAVADOC_CLASSPATH,
-                &classpath.iter().map(|path| path.display()).format(separator),
-            )?;
-        }
+    fn core(mut self, [classpath, module_path]: [&[PathBuf]; 2]) -> io::Result<OptionsFile<W, Standard>> {
+        let mut buffer = [0; 4];
+        let separator: &str = CLASSPATH_SEPARATOR.encode_utf8(&mut buffer);
+        [(JAVADOC_CLASSPATH, classpath), (JAVADOC_MODULE_PATH, module_path)]
+            .into_iter()
+            .filter(|(_, paths)| !paths.is_empty())
+            .try_for_each(|(option, paths)| {
+                self.option(option, &paths.iter().map(|path| path.display()).format(separator))
+            })?;
         self.flag(JAVADOC_QUIET)?;
         Ok(self.next())
     }
@@ -138,8 +140,11 @@ pub fn command(
     let executable = toolchain(build, task)?.tool(JavaTool::Javadoc);
     operations::delete(dir, [&javadoc.destination])?;
     let destination = created(dir.join(javadoc.destination.as_ref()))?;
+    let roots = fingerprint::roots((build, session), dir, &javadoc.source)?;
+    let module = is_module(javadoc.infer_module_path, &roots);
     let classpath = entries(fingerprint::roots((build, session), dir, &javadoc.classpath)?)?;
-    let sources = fingerprint::files(fingerprint::roots((build, session), dir, &javadoc.source)?)?;
+    let [classpath, module_path] = inferred(module, classpath);
+    let sources = fingerprint::files(roots)?;
     let name = build.tasks().path(task).name().unwrap_or_default();
     let file = dir.join(TEMPORARY_DIRECTORY).join(name).join(JAVADOC_OPTIONS_FILE);
     let written = file
@@ -148,7 +153,7 @@ pub fn command(
         .and_then(|()| File::create(&file))
         .and_then(|out| {
             OptionsFile::new(BufWriter::new(out))
-                .core(&classpath)?
+                .core([&classpath, &module_path])?
                 .standard(&destination, &javadoc.title)?
                 .sources(&sources)?
                 .flush()
