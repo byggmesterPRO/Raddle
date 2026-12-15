@@ -23,6 +23,7 @@ pub enum TaskProperty {
     Options,
     Title,
     MainClass,
+    MainModule,
     JvmArgs,
     Args,
     ApplicationName,
@@ -133,6 +134,7 @@ impl TaskType {
             Self::JavaExec => &[
                 TaskProperty::Classpath,
                 TaskProperty::MainClass,
+                TaskProperty::MainModule,
                 TaskProperty::JvmArgs,
                 TaskProperty::Args,
                 TaskProperty::JavaLauncher,
@@ -160,11 +162,7 @@ impl TaskType {
     }
 
     pub(crate) const fn options(self) -> &'static [TaskOption] {
-        if matches!(self, Self::Test) {
-            &[TaskOption::Rerun, TaskOption::Tests]
-        } else {
-            &[TaskOption::Rerun]
-        }
+        OPTIONS.split_at(if matches!(self, Self::Test) { 2 } else { 1 }).0
     }
 
     pub(crate) fn toolchain(self) -> Option<(JavaTool, TaskProperty)> {
@@ -179,6 +177,8 @@ const TOOLS: [(JavaTool, TaskProperty); 3] = [
     (JavaTool::Javadoc, TaskProperty::JavadocTool),
     (JavaTool::Java, TaskProperty::JavaLauncher),
 ];
+
+const OPTIONS: &[TaskOption] = &[TaskOption::Rerun, TaskOption::Tests];
 
 const COPIED: &[TaskProperty] = &[
     TaskProperty::From,

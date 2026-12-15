@@ -4,6 +4,7 @@ mod copy;
 mod development;
 mod distribution;
 mod notation;
+mod options;
 mod platform;
 mod publishing;
 mod settings;
@@ -23,8 +24,8 @@ pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
 use copy::{Copying, SpecFile};
-use notation::{FileNotation, Notations, files};
-use split::OptionsFile;
+use notation::{FileNotation, Notations, Patterns, files, patterns};
+use options::OptionsFile;
 use testing::{FilterFile, FrameworkFile, ReportsFile, Testing};
 
 use std::{collections::BTreeMap, time::Duration};
@@ -78,6 +79,8 @@ pub trait Resolve {
 
     fn compatibility(&self) -> Compatibility;
 
+    fn infers_module_path(&self) -> bool;
+
     fn api_title(&self) -> String;
 
     fn installation(&self) -> Option<TaskId>;
@@ -106,6 +109,7 @@ pub struct TaskFile {
     options: Option<OptionsFile>,
     title: Option<String>,
     main_class: Option<String>,
+    main_module: Option<String>,
     jvm_args: Option<Vec<String>>,
     args: Option<Vec<String>>,
     application_name: Option<String>,
@@ -198,6 +202,7 @@ impl TaskFile {
             options,
             title,
             main_class,
+            main_module,
             jvm_args,
             args,
             application_name,
@@ -248,6 +253,7 @@ impl TaskFile {
         };
         self.title = title.or(self.title);
         self.main_class = main_class.or(self.main_class);
+        self.main_module = main_module.or(self.main_module);
         self.jvm_args = jvm_args.or(self.jvm_args);
         self.args = args.or(self.args);
         self.application_name = application_name.or(self.application_name);

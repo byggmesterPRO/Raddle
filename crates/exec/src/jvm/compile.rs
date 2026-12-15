@@ -6,21 +6,21 @@ use std::{
 };
 
 use bumpalo::{Bump, collections::String as ArenaString};
-use glob::Pattern;
 use raddle_console::LogLevel;
-use raddle_deps::{File as Root, Session};
+use raddle_deps::Session;
 use raddle_java_incremental::{Analyzer, Cause, ClassSet, Previous, Recompilation, Source, store};
-use raddle_model::{Action, Build, Compile, FilePattern, TaskId, TaskSpec};
+use raddle_model::{Action, Build, Compile, TaskId, TaskSpec};
 use raddle_plan::NodeId;
 
 use super::{
     ActionError, Record, Shared, Snapshot,
     config::{
-        MILLIS_PER_HOUR, MILLIS_PER_MINUTE, MILLIS_PER_SECOND, PREVIOUS_COMPILATION_DATA, RECURSIVE,
-        TEMPORARY_DIRECTORY, UNIX_SEPARATOR,
+        MILLIS_PER_HOUR, MILLIS_PER_MINUTE, MILLIS_PER_SECOND, PREVIOUS_COMPILATION_DATA, TEMPORARY_DIRECTORY,
+        UNIX_SEPARATOR,
     },
     fingerprint,
     javac::{self, Setup},
+    sources::source_root,
     spawn,
 };
 
@@ -44,7 +44,7 @@ pub fn run(
     let arena = Bump::new();
     let bytes = fs::read(&data).ok();
     let sources = sources(&arena, context, dir, compile, shared)?;
-    let keys = (action, compile.processors.as_slice());
+    let keys = (action, compile.paths().1);
     let toolchain = (setup.javac.as_path(), setup.language);
     let configuration = *fingerprint::configuration(context, dir, keys, toolchain, shared.files)?.as_bytes();
     let current = fingerprint::outputs(dir, spec, shared.files)?;
@@ -62,7 +62,11 @@ pub fn run(
         (&mut analyzer, &mut classpath),
         (shared, node, started),
     );
-    let javac = (&setup, temporary.as_path(), compile.arguments.as_slice());
+    let javac = (
+        &setup,
+        temporary.as_path(),
+        (compile.arguments.as_slice(), compile.module_version.as_deref()),
+    );
     let process = (dir, spec.timeout(), node);
     match decision {
         None => {
@@ -114,7 +118,7 @@ pub fn run(
         node,
         format_args!("Class dependency analysis for incremental compilation took {elapsed}.\n"),
     );
-    let classpath = classpath.unwrap_or_else(|| snapshot_of(&mut analyzer, &setup.classpath, shared, node));
+    let classpath = classpath.unwrap_or_else(|| snapshot_of(&mut analyzer, &setup, shared, node));
     let outputs = fingerprint::produced(&fingerprint::outputs(dir, spec, shared.files)?);
     store(&data, (&configuration, &outputs), &sources.digests, &output, classpath)
         .map(|()| true)
@@ -130,7 +134,7 @@ fn decide<'a>(
     let cause = match previous {
         Err(cause) => cause,
         Ok(previous) if sources.inferred && previous.locates(&sources.digests) => {
-            let current = classpath.insert(snapshot_of(analyzer, &setup.classpath, shared, node));
+            let current = classpath.insert(snapshot_of(analyzer, setup, shared, node));
             let processors = !setup.processors.is_empty();
             return match previous.recompilation(current, &sources.digests, processors) {
                 Ok(recompilation) => Some(recompilation),
@@ -151,7 +155,7 @@ fn decide<'a>(
 }
 
 fn compiled<'p>(
-    (setup, temporary, arguments): (&'p Setup, &Path, &[String]),
+    (setup, temporary, arguments): (&'p Setup, &Path, (&[String], Option<&str>)),
     (sources, incremental): (impl Iterator<Item = &'p Path>, bool),
     (dir, timeout, node): (&Path, Option<Duration>, NodeId),
     shared: Shared<'_, '_>,
@@ -166,14 +170,9 @@ fn compiled<'p>(
     )
 }
 
-fn snapshot_of<'a>(
-    analyzer: &mut Analyzer<'a>,
-    entries: &[PathBuf],
-    shared: Shared<'_, '_>,
-    node: NodeId,
-) -> ClassSet<'a> {
+fn snapshot_of<'a>(analyzer: &mut Analyzer<'a>, setup: &Setup, shared: Shared<'_, '_>, node: NodeId) -> ClassSet<'a> {
     let started = Instant::now();
-    let snapshot = analyzer.classpath(entries);
+    let snapshot = analyzer.classpath(setup.classpath.iter().chain(&setup.module_path).map(PathBuf::as_path));
     let elapsed = verbose(started.elapsed());
     shared.log(
         node,
@@ -194,10 +193,7 @@ fn sources<'a>(
     fingerprint::roots(context, dir, &compile.source)?
         .into_iter()
         .try_for_each(|root| {
-            let base = match &root {
-                Root::Pattern(base, pattern) => root_of(base, pattern),
-                Root::Path(_) => None,
-            };
+            let base = source_root(&root);
             fingerprint::files([root])?.into_iter().try_for_each(|path| {
                 let relative = base
                     .as_deref()
@@ -217,22 +213,6 @@ fn sources<'a>(
         digests,
         inferred,
     })
-}
-
-fn root_of(base: &Path, pattern: &FilePattern) -> Option<PathBuf> {
-    let text = Path::new(pattern.as_ref());
-    if pattern.is_path() {
-        return Some(base.join(text));
-    }
-    let mut components = text.components().rev();
-    let file = components.next()?.as_os_str();
-    let recursive = components.next()?.as_os_str() == RECURSIVE && file != RECURSIVE;
-    let root = components.rev().collect::<PathBuf>();
-    let literal = root.components().all(|component| {
-        let part = component.as_os_str().to_string_lossy();
-        Pattern::escape(&part) == part
-    });
-    (recursive && literal).then(|| base.join(root))
 }
 
 fn text<'a>(arena: &'a Bump, path: &Path) -> Option<&'a str> {
