@@ -122,7 +122,7 @@ impl Loaded {
         } = BuildFile::default();
         let (mut tasks, configurations) =
             apply::apply((&self.plugins[..], iter::empty()), tasks, configurations).map_err(duplicate)?;
-        apply::conventions(&self.plugins, (&mut tasks, name), None)?;
+        let main_class = apply::conventions(&self.plugins, (&mut tasks, name), None)?;
         let dependencies = DependencyFile {
             configurations,
             ..DependencyFile::default()
@@ -132,7 +132,7 @@ impl Loaded {
             .contains(&Plugin::Base)
             .then(|| (BaseFile::default(), JavaFile::default()));
         Ok((
-            (Vec::new(), Vec::new()),
+            ((Vec::new(), main_class), Vec::new()),
             (self.plugins().to_vec(), base),
             None,
             tasks,

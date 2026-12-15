@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::{
-    Action, FilePattern, FileSource, Implementation, Launch, LoadError, MissingValue, Name, Provider, StartScripts,
-    Task, TaskFile, TaskProperty, TaskType,
+    Action, FilePattern, FileSource, Implementation, Launch, LoadError, MainClass, MissingValue, Name, Provider,
+    StartScripts, Task, TaskFile, TaskProperty, TaskType,
     config::{EXECUTABLE_DIR, RUN_TASK, START_SCRIPTS_TASK},
     distribute,
 };
@@ -20,7 +20,11 @@ pub struct ApplicationFile {
 }
 
 impl ApplicationFile {
-    pub(crate) fn configure(self, tasks: &mut BTreeMap<Name<Task>, TaskFile>, project: &str) -> Result<(), LoadError> {
+    pub(crate) fn configure(
+        self,
+        tasks: &mut BTreeMap<Name<Task>, TaskFile>,
+        project: &str,
+    ) -> Result<Option<Provider>, LoadError> {
         let Self {
             main_class,
             application_name,
@@ -35,21 +39,21 @@ impl ApplicationFile {
         )?;
         if let Some(run) = tasks.get_mut(RUN_TASK) {
             run.convene(Launching {
-                main_class: main_class.as_ref().cloned(),
+                main_class: Some(MainClass::Application),
                 jvm_args: Some(Vec::from(application_default_jvm_args.as_slice())),
                 ..Launching::default()
             });
         }
         if let Some(scripts) = tasks.get_mut(START_SCRIPTS_TASK) {
             scripts.convene(Launching {
-                main_class,
+                main_class: Some(MainClass::Application),
                 application_name: Some(application_name),
                 executable_dir,
                 default_jvm_opts: Some(application_default_jvm_args),
                 ..Launching::default()
             });
         }
-        Ok(())
+        Ok(main_class)
     }
 }
 
@@ -88,7 +92,7 @@ impl TaskFile {
 
 #[derive(Default)]
 pub struct Launching {
-    pub main_class: Option<Provider>,
+    pub main_class: Option<MainClass>,
     pub jvm_args: Option<Vec<String>>,
     pub args: Option<Vec<String>>,
     pub application_name: Option<String>,

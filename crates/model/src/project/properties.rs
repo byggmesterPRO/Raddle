@@ -3,6 +3,7 @@ use std::{
     ffi::OsString,
     fs::File,
     io::ErrorKind,
+    iter,
     path::{Path as FsPath, PathBuf},
 };
 
@@ -11,7 +12,7 @@ use typed_index_collections::TiVec;
 
 use super::{
     Input, LoadError, LoadErrorKind, ProjectId, Projects,
-    config::{ENVIRONMENT_PREFIX, PROPERTIES_FILE, SYSTEM_PREFIX, SYSTEM_PROPERTY_PREFIX, VERIFICATION_PROPERTY},
+    config::{ENVIRONMENT_PREFIX, PROPERTIES_FILE, SYSTEM_PREFIX, VERIFICATION_PROPERTY},
 };
 
 type Layer = BTreeMap<String, String>;
@@ -232,13 +233,7 @@ impl Properties {
                 [&self.overrides.system, &self.user_home, &self.projects[Projects::ROOT]].into_iter(),
                 name,
             ),
-            Scope::System => self.overrides.system.get(name).map(String::as_str).or_else(|| {
-                [&self.user_home, &self.projects[Projects::ROOT]].into_iter().find_map(|layer| {
-                    layer.iter().find_map(|(key, value)| {
-                        (key.strip_prefix(SYSTEM_PROPERTY_PREFIX) == Some(name)).then_some(value.as_str())
-                    })
-                })
-            }),
+            Scope::System => find(iter::once(&self.overrides.system).filter(|_| name != VERIFICATION_PROPERTY), name),
         }
     }
 
@@ -261,7 +256,7 @@ impl Properties {
             .chain(self.gradle_layers(project))
     }
 
-    fn gradle_layers(&self, project: ProjectId) -> impl Iterator<Item = &Layer> {
+    pub(super) fn gradle_layers(&self, project: ProjectId) -> impl Iterator<Item = &Layer> {
         [
             &self.overrides.project,
             &self.overrides.system_project,

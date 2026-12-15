@@ -272,7 +272,6 @@ fn copied(state: &mut impl Hasher, contents: &Contents<FileSource>) {
 
 fn launched(state: &mut impl Hasher, launch: &Launch) {
     sources(state, &launch.classpath);
-    launch.main_class.hash(state);
     words(state, &launch.jvm_args);
 }
 

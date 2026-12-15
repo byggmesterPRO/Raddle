@@ -10,7 +10,7 @@ use glob::Pattern;
 use parking_lot::Mutex;
 use raddle_copy::CopyError;
 use raddle_deps::{File as Root, Session};
-use raddle_model::{Action, Build, FileSource, Language, Projects, PublishingAction, STATE_DIR, TaskId, TaskSpec};
+use raddle_model::{Action, Build, FileSource, Language, Projects, PublishingAction, STATE_DIR, TaskSpec};
 use walkdir::WalkDir;
 
 use super::{
@@ -54,7 +54,7 @@ pub fn roots<'a>(
 
 pub fn inputs(
     (build, session): (&Build, &Session),
-    (dir, task): (&Path, TaskId),
+    (dir, main_class): (&Path, Option<&str>),
     (spec, action, tests): (&TaskSpec, &Action, &[&str]),
     cache: &Mutex<Files>,
 ) -> Result<(Snapshot, Hash), ActionError> {
@@ -64,9 +64,7 @@ pub fn inputs(
     if let Action::Publishing(PublishingAction::GenerateMavenPom(publication, _)) = action {
         raddle_publish::pom(build, *publication)?.hash(&mut Feed(&mut actions));
     }
-    if let Action::CreateStartScripts(start) = action {
-        start.launch.main_class.or_null(build, task).hash(&mut Feed(&mut actions));
-    }
+    main_class.hash(&mut Feed(&mut actions));
     let actions = actions.finalize();
     let inputs = fingerprints(roots((build, session), dir, spec.inputs())?, cache)?;
     let sources = fingerprints(roots((build, session), dir, spec.sources())?, cache)?;

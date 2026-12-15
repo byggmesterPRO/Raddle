@@ -10,7 +10,7 @@ use std::{
 
 use raddle_copy::LIB_DIRECTORY;
 use raddle_deps::Session;
-use raddle_model::{Build, StartScripts, TaskId};
+use raddle_model::{Build, StartScripts};
 
 #[cfg(unix)]
 use super::config::EXECUTABLE_MODE;
@@ -117,7 +117,7 @@ impl Write for Lines<'_> {
 
 pub fn write(
     context: (&Build, &Session),
-    (dir, task, previous): (&Path, TaskId, Option<&Record>),
+    (dir, main_class, previous): (&Path, Option<&str>, Option<&Record>),
     start: &StartScripts,
 ) -> Result<bool, ActionError> {
     let StartScripts {
@@ -129,10 +129,9 @@ pub fn write(
     fingerprint::clean(dir, previous)?;
     let classpath = entries(fingerprint::roots(context, dir, &launch.classpath)?)?;
     let output = created(dir.join(output.as_ref()))?;
-    let main_class = launch.main_class.or_null(context.0, task);
     let details = Details {
         name,
-        main_class: main_class.as_deref().unwrap_or_default(),
+        main_class: main_class.unwrap_or_default(),
         options: &launch.jvm_args,
         depth: if executable_dir.is_empty() {
             0

@@ -44,7 +44,7 @@ use super::{
     error::MissingValue,
     name::{self, Configuration as ConfigurationNoun, Name, Project, Task, TaskProperty, TaskType},
     plugins::{BaseFile, PluginManagementFile, PluginSpec},
-    project::{Include, Layout, Provider},
+    project::{Include, Layout, MainClass, Provider},
     publishing::{
         Component, Identity, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
         is_identifier,
@@ -100,7 +100,7 @@ pub struct TaskFile {
     destination_directory: Option<String>,
     options: Option<OptionsFile>,
     title: Option<String>,
-    main_class: Option<Provider>,
+    main_class: Option<MainClass>,
     jvm_args: Option<Vec<String>>,
     args: Option<Vec<String>>,
     application_name: Option<String>,

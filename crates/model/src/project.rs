@@ -17,7 +17,7 @@ pub use input::Input;
 pub use layout::Include;
 pub use project_property::{project_properties, project_property};
 pub use properties::{Network, Properties, Property, Scope, StartParameter, Writes};
-pub use provider::Provider;
+pub use provider::{MainClass, Provider};
 
 use super::{
     Build, LoadError, LoadErrorKind, Path, ProjectId, ReferenceError, TaskId,
@@ -38,6 +38,7 @@ pub struct Projects {
     parent: TiVec<ProjectId, Option<ProjectId>>,
     children: Rows<ProjectId, ProjectId>,
     default_tasks: Rows<ProjectId, String>,
+    main_class: TiVec<ProjectId, Option<Provider>>,
     status: TiVec<ProjectId, &'static str>,
 }
 
@@ -51,6 +52,10 @@ impl Projects {
     #[must_use]
     pub fn path(&self, id: ProjectId) -> &Path {
         &self.path[id]
+    }
+
+    fn main_class(&self, id: ProjectId) -> Option<&Provider> {
+        self.main_class[id].as_ref()
     }
 
     fn name(&self, id: ProjectId) -> &str {
@@ -173,7 +178,7 @@ impl Layout {
 
     pub(crate) fn into_projects(
         self,
-        default_tasks: TiVec<ProjectId, Vec<String>>,
+        mut default_tasks: TiVec<ProjectId, (Vec<String>, Option<Provider>)>,
         status: TiVec<ProjectId, &'static str>,
     ) -> (Projects, Vec<ProjectId>, Modules) {
         let Self {
@@ -205,7 +210,8 @@ impl Layout {
             dir,
             parent,
             children,
-            default_tasks: default_tasks.into_iter().collect(),
+            main_class: default_tasks.iter_mut().map(|(_, main_class)| main_class.take()).collect(),
+            default_tasks: default_tasks.into_iter().map(|(tasks, _)| tasks).collect(),
             status,
         };
         let modules = projects

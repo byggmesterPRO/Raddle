@@ -32,8 +32,8 @@ use super::{
     Action, AttributeValue, Build, Builtin, CapabilityRequest, CatalogError, Command, Compatibility, Compile,
     Configuration, ConfigurationId, Configurations, Copied, Credentials, Exclude, FilePattern, FileSource,
     IvyRepository, IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency,
-    NotationError, Path, ProjectId, Projects, Properties, Property, PublicationId, Publish, ReferenceError, Relation,
-    Repository, RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks, Test, Toolchains,
+    NotationError, Path, ProjectId, Projects, Properties, Property, Provider, PublicationId, Publish, ReferenceError,
+    Relation, Repository, RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks, Test, Toolchains,
     config::{
         self, BASE_EXTENSION, BUILD_FILE, CATALOG_FILE, DESCRIPTION, GROUP, JAVA_EXTENSION, PUBLISHING_EXTENSION,
         SIGNING_EXTENSION, VERSION,
@@ -115,7 +115,7 @@ pub fn load(start: &FsPath, parameter: StartParameter) -> Result<(Build, Project
 
 #[derive(Default)]
 struct Declarations {
-    default_tasks: TiVec<ProjectId, Vec<String>>,
+    default_tasks: TiVec<ProjectId, (Vec<String>, Option<Provider>)>,
     assigned: TiVec<ProjectId, Vec<Property>>,
     plugins: TiVec<ProjectId, Vec<Plugin>>,
     sources: TiVec<ProjectId, Option<Source>>,
@@ -158,7 +158,7 @@ fn documents(
 }
 
 type Declaration = (
-    (Vec<String>, Vec<Property>),
+    ((Vec<String>, Option<Provider>), Vec<Property>),
     (Vec<Plugin>, Option<(BaseFile, JavaFile)>),
     Option<Source>,
     TaskFiles,
@@ -218,7 +218,7 @@ fn declaration(
             let java = java.map_or_default(Spanned::into_inner);
             let features = (&plugins[..], java.features());
             let (mut tasks, mut configurations) = apply::apply(features, tasks, configurations).map_err(duplicate)?;
-            let source = apply::application(application, &plugins, (&mut tasks, name), source)?;
+            let (source, main_class) = apply::application(application, &plugins, (&mut tasks, name), source)?;
             let source = apply::platform(java_platform, &plugins, (&configurations, &dependencies), source)?;
             if let Some(consistency) = java.consistent_resolution {
                 consistency.apply(&mut configurations);
@@ -246,7 +246,7 @@ fn declaration(
                 (None, false) => None,
             };
             Ok((
-                (default_tasks, assigned),
+                ((default_tasks, main_class), assigned),
                 (plugins, base),
                 Some(source),
                 tasks,

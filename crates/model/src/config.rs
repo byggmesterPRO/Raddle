@@ -16,7 +16,6 @@ pub(crate) const PROPERTIES_FILE: &str = "gradle.properties";
 pub(crate) const ENVIRONMENT_PREFIX: &str = "ORG_GRADLE_PROJECT_";
 pub(crate) const SYSTEM_PREFIX: &str = "org.gradle.project.";
 pub(crate) const SYSTEM_PROPERTY_PREFIX: &str = "systemProp.";
-pub(crate) const OR_ELSE: &str = "or-else";
 pub(crate) const PROVIDER_EXPECTED: &str = "a string, or a table with one value source and an optional `or-else`";
 pub(crate) const PROVIDER_SOURCES: &str =
     "a provider takes exactly one of `gradle-property`, `system-property`, `environment-variable` or `file-contents`";
