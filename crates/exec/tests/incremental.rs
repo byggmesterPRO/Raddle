@@ -20,7 +20,7 @@ const SEPARATOR: char = if cfg!(windows) { ';' } else { ':' };
 fn summary(dir: &Path) -> String {
     let (build, current) = load(dir, StartParameter::default()).expect("build loads");
     let plan = plan(&build, current, &REQUESTED, &EXCLUDED).expect("plan builds");
-    let summary = quietly(|output| execute(&build, &plan, OPTIONS, output)).expect("history is writable");
+    let summary = quietly(|output| execute(&build, &plan, OPTIONS, output, &mut |_, _| {})).expect("history is writable");
     let statistics = summary.to_string();
     summary.into_failures().iter().fold(statistics, |mut out, failure| {
         write!(out, "\n{failure}").map_or_else(|_| String::new(), |()| out)

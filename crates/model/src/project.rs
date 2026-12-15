@@ -51,7 +51,8 @@ impl Projects {
         &self.path[id]
     }
 
-    fn name(&self, id: ProjectId) -> &str {
+    #[must_use]
+    pub fn name(&self, id: ProjectId) -> &str {
         name(&self.path[id], id, (&self.root_name, &self.included))
     }
 

@@ -1,0 +1,25 @@
+[package]
+name = "raddle-tooling"
+description = "the tooling api: connect to a raddle build, read its models and launch builds from a program"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+raddle-console.workspace = true
+raddle-exec.workspace = true
+raddle-model.workspace = true
+raddle-plan.workspace = true
+raddle-script.workspace = true
+miette.workspace = true
+strum.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+dunce.workspace = true
+raddle-testing.workspace = true
+insta.workspace = true
+
+[lints]
+workspace = true

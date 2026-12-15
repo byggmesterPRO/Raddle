@@ -154,7 +154,7 @@ impl Launch {
             raddle_exec::dry_run(build, &plan, output).unwrap_or(());
             return Ok(Summary::default());
         }
-        Ok(raddle_exec::execute(build, &plan, options, output)?)
+        Ok(raddle_exec::execute(build, &plan, options, output, &mut |_, _| {})?)
     }
 
     fn asks_for_help(&self) -> bool {

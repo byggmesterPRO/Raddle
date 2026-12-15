@@ -1,9 +1,12 @@
 use std::fmt;
 
 use derive_more::Display;
+use raddle_model::Path;
 use raddle_plan::Progress;
 
 use super::{BuildFailure, Warning};
+
+pub type Listener<'l> = &'l mut dyn FnMut(&Path, Option<Outcome>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Display)]
 pub enum Outcome {

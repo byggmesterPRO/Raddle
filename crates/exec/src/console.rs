@@ -14,7 +14,7 @@ use raddle_plan::NodeId;
 use typed_index_collections::TiVec;
 
 use super::{
-    Outcome,
+    Listener, Outcome,
     history::{Change, Changes},
     job::Chunk,
 };
@@ -111,6 +111,7 @@ pub fn untracked<'r>(task: &'r Path, work: Work<'_>, enabled: bool) -> Option<im
 
 pub struct Console<'c, 'w> {
     output: &'c mut Output<'w>,
+    listener: Listener<'c>,
     closed: bool,
     owner: Option<NodeId>,
     announced: FixedBitSet,
@@ -121,12 +122,13 @@ pub struct Console<'c, 'w> {
 
 impl<'c, 'w> Console<'c, 'w> {
     pub fn new(
-        output: &'c mut Output<'w>,
+        (output, listener): (&'c mut Output<'w>, Listener<'c>),
         (nodes, tasks, workers): (usize, usize, usize),
         recycle: Sender<Vec<u8>>,
     ) -> Self {
         Self {
             output,
+            listener,
             closed: false,
             owner: None,
             announced: FixedBitSet::with_capacity(nodes),
@@ -137,6 +139,7 @@ impl<'c, 'w> Console<'c, 'w> {
     }
 
     pub fn start(&mut self, task: &'c Path) {
+        (self.listener)(task, None);
         self.progress.start(task);
         self.redraw();
     }
@@ -190,6 +193,7 @@ impl<'c, 'w> Console<'c, 'w> {
         if let Some(report) = report {
             self.attempt(|output| write!(output.sink(Event::task(LogLevel::Quiet)), "{report}"));
         }
+        (self.listener)(task, Some(outcome));
         self.progress.finish(task, outcome == Outcome::Failed);
         self.redraw();
     }
