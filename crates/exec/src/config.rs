@@ -48,3 +48,8 @@ pub(crate) const MILLIS_PER_SECOND: f64 = 1000.0;
 pub(crate) const MILLIS_PER_MINUTE: u128 = 60_000;
 pub(crate) const MILLIS_PER_HOUR: u128 = 60 * MILLIS_PER_MINUTE;
 pub(crate) const TICK: std::time::Duration = std::time::Duration::from_secs(1);
+pub(crate) const IMPLEMENTATION_CLASS: &str = "implementation-class";
+pub(crate) const IMPLEMENTATION_CLASSPATH: &str = "implementation-classpath";
+pub(crate) const METADATA_FILE: &str = "plugin-under-test-metadata.properties";
+pub(crate) const PROPERTIES_SUFFIX: &str = ".properties";
+pub(crate) const PROPERTY_SEPARATOR: char = '=';

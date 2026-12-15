@@ -12,8 +12,8 @@ use typed_index_collections::TiVec;
 
 use super::{
     FilePattern, FileSource, Path, ProjectId, Properties, Scope,
+    action::TaskProperty,
     config::{HIGHEST_JAVA_VERSION, LEGACY_JAVA_VERSION, RELEASE_FLAG},
-    name::TaskProperty,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

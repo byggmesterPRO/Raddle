@@ -2360,6 +2360,7 @@ dependencies = [
  "raddle-model",
  "raddle-plan",
  "raddle-publish",
+ "raddle-script",
  "raddle-testing",
  "raddle-testing-jvm",
  "raddle-text",

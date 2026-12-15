@@ -10,8 +10,9 @@ use thiserror::Error;
 
 use super::{
     Path,
+    action::{TaskProperty, TaskType},
     config::{IDENTIFIER_PATTERN, PLATFORM_DEPENDENCIES},
-    name::{NameError, TaskProperty, TaskType},
+    name::NameError,
 };
 
 pub type Source = NamedSource<String>;
@@ -161,6 +162,9 @@ pub enum LoadErrorKind {
     #[error("Publication with name '{0}' not found.")]
     #[diagnostic(code(raddle::signing))]
     UnknownPublication(String),
+    #[error("Missing implementationClass for {0}")]
+    #[diagnostic(code(raddle::plugin_development))]
+    MissingImplementationClass(String),
     #[error("Distribution '{0}' must not have an empty distributionBaseName.")]
     #[diagnostic(code(raddle::distribution))]
     EmptyDistributionBaseName(&'static str),

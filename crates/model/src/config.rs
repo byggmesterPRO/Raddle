@@ -175,3 +175,7 @@ pub(crate) const PLATFORM_RUNTIME: &str = "runtime";
 pub(crate) const SIGNING_EXTENSION: &str = "signing";
 pub(crate) const UNDERSTOOD_STRUCTURES: &str =
     "Task is untracked because: Gradle doesn't understand the data structures";
+pub(crate) const GRADLE_PLUGIN_EXTENSION: &str = "gradle-plugin";
+pub(crate) const PLUGIN_DESCRIPTORS_TASK: &str = "pluginDescriptors";
+pub(crate) const PLUGIN_MAVEN_PUBLICATION: &str = "pluginMaven";
+pub(crate) const PLUGIN_MARKER_MAVEN: &str = "PluginMarkerMaven";

@@ -174,6 +174,7 @@ pub(crate) enum Plugin {
     Java,
     JavaLibrary,
     JavaPlatform,
+    JavaGradlePlugin,
     Distribution,
     Application,
     Publishing,
@@ -190,6 +191,7 @@ impl Plugin {
             | Self::Java
             | Self::JavaLibrary
             | Self::JavaPlatform
+            | Self::JavaGradlePlugin
             | Self::Distribution
             | Self::Application
             | Self::Publishing
@@ -206,6 +208,13 @@ impl Plugin {
             Self::Java => &[Self::Base, Self::JvmEcosystem, Self::Java],
             Self::JavaLibrary => &[Self::Base, Self::JvmEcosystem, Self::Java, Self::JavaLibrary],
             Self::JavaPlatform => &[Self::Base, Self::JvmEcosystem, Self::JavaPlatform],
+            Self::JavaGradlePlugin => &[
+                Self::Base,
+                Self::JvmEcosystem,
+                Self::Java,
+                Self::JavaLibrary,
+                Self::JavaGradlePlugin,
+            ],
             Self::Distribution => &[Self::Base, Self::Distribution],
             Self::Application => &[
                 Self::Base,
@@ -235,6 +244,7 @@ impl Plugin {
                 | Self::Java
                 | Self::JavaLibrary
                 | Self::JavaPlatform
+                | Self::JavaGradlePlugin
                 | Self::Distribution
                 | Self::Application
                 | Self::Publishing

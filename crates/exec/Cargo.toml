@@ -44,6 +44,7 @@ dunce.workspace = true
 pgp.workspace = true
 rand.workspace = true
 proptest.workspace = true
+raddle-script.workspace = true
 raddle-testing.workspace = true
 insta.workspace = true
 zip.workspace = true

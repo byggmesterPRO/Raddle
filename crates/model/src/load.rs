@@ -34,6 +34,7 @@ use super::{
     IvyRepository, IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency,
     NotationError, Path, ProjectId, Projects, Properties, Property, PublicationId, Publish, ReferenceError, Relation,
     Repository, RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks, Test, Toolchains,
+    action::{Descriptor, Development, TaskProperty, TaskType},
     config::{
         self, BASE_EXTENSION, BUILD_FILE, CATALOG_FILE, DESCRIPTION, GROUP, JAVA_EXTENSION, PUBLISHING_EXTENSION,
         SIGNING_EXTENSION, VERSION,
@@ -196,6 +197,7 @@ fn declaration(
         base,
         application,
         java_platform,
+        gradle_plugin,
         publishing,
         signing,
     } = file;
@@ -220,6 +222,7 @@ fn declaration(
             let (mut tasks, mut configurations) = apply::apply(features, tasks, configurations).map_err(duplicate)?;
             let source = apply::application(application, &plugins, (&mut tasks, name), source)?;
             let source = apply::platform(java_platform, &plugins, (&configurations, &dependencies), source)?;
+            let (source, publishing) = apply::gradle_plugin(gradle_plugin, &plugins, (&mut tasks, publishing), source)?;
             if let Some(consistency) = java.consistent_resolution {
                 consistency.apply(&mut configurations);
             }

@@ -1,4 +1,5 @@
 pub mod compile;
+pub mod development;
 pub mod javac;
 pub mod javadoc;
 pub mod launch;

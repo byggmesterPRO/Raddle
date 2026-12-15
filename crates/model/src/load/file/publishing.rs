@@ -4,12 +4,12 @@ use serde::Deserialize;
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
-    Component, Convention, Identity, IvyRoot, LoadError, LoadErrorKind, Plugin, ProjectId, Projects, Properties,
-    Publication, PublicationKind, Publications, PublishingRepository, Repository, RepositoryFile, RepositoryRoot,
-    Scope,
+    Component, Convention, Identity, IvyRoot, LoadError, LoadErrorKind, Marker, Plugin, ProjectId, Projects,
+    Properties, Publication, PublicationId, PublicationKind, Publications, PublishingRepository, Repository,
+    RepositoryFile, RepositoryRoot, Scope,
     config::{
         COMPONENT_CONTAINER, DEFAULT_VERSION, GET, GROUP, IVY_PUBLICATION, JAVA_COMPONENT, MAVEN_PUBLICATION,
-        PUBLICATION_TYPES, SET, VERSION,
+        PLUGIN_MARKER_MAVEN, PLUGIN_MARKER_SUFFIX, PLUGIN_MAVEN_PUBLICATION, PUBLICATION_TYPES, SET, VERSION,
     },
     is_identifier,
 };
@@ -56,9 +56,25 @@ impl PublishingFile {
             ..self
         }
     }
+
+    pub(super) fn developed(mut self) -> Self {
+        let plugin = self.publications.entry(PLUGIN_MAVEN_PUBLICATION.to_owned()).or_default();
+        plugin.from.get_or_insert(Component::Java);
+        self
+    }
+
+    pub(super) fn mark(&mut self, name: &str, id: &str, marker: (Option<String>, Option<String>)) {
+        let publication = PublicationFile {
+            group_id: Some(id.to_owned()),
+            artifact_id: Some(format!("{id}{PLUGIN_MARKER_SUFFIX}")),
+            marker: Some(marker),
+            ..PublicationFile::default()
+        };
+        self.publications.insert(format!("{name}{PLUGIN_MARKER_MAVEN}"), publication);
+    }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct PublicationFile {
     #[serde(rename = "type")]
@@ -70,6 +86,8 @@ struct PublicationFile {
     organisation: Option<String>,
     module: Option<String>,
     revision: Option<String>,
+    #[serde(skip)]
+    marker: Option<(Option<String>, Option<String>)>,
 }
 
 type Overrides = (Option<String>, Option<String>, Option<String>);
@@ -89,6 +107,7 @@ impl PublicationFile {
             organisation,
             module,
             revision,
+            marker: _,
         } = self;
         let kind = kind.unwrap_or(PublicationKind::Maven);
         let ((owner, _), (_, stray), own, others) = match kind {
@@ -147,13 +166,22 @@ pub fn publications(
         }
         let applies = |convention| plugins[project].iter().any(|plugin| plugin.applies(convention));
         let typed = |kind| applies(Convention::publications(kind));
-        declared.into_iter().try_for_each(|(name, file)| {
+        let plugin = declared
+            .keys()
+            .position(|name| name == PLUGIN_MAVEN_PUBLICATION)
+            .map(|index| PublicationId::from(publications.len() + index));
+        declared.into_iter().try_for_each(|(name, mut file)| {
             let kind = file.kind();
             if !typed(kind) {
                 let known = PUBLICATION_TYPES[usize::from(typed(PublicationKind::Ivy))]
                     [usize::from(typed(PublicationKind::Maven))];
                 return Err(LoadError::from(LoadErrorKind::PublicationType(kind.into(), known)));
             }
+            let marker = file.marker.take().zip(plugin).map(|((display_name, description), plugin)| Marker {
+                plugin,
+                name: display_name,
+                description,
+            });
             let (kind, from, overrides) = file.into_parts()?;
             if from.is_some() && !applies(Convention::JavaComponent) {
                 return Err(LoadErrorKind::UnknownObjectProperty(GET, JAVA_COMPONENT, COMPONENT_CONTAINER).into());
@@ -163,7 +191,7 @@ pub fn publications(
             }
             let identity = identity((properties, &modules[project]), project, overrides);
             let signed = signing.as_ref().and_then(|signing| signing.signs(&name));
-            publications.push(Publication::new((project, name, kind), (from, signed), identity));
+            publications.push(Publication::new((project, name, kind), (from, signed, marker), identity));
             Ok(())
         })?;
         let mut names = Vec::new();

@@ -7,7 +7,6 @@ use typed_index_collections::{TiSlice, TiVec};
 use super::{
     ConfigurationId, Configurations, FilePattern, IvyRepository, ProjectId, PublicationId, RepositoryId, TaskId,
     config::{GRADLE_ARTIFACT_PATTERN, IDENTIFIER_CHARACTERS, JAVA_VARIANTS, MODULE_SEPARATOR},
-    name::TaskType,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Display, IntoStaticStr, Deserialize)]
@@ -73,19 +72,27 @@ impl Identity {
 }
 
 #[derive(Debug)]
+pub struct Marker {
+    pub plugin: PublicationId,
+    pub name: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Debug)]
 pub struct Publication {
     project: ProjectId,
     name: String,
     kind: PublicationKind,
     component: Option<Component>,
     signing: Option<bool>,
+    marker: Option<Marker>,
     identity: Identity,
 }
 
 impl Publication {
     pub(crate) fn new(
         (project, name, kind): (ProjectId, String, PublicationKind),
-        (component, signing): (Option<Component>, Option<bool>),
+        (component, signing, marker): (Option<Component>, Option<bool>, Option<Marker>),
         identity: Identity,
     ) -> Self {
         Self {
@@ -94,8 +101,14 @@ impl Publication {
             kind,
             component,
             signing,
+            marker,
             identity,
         }
+    }
+
+    #[must_use]
+    pub const fn marker(&self) -> Option<&Marker> {
+        self.marker.as_ref()
     }
 
     #[must_use]
@@ -280,17 +293,5 @@ impl PublishingAction {
 
     pub(crate) const fn is_untracked(&self) -> bool {
         matches!(self, Self::GenerateIvyDescriptor(..) | Self::GenerateModuleMetadata(..))
-    }
-
-    pub(crate) const fn task_type(&self) -> TaskType {
-        match self {
-            Self::GenerateMavenPom(..) => TaskType::GenerateMavenPom,
-            Self::GenerateIvyDescriptor(..) => TaskType::GenerateIvyDescriptor,
-            Self::GenerateModuleMetadata(..) => TaskType::GenerateModuleMetadata,
-            Self::PublishToMavenLocal(_) => TaskType::PublishToMavenLocal,
-            Self::PublishToMavenRepository(..) => TaskType::PublishToMavenRepository,
-            Self::PublishToIvyRepository(..) => TaskType::PublishToIvyRepository,
-            Self::Sign(_) => TaskType::Sign,
-        }
     }
 }

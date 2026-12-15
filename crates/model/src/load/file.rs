@@ -1,6 +1,7 @@
 mod application;
 mod build;
 mod copy;
+mod development;
 mod distribution;
 mod notation;
 mod platform;
@@ -8,9 +9,11 @@ mod publishing;
 mod settings;
 mod split;
 mod testing;
+mod tools;
 
 pub use application::ApplicationFile;
 pub use build::BuildFile;
+pub use development::GradlePluginFile;
 pub use distribution::distribute;
 pub use notation::Unresolved;
 pub use platform::JavaPlatformFile;
@@ -35,18 +38,20 @@ use toml::Spanned;
 
 use super::{
     Action, Command, Compatibility, Compile, ConfigurationId, Convention, Copied, FilePattern, FileSource, IvyRoot,
-    Javadoc, Launch, LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, ReferenceError, Relation,
-    Repository, Scope, StartScripts, TaskId, TaskSpec, Test, config,
+    Javadoc, Launch, LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, PublicationId,
+    ReferenceError, Relation, Repository, Scope, StartScripts, TaskId, TaskSpec, Test,
+    action::{Descriptor, Development, TaskProperty, TaskType},
+    config,
     dependencies::{
         AttributesSchemaFile, BuildscriptFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile,
         JavaFile, LockingFile, ModuleFile, RepositoryFile, TransformFile,
     },
     error::MissingValue,
-    name::{self, Configuration as ConfigurationNoun, Name, Project, Task, TaskProperty, TaskType},
+    name::{self, Configuration as ConfigurationNoun, Name, Project, Task},
     plugins::{BaseFile, PluginManagementFile, PluginSpec},
     project::{Include, Layout},
     publishing::{
-        Component, Identity, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
+        Component, Identity, Marker, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
         is_identifier,
     },
     read,
@@ -115,6 +120,9 @@ pub struct TaskFile {
     filter: Option<FilterFile>,
     test_framework: Option<FrameworkFile>,
     ignore_failures: Option<bool>,
+    plugin_classpath: Notations,
+    #[serde(skip)]
+    declarations: Option<Vec<Descriptor>>,
     #[serde(default)]
     inputs: Vec<FileNotation<FilePattern>>,
     #[serde(default)]
@@ -204,6 +212,8 @@ impl TaskFile {
             filter,
             test_framework,
             ignore_failures,
+            plugin_classpath,
+            declarations,
             inputs,
             sources,
             outputs,
@@ -252,6 +262,8 @@ impl TaskFile {
         self.filter = filter.or(self.filter);
         self.test_framework = test_framework.or(self.test_framework);
         self.ignore_failures = ignore_failures.or(self.ignore_failures);
+        self.plugin_classpath = plugin_classpath.or(self.plugin_classpath);
+        self.declarations = declarations.or(self.declarations);
         self.inputs.extend(inputs);
         self.sources.extend(sources);
         self.outputs.extend(outputs);

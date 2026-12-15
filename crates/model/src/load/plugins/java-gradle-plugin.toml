@@ -1,0 +1,15 @@
+[tasks.pluginUnderTestMetadata]
+type = "PluginUnderTestMetadata"
+description = "Generates the metadata for plugin functional tests."
+group = "Plugin development"
+plugin-classpath = [{ outputs = "compileJava" }, { outputs = "processResources" }, { configuration = "runtimeClasspath" }]
+output-directory = "build/pluginUnderTestMetadata"
+
+[tasks.pluginDescriptors]
+type = "GeneratePluginDescriptors"
+description = "Generates plugin descriptors from plugin declarations."
+group = "Plugin development"
+output-directory = "build/pluginDescriptors"
+
+[tasks.processResources]
+with = [{ into = "META-INF/gradle-plugins", from = [{ outputs = "pluginDescriptors" }] }]

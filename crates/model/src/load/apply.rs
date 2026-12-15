@@ -5,11 +5,13 @@ use toml::Spanned;
 
 use super::{
     Feature, LoadError, LoadErrorKind, Plugin,
-    config::{APPLICATION_EXTENSION, CLEAN_RULE_PREFIX, JAVA_PLATFORM_EXTENSION, PLATFORM_RUNTIME},
+    config::{
+        APPLICATION_EXTENSION, CLEAN_RULE_PREFIX, GRADLE_PLUGIN_EXTENSION, JAVA_PLATFORM_EXTENSION, PLATFORM_RUNTIME,
+    },
     dependencies::{ConfigurationFile, DependencyNotation},
     error::Source,
     extension,
-    file::{ApplicationFile, JavaPlatformFile, TaskFile, distribute},
+    file::{ApplicationFile, GradlePluginFile, JavaPlatformFile, PublishingFile, TaskFile, distribute},
     name::{Configuration, Name, Task},
 };
 
@@ -34,6 +36,7 @@ const fn fragment(plugin: Plugin) -> &'static str {
         Plugin::Java => include_str!("plugins/java.toml"),
         Plugin::JavaLibrary => include_str!("plugins/java-library.toml"),
         Plugin::JavaPlatform => include_str!("plugins/java-platform.toml"),
+        Plugin::JavaGradlePlugin => include_str!("plugins/java-gradle-plugin.toml"),
         Plugin::Distribution => include_str!("plugins/distribution.toml"),
         Plugin::Application => include_str!("plugins/application.toml"),
         Plugin::Publishing | Plugin::MavenPublish | Plugin::IvyPublish | Plugin::Signing => "",
@@ -97,6 +100,22 @@ pub fn platform(
             Some(name) => Err(LoadErrorKind::PlatformDependencies(name.to_owned()).into()),
             None => Ok(source),
         },
+    }
+}
+
+pub fn gradle_plugin(
+    declared: Option<Spanned<GradlePluginFile>>,
+    plugins: &[Plugin],
+    (tasks, publishing): (&mut TaskFiles, Option<PublishingFile>),
+    source: Source,
+) -> Result<(Source, Option<PublishingFile>), LoadError> {
+    match (declared, plugins.contains(&Plugin::JavaGradlePlugin)) {
+        (Some(declared), false) => Err(extension(GRADLE_PLUGIN_EXTENSION, declared.span(), source)),
+        (None, false) => Ok((source, publishing)),
+        (declared, true) => declared
+            .map_or_default(Spanned::into_inner)
+            .configure(tasks, (publishing, plugins.contains(&Plugin::MavenPublish)))
+            .map(|publishing| (source, publishing)),
     }
 }
 
