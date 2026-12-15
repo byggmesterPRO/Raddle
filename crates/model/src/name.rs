@@ -36,6 +36,7 @@ pub enum TaskProperty {
     Options,
     Title,
     MainClass,
+    MainModule,
     JvmArgs,
     Args,
     ApplicationName,
@@ -138,6 +139,7 @@ impl TaskType {
             Self::JavaExec => &[
                 TaskProperty::Classpath,
                 TaskProperty::MainClass,
+                TaskProperty::MainModule,
                 TaskProperty::JvmArgs,
                 TaskProperty::Args,
                 TaskProperty::JavaLauncher,

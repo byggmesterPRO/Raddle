@@ -1,50 +1,13 @@
-use std::{borrow::Cow, convert};
+use std::borrow::Cow;
 
 use derive_more::From;
 use enum_map::EnumMap;
-use serde::Deserialize;
 
 use super::{
-    Action, Command, Compile, FileNotation, FilePattern, FileSource, Implementation, JavaTool, Javadoc, Launching,
-    MissingValue, Notations, Reference, Relation, Relations, Resolve, Spec, TaskFile, TaskProperty, TaskSpec, TaskType,
-    Testing, Unresolved, config::JAVADOC_DIRECTORY, copy::Copying, extended, files,
+    Action, Command, FilePattern, Implementation, JavaTool, Javadoc, Launching, MissingValue, Notations, OptionsFile,
+    Patterns, Reference, Relation, Relations, Resolve, Spec, TaskFile, TaskProperty, TaskSpec, TaskType, Testing,
+    Unresolved, config::JAVADOC_DIRECTORY, copy::Copying, files, patterns,
 };
-
-type Patterns = Option<Vec<FileNotation<FilePattern>>>;
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "kebab-case")]
-pub struct OptionsFile {
-    annotation_processor_path: Notations,
-    header_output_directory: Option<String>,
-    generated_source_output_directory: Option<String>,
-    compiler_args: Option<Vec<String>>,
-    release: Option<u8>,
-}
-
-impl OptionsFile {
-    pub(super) fn configure(self, configuration: Self) -> Self {
-        Self {
-            annotation_processor_path: configuration
-                .annotation_processor_path
-                .or(self.annotation_processor_path),
-            header_output_directory: configuration.header_output_directory.or(self.header_output_directory),
-            generated_source_output_directory: configuration
-                .generated_source_output_directory
-                .or(self.generated_source_output_directory),
-            compiler_args: extended(self.compiler_args, configuration.compiler_args),
-            release: configuration.release.or(self.release),
-        }
-    }
-}
-
-fn patterns(notations: Patterns, resolver: &impl Resolve) -> Result<Vec<FileSource>, Unresolved> {
-    notations
-        .into_iter()
-        .flatten()
-        .map(|notation| notation.source(convert::identity, resolver))
-        .collect()
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnknownProperty {
@@ -181,49 +144,23 @@ impl TypedProperties {
             TaskType::JavaCompile => Some(match (classpath, destination_directory) {
                 (None, _) => missing(TaskProperty::Classpath),
                 (_, None) => missing(TaskProperty::DestinationDirectory),
-                (classpath, Some(destination)) => action(Action::JavaCompile(compile(
-                    (source, classpath, destination),
-                    options.unwrap_or_default(),
-                    resolver,
-                )?)),
+                (classpath, Some(destination)) => action(Action::JavaCompile(
+                    options.unwrap_or_default().compile((source, classpath, destination), resolver)?,
+                )),
             }),
             TaskType::Javadoc => Some(action(Action::Javadoc(Javadoc {
                 source: patterns(source, resolver)?,
                 classpath: files(classpath, resolver)?,
                 destination: FilePattern::path(destination_directory.unwrap_or_else(|| JAVADOC_DIRECTORY.to_owned())),
                 title: title.unwrap_or_else(|| resolver.api_title()),
+                infer_module_path: resolver.infers_module_path(),
             }))),
-            TaskType::JavaExec => Some(launching.java_exec(files(classpath, resolver)?)),
+            TaskType::JavaExec => Some(launching.java_exec(files(classpath, resolver)?, resolver.infers_module_path())),
             TaskType::CreateStartScripts => Some(launching.start_scripts(files(classpath, resolver)?)),
             TaskType::Test => Some(testing.test(files(classpath, resolver)?, resolver)?),
         };
         Ok((implementation, toolchain))
     }
-}
-
-fn compile(
-    (source, classpath, destination): (Patterns, Notations, String),
-    options: OptionsFile,
-    resolver: &impl Resolve,
-) -> Result<Compile, Unresolved> {
-    let OptionsFile {
-        annotation_processor_path,
-        header_output_directory,
-        generated_source_output_directory,
-        compiler_args,
-        release,
-    } = options;
-    Ok(Compile {
-        source: patterns(source, resolver)?,
-        classpath: files(classpath, resolver)?,
-        processors: files(annotation_processor_path, resolver)?,
-        destination: FilePattern::path(destination),
-        headers: header_output_directory,
-        generated: generated_source_output_directory,
-        arguments: compiler_args.unwrap_or_default(),
-        release,
-        compatibility: resolver.compatibility(),
-    })
 }
 
 pub fn split(mut task: TaskFile, resolver: &impl Resolve) -> Result<(TaskSpec, Relations), Invalid> {

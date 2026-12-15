@@ -3,6 +3,7 @@ pub mod javac;
 pub mod javadoc;
 pub mod launch;
 pub mod scripts;
+mod sources;
 pub mod test;
 
 use std::{

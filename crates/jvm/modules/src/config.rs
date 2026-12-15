@@ -1,0 +1,11 @@
+pub(crate) const MODULE_INFO_SOURCE_FILE: &str = "module-info.java";
+pub(crate) const MODULE_INFO_CLASS_FILE: &str = "module-info.class";
+pub(crate) const JAR_SUFFIX: &str = ".jar";
+pub(crate) const MANIFEST: &str = "META-INF/MANIFEST.MF";
+pub(crate) const VERSIONS_DIRECTORY: &str = "META-INF/versions/";
+pub(crate) const AUTOMATIC_MODULE_NAME_ATTRIBUTE: &str = "Automatic-Module-Name";
+pub(crate) const MULTI_RELEASE_ATTRIBUTE: &str = "Multi-Release";
+pub(crate) const ATTRIBUTE_SEPARATOR: &str = ": ";
+pub(crate) const CONTINUATION: char = ' ';
+pub(crate) const TRUE: &str = "true";
+pub(crate) const ENTRY_SEPARATOR: u8 = b'/';

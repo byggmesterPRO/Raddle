@@ -229,14 +229,14 @@ impl Hash for Action {
                     .map(Option::unwrap_or_default),
                 );
                 words(state, &compile.arguments);
-                compile.release.hash(state);
+                (compile.release, &compile.module_version, compile.infer_module_path).hash(state);
                 compile.compatibility.hash(state);
             }
             Self::Javadoc(javadoc) => {
                 sources(state, &javadoc.source);
                 sources(state, &javadoc.classpath);
                 words(state, [&javadoc.destination]);
-                javadoc.title.hash(state);
+                (&javadoc.title, javadoc.infer_module_path).hash(state);
             }
             Self::JavaExec(launch, args) => {
                 launched(state, launch);
@@ -273,7 +273,7 @@ fn copied(state: &mut impl Hasher, contents: &Contents<FileSource>) {
 
 fn launched(state: &mut impl Hasher, launch: &Launch) {
     sources(state, &launch.classpath);
-    words(state, launch.main_class.iter());
+    (&launch.main_class, &launch.main_module).hash(state);
     words(state, &launch.jvm_args);
 }
 

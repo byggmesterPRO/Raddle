@@ -91,6 +91,8 @@ pub struct Compile {
     pub headers: Option<String>,
     pub generated: Option<String>,
     pub arguments: Vec<String>,
+    pub module_version: Option<String>,
+    pub infer_module_path: bool,
     pub(crate) release: Option<u8>,
     pub(crate) compatibility: Compatibility,
 }
@@ -154,12 +156,14 @@ pub struct Javadoc {
     pub classpath: Vec<FileSource>,
     pub destination: FilePattern,
     pub title: String,
+    pub infer_module_path: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Launch {
     pub classpath: Vec<FileSource>,
     pub main_class: Option<String>,
+    pub main_module: Option<String>,
     pub jvm_args: Vec<String>,
 }
 
@@ -240,10 +244,7 @@ impl Toolchains {
         let (tool, property, spec) = request.unwrap_or((JavaTool::Java, TaskProperty::JavaLauncher, None));
         self.registry
             .find(spec.unwrap_or(&self.specs[project]), tool)
-            .map_err(|source| {
-                let task = task.to_owned();
-                Calculation { task, property, source }
-            })
+            .map_err(|source| Calculation { task: task.to_owned(), property, source })
     }
 }
 
