@@ -1,7 +1,7 @@
 use std::{
     fs::File,
     io::{self, Read},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 use bumpalo::Bump;
@@ -39,9 +39,8 @@ impl<'a> Analyzer<'a> {
         self.analyze(dir, false)
     }
 
-    pub fn classpath(&mut self, entries: &[PathBuf]) -> ClassSet<'a> {
+    pub fn classpath<'p>(&mut self, entries: impl DoubleEndedIterator<Item = &'p Path>) -> ClassSet<'a> {
         entries
-            .iter()
             .rev()
             .filter(|entry| entry.exists())
             .fold(ClassSet::default(), |merged, entry| {

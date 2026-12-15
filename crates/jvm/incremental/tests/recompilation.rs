@@ -1,6 +1,6 @@
 use std::{
     env::{self, consts::EXE_EXTENSION},
-    fs,
+    fs, iter,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -154,14 +154,14 @@ fn source_changes_recompile_dependents_like_gradle() {
     let arena = Bump::new();
     let mut analyzer = Analyzer::new(&arena);
     let output = analyzer.output(&dir.path().join("out"));
-    let classpath = analyzer.classpath(&[]);
+    let classpath = analyzer.classpath(iter::empty());
     let data = dir.path().join("previous-compilation-data.bin");
     store(
         &data,
         (&KEY, &KEY),
         &sources(&FILES, ""),
         &output,
-        analyzer.classpath(&[]),
+        analyzer.classpath(iter::empty()),
     )
     .expect("previous compilation is stored");
     let bytes = fs::read(&data).expect("previous compilation reads");

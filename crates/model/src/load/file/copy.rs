@@ -54,10 +54,6 @@ impl SpecFile {
         }
     }
 
-    pub(super) fn preceded(&mut self, source: FileNotation<String>) {
-        self.from.insert(0, source);
-    }
-
     pub(super) fn archived(contents: Self) -> Self {
         Self {
             into: Some(Destination::ArchiveName),
@@ -79,7 +75,7 @@ pub struct Copying {
     archive_base_name: Option<String>,
     archive_classifier: Option<String>,
     web_xml: Option<String>,
-    lib: Option<SpecFile>,
+    lib: Option<Vec<SpecFile>>,
     lib_dir_name: Option<String>,
     app_directory: Option<String>,
     generate_deployment_descriptor: Option<bool>,
@@ -199,7 +195,7 @@ impl Copying {
         }
         if let Some(lib) = lib {
             let directory = lib_dir_name.as_deref().filter(|name| !name.is_empty());
-            let lib = SpecFile::new(Some(directory.unwrap_or(LIB_DIRECTORY)), Vec::new(), vec![lib], None);
+            let lib = SpecFile::new(Some(directory.unwrap_or(LIB_DIRECTORY)), Vec::new(), lib, None);
             flatten(&mut contents, lib, name, resolver)?;
         }
         flatten(&mut contents, root, name, resolver)?;

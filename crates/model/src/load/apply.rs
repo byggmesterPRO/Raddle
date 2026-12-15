@@ -9,7 +9,7 @@ use super::{
     dependencies::{ConfigurationFile, DependencyNotation},
     error::Source,
     extension,
-    file::{ApplicationFile, JavaPlatformFile, TaskFile, distribute, ear_conventions, war_conventions},
+    file::{ApplicationFile, JavaPlatformFile, TaskFile, distribute},
     name::{Configuration, Name, Task},
 };
 
@@ -129,10 +129,10 @@ pub fn conventions(
     application: Option<ApplicationFile>,
 ) -> Result<(), LoadError> {
     if plugins.contains(&Plugin::War) {
-        war_conventions(tasks);
+        tasks.values_mut().for_each(TaskFile::war_conventions);
     }
     if plugins.contains(&Plugin::Ear) {
-        ear_conventions(tasks, (project, description), plugins.contains(&Plugin::Java));
+        TaskFile::ear_conventions(tasks, (project, description), plugins.contains(&Plugin::Java));
     }
     if plugins.contains(&Plugin::Application) {
         application.unwrap_or_default().configure(tasks, project)

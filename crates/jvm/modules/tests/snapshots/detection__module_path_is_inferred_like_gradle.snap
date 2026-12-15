@@ -1,0 +1,11 @@
+---
+source: crates/jvm/modules/tests/detection.rs
+description: "--- classes/module-info.class\n--- flat/a/A.class\n--- src/main/java/module-info.java\nmodule app {}\n--- src/test/java/AppTest.java\nclass AppTest {}\n"
+---
+module source: true
+test source: false
+not inferred: false
+classpath: [flat unreleased.jar plain.jar folded.jar]
+module path: [classes automatic.jar named.jar released.jar]
+uninferred classpath: [classes flat automatic.jar named.jar released.jar unreleased.jar plain.jar folded.jar missing.jar]
+uninferred module path: []

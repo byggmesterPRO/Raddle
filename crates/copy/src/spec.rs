@@ -8,7 +8,7 @@ use super::config::{
     PERMISSION_FLAGS, SYMBOLIC_LENGTH,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "String")]
 pub struct Permissions(u32);
 
@@ -86,7 +86,7 @@ fn parse(text: &str) -> Result<u32, Reason> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Select {
     #[default]
     All,
@@ -94,7 +94,18 @@ pub enum Select {
     Renamed(&'static str),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+impl Select {
+    #[must_use]
+    pub const fn encoded(self) -> (u8, Option<&'static str>) {
+        match self {
+            Self::All => (0, None),
+            Self::Classpath => (1, None),
+            Self::Renamed(name) => (2, Some(name)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Spec {
     sources: usize,
     destination: String,
@@ -106,7 +117,7 @@ pub struct Spec {
 impl Spec {
     pub(crate) fn arranged(&self, mut roots: Vec<PathBuf>) -> Vec<PathBuf> {
         if self.select == Select::Classpath {
-            roots.sort_by_key(|root| !root.is_dir());
+            roots.sort_by_cached_key(|root| !root.is_dir());
         }
         roots
     }
@@ -124,6 +135,11 @@ impl Spec {
     #[must_use]
     pub fn destination(&self) -> &str {
         &self.destination
+    }
+
+    #[must_use]
+    pub const fn select(&self) -> Select {
+        self.select
     }
 
     #[must_use]

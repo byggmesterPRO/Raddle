@@ -1,5 +1,6 @@
 use std::{
     fmt::{self, Display, Formatter, Write},
+    hash::{Hash, Hasher},
     path,
 };
 
@@ -8,12 +9,14 @@ use serde::Deserialize;
 use thiserror::Error;
 
 use super::config::{
-    DESCRIPTOR_FILE, DESCRIPTOR_VERSION, DTD_DOCTYPE, DTD_VERSION, EJB_MODULE, J2EE_NAMESPACE, J2EE_VERSION,
-    JAKARTA_NAMESPACE, JAVAEE_NAMESPACE, JAVAEE_VERSIONS, JCP_NAMESPACE, JCP_VERSIONS, WEB_ARCHIVE, WEB_MODULE,
-    XML_DECLARATION, XML_INDENT, XSI_NAMESPACE,
+    APPLICATION_ELEMENT, APPLICATION_NAME_ELEMENT, CONTEXT_ROOT_ELEMENT, DESCRIPTION_ELEMENT, DESCRIPTOR_FILE,
+    DESCRIPTOR_VERSION, DISPLAY_NAME_ELEMENT, DTD_DOCTYPE, DTD_VERSION, EJB_MODULE, INITIALIZE_IN_ORDER_ELEMENT,
+    J2EE_NAMESPACE, J2EE_VERSION, JAKARTA_NAMESPACE, JAVAEE_NAMESPACE, JAVAEE_VERSIONS, JCP_NAMESPACE, JCP_VERSIONS,
+    LIBRARY_DIRECTORY_ELEMENT, MODULE_ELEMENT, ROLE_NAME_ELEMENT, SECURITY_ROLE_ELEMENT, WEB_ARCHIVE, WEB_MODULE,
+    WEB_URI_ELEMENT, XML_ATTRIBUTE_ENTITIES, XML_DECLARATION, XML_ENTITIES, XML_INDENT, XML_TRUE, XSI_NAMESPACE,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Descriptor {
     file_name: Option<FileName>,
@@ -30,7 +33,7 @@ pub struct Descriptor {
     security_roles: Vec<SecurityRole>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "String")]
 struct FileName(String);
 
@@ -50,7 +53,7 @@ impl TryFrom<String> for FileName {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum Module {
     Web {
@@ -66,6 +69,10 @@ enum Module {
 }
 
 impl Module {
+    fn path(&self) -> &str {
+        self.entry().path()
+    }
+
     fn entry(&self) -> Entry<'_> {
         match self {
             Self::Web { path, context_root } => Entry::Web(path, context_root),
@@ -74,7 +81,7 @@ impl Module {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct SecurityRole {
     role_name: String,
@@ -104,8 +111,8 @@ impl<'m> Entry<'m> {
     fn write(self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Web(path, context_root) => nested(f, 2, WEB_MODULE, |f| {
-                element(f, 3, "web-uri", path)?;
-                element(f, 3, "context-root", context_root)
+                element(f, 3, WEB_URI_ELEMENT, path)?;
+                element(f, 3, CONTEXT_ROOT_ELEMENT, context_root)
             }),
             Self::Typed(kind, path) => element(f, 2, kind, path),
         }
@@ -142,42 +149,73 @@ impl Descriptor {
         writeln!(f, "{XML_DECLARATION}")?;
         root(f, self.version.as_deref().unwrap_or(DESCRIPTOR_VERSION))?;
         [
-            ("application-name", self.application_name.as_deref()),
-            ("description", self.description.as_deref()),
-            ("display-name", self.display_name.as_deref()),
-            ("initialize-in-order", self.initialize_in_order.then_some("true")),
+            (APPLICATION_NAME_ELEMENT, self.application_name.as_deref()),
+            (DESCRIPTION_ELEMENT, self.description.as_deref()),
+            (DISPLAY_NAME_ELEMENT, self.display_name.as_deref()),
+            (
+                INITIALIZE_IN_ORDER_ELEMENT,
+                self.initialize_in_order.then_some(XML_TRUE),
+            ),
         ]
         .into_iter()
         .filter_map(|(name, text)| text.map(|text| (name, text)))
         .try_for_each(|(name, text)| element(f, 1, name, text))?;
-        let declared = self.modules.iter().map(Module::entry);
+        let modules = &self.modules;
+        let declared = modules
+            .iter()
+            .enumerate()
+            .filter(|&(index, module)| modules[..index].iter().all(|earlier| earlier.path() != module.path()))
+            .map(|(_, module)| module.entry());
         let recorded = recorded
             .iter()
             .map(String::as_str)
-            .map(Entry::recorded)
-            .filter(|entry| declared.clone().all(|module| module.path() != entry.path()));
-        first(declared.clone(), |entry, other| entry.path() == other.path())
+            .filter(|&path| modules.iter().all(|module| module.path() != path))
+            .map(Entry::recorded);
+        declared
             .chain(recorded)
-            .try_for_each(|entry| nested(f, 1, "module", |f| entry.write(f)))?;
-        first(self.security_roles.iter(), |role, other| role == other).try_for_each(|role| {
-            nested(f, 1, "security-role", |f| {
-                role.description
-                    .as_deref()
-                    .map_or(Ok(()), |description| element(f, 2, "description", description))?;
-                element(f, 2, "role-name", &role.role_name)
-            })
-        })?;
+            .try_for_each(|entry| nested(f, 1, MODULE_ELEMENT, |f| entry.write(f)))?;
+        let roles = &self.security_roles;
+        roles
+            .iter()
+            .enumerate()
+            .filter(|&(index, role)| !roles[..index].contains(role))
+            .try_for_each(|(_, role)| {
+                nested(f, 1, SECURITY_ROLE_ELEMENT, |f| {
+                    role.description
+                        .as_deref()
+                        .map_or(Ok(()), |description| element(f, 2, DESCRIPTION_ELEMENT, description))?;
+                    element(f, 2, ROLE_NAME_ELEMENT, &role.role_name)
+                })
+            })?;
         self.library_directory
             .as_deref()
-            .map_or(Ok(()), |directory| element(f, 1, "library-directory", directory))?;
-        writeln!(f, "</application>")
+            .map_or(Ok(()), |directory| element(f, 1, LIBRARY_DIRECTORY_ELEMENT, directory))?;
+        writeln!(f, "</{APPLICATION_ELEMENT}>")
+    }
+}
+
+impl Hash for Descriptor {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        let name = self.file_name();
+        state.write(&u64::try_from(name.len()).unwrap_or(u64::MAX).to_le_bytes());
+        state.write(name.as_bytes());
+        write!(Feed(state), "{}", self.rendered(&[])).unwrap_or_default();
+    }
+}
+
+struct Feed<'h, H>(&'h mut H);
+
+impl<H: Hasher> Write for Feed<'_, H> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.0.write(text.as_bytes());
+        Ok(())
     }
 }
 
 fn root(f: &mut Formatter<'_>, version: &str) -> fmt::Result {
-    let escaped = Escaped(version, true);
+    let escaped = Attribute(version);
     let namespace = match version {
-        DTD_VERSION => return writeln!(f, "{DTD_DOCTYPE}\n<application version=\"{escaped}\">"),
+        DTD_VERSION => return writeln!(f, "{DTD_DOCTYPE}\n<{APPLICATION_ELEMENT} version=\"{escaped}\">"),
         J2EE_VERSION => J2EE_NAMESPACE,
         _ if JAVAEE_VERSIONS.contains(&version) => JAVAEE_NAMESPACE,
         _ if JCP_VERSIONS.contains(&version) => JCP_NAMESPACE,
@@ -185,28 +223,20 @@ fn root(f: &mut Formatter<'_>, version: &str) -> fmt::Result {
         _ => {
             return writeln!(
                 f,
-                "<application xmlns=\"\" xmlns:xsi=\"{XSI_NAMESPACE}\" version=\"{escaped}\">"
+                "<{APPLICATION_ELEMENT} xmlns=\"\" xmlns:xsi=\"{XSI_NAMESPACE}\" version=\"{escaped}\">"
             );
         }
     };
     let schema = version.split('.').format("_");
     writeln!(
         f,
-        "<application xmlns=\"{namespace}\" xsi:schemaLocation=\"{namespace} {namespace}/application_{schema}.xsd\" xmlns:xsi=\"{XSI_NAMESPACE}\" version=\"{escaped}\">"
+        "<{APPLICATION_ELEMENT} xmlns=\"{namespace}\" xsi:schemaLocation=\"{namespace} {namespace}/application_{schema}.xsd\" xmlns:xsi=\"{XSI_NAMESPACE}\" version=\"{escaped}\">"
     )
-}
-
-fn first<T: Copy>(items: impl Iterator<Item = T> + Clone, same: impl Fn(&T, &T) -> bool) -> impl Iterator<Item = T> {
-    items
-        .clone()
-        .enumerate()
-        .filter(move |(index, item)| items.clone().take(*index).all(|earlier| !same(&earlier, item)))
-        .map(|(_, item)| item)
 }
 
 fn element(f: &mut Formatter<'_>, depth: usize, name: &str, text: &str) -> fmt::Result {
     indent(f, depth)?;
-    writeln!(f, "<{name}>{}</{name}>", Escaped(text, false))
+    writeln!(f, "<{name}>{}</{name}>", Text(text))
 }
 
 fn nested(
@@ -226,20 +256,31 @@ fn indent(f: &mut Formatter<'_>, depth: usize) -> fmt::Result {
     (0..depth).try_for_each(|_| f.write_str(XML_INDENT))
 }
 
-struct Escaped<'t>(&'t str, bool);
+struct Text<'t>(&'t str);
 
-impl Display for Escaped<'_> {
+struct Attribute<'t>(&'t str);
+
+impl Display for Text<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        let Self(text, attribute) = *self;
-        text.chars().try_for_each(|character| match (character, attribute) {
-            ('<', _) => f.write_str("&lt;"),
-            ('>', _) => f.write_str("&gt;"),
-            ('&', _) => f.write_str("&amp;"),
-            ('"', true) => f.write_str("&quot;"),
-            ('\n', true) => f.write_str("&#10;"),
-            ('\r', true) => f.write_str("&#13;"),
-            ('\t', true) => f.write_str("&#09;"),
-            (character, _) => f.write_char(character),
-        })
+        escape(f, self.0, &[])
     }
+}
+
+impl Display for Attribute<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        escape(f, self.0, &XML_ATTRIBUTE_ENTITIES)
+    }
+}
+
+fn escape(f: &mut Formatter<'_>, text: &str, entities: &[(char, &str)]) -> fmt::Result {
+    text.chars().try_for_each(|character| {
+        match XML_ENTITIES
+            .iter()
+            .chain(entities)
+            .find(|&&(escaped, _)| escaped == character)
+        {
+            Some(&(_, entity)) => f.write_str(entity),
+            None => f.write_char(character),
+        }
+    })
 }

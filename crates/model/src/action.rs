@@ -100,7 +100,7 @@ impl Action {
                     (files, &[], &[])
                 }
             }
-            Self::JavaCompile(compile) => (&compile.source, &compile.classpath, &compile.processors),
+            Self::JavaCompile(compile) => (&compile.source, compile.paths().0, compile.paths().1),
             Self::Javadoc(javadoc) => (&javadoc.source, &javadoc.classpath, &[]),
             Self::JavaExec(launch, _) | Self::CreateStartScripts(StartScripts { launch, .. }) => {
                 (&[], &launch.classpath, &[])
@@ -127,18 +127,8 @@ impl Action {
     }
 
     pub(crate) fn destroys(&self) -> &[FilePattern] {
-        match self {
-            Self::Delete(paths) => paths,
-            Self::Exec(_)
-            | Self::Clean(_)
-            | Self::Copy(_)
-            | Self::JavaCompile(_)
-            | Self::Javadoc(_)
-            | Self::JavaExec(..)
-            | Self::CreateStartScripts(_)
-            | Self::Test(_)
-            | Self::Publishing(_) => &[],
-        }
+        let Self::Delete(paths) = self else { return &[] };
+        paths
     }
 
     #[must_use]
@@ -209,7 +199,7 @@ impl From<Kind> for TaskType {
 
 impl Hash for Action {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        words(state, [<&str>::from(self.task_type())]);
+        words(state, [self.task_type().type_name().0]);
         match self {
             Self::Exec(command) => command.hash(state),
             Self::Clean(_) => {}
@@ -218,8 +208,7 @@ impl Hash for Action {
             Self::Copy(copy) => copied(state, copy),
             Self::JavaCompile(compile) => {
                 sources(state, &compile.source);
-                sources(state, &compile.classpath);
-                sources(state, &compile.processors);
+                sources(state, &compile.inputs.0);
                 words(
                     state,
                     [
@@ -230,14 +219,14 @@ impl Hash for Action {
                     .map(Option::unwrap_or_default),
                 );
                 words(state, &compile.arguments);
-                compile.release.hash(state);
-                compile.compatibility.hash(state);
+                (compile.inputs.1, compile.release, compile.infer_module_path).hash(state);
+                (compile.compatibility, &compile.module_version).hash(state);
             }
             Self::Javadoc(javadoc) => {
                 sources(state, &javadoc.source);
                 sources(state, &javadoc.classpath);
                 words(state, [&javadoc.destination]);
-                javadoc.title.hash(state);
+                (&javadoc.title, javadoc.infer_module_path).hash(state);
             }
             Self::JavaExec(launch, args) => {
                 launched(state, launch);
@@ -263,15 +252,24 @@ fn copied(state: &mut impl Hasher, copy: &Copied) {
     state.write(&u64::try_from(specs.len()).unwrap_or(u64::MAX).to_le_bytes());
     specs.for_each(|(spec, from)| {
         sources(state, from);
-        spec.hash(state);
+        words(state, [spec.destination()]);
+        let (file, directory) = spec.permissions();
+        [file, directory]
+            .map(|permissions| permissions.map_or(u64::MAX, |permissions| u64::from(permissions.mode())))
+            .iter()
+            .for_each(|mode| state.write(&mode.to_le_bytes()));
+        let (selected, renamed) = spec.select().encoded();
+        state.write_u8(selected);
+        words(state, renamed);
     });
     words(state, [&copy.into]);
-    copy.descriptor.hash(state);
+    state.write_u8(u8::from(copy.descriptor.is_some()));
+    copy.descriptor.iter().for_each(|descriptor| descriptor.hash(state));
 }
 
 fn launched(state: &mut impl Hasher, launch: &Launch) {
     sources(state, &launch.classpath);
-    words(state, launch.main_class.iter());
+    (&launch.main_class, &launch.main_module).hash(state);
     words(state, &launch.jvm_args);
 }
 

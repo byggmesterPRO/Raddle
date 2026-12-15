@@ -1,4 +1,4 @@
-use std::{fmt, marker::PhantomData, ops::Range};
+use std::{convert, fmt, marker::PhantomData, ops::Range};
 
 use miette::SourceSpan;
 use serde::{
@@ -10,6 +10,8 @@ use toml::Spanned;
 use super::{FilePattern, FileSource, Reference, ReferenceError, Resolve};
 
 pub type Notations = Option<Vec<FileNotation<String>>>;
+
+pub type Patterns = Option<Vec<FileNotation<FilePattern>>>;
 
 #[derive(Debug)]
 pub struct Unresolved {
@@ -98,5 +100,13 @@ pub fn files(notations: Notations, resolver: &impl Resolve) -> Result<Vec<FileSo
         .into_iter()
         .flatten()
         .map(|notation| notation.source(FilePattern::path, resolver))
+        .collect()
+}
+
+pub fn patterns(notations: Patterns, resolver: &impl Resolve) -> Result<Vec<FileSource>, Unresolved> {
+    notations
+        .into_iter()
+        .flatten()
+        .map(|notation| notation.source(convert::identity, resolver))
         .collect()
 }

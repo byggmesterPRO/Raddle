@@ -4,6 +4,7 @@ mod copy;
 mod distribution;
 mod ear;
 mod notation;
+mod options;
 mod platform;
 mod publishing;
 mod settings;
@@ -14,18 +15,16 @@ mod war;
 pub use application::ApplicationFile;
 pub use build::BuildFile;
 pub use distribution::distribute;
-pub use ear::ear_conventions;
 pub use notation::Unresolved;
 pub use platform::JavaPlatformFile;
 pub use publishing::{Publishing, PublishingFile, SigningFile, publications};
 pub use settings::{layout, resolved};
 pub use split::{Invalid, UnknownProperty, split};
-pub use war::war_conventions;
 
 use application::Launching;
 use copy::SpecFile;
-use notation::{FileNotation, Notations, files};
-use split::OptionsFile;
+use notation::{FileNotation, Notations, Patterns, files, patterns};
+use options::OptionsFile;
 use testing::{FilterFile, FrameworkFile, ReportsFile, Testing};
 
 use std::{collections::BTreeMap, time::Duration};
@@ -77,6 +76,8 @@ pub trait Resolve {
 
     fn compatibility(&self) -> Compatibility;
 
+    fn infers_module_path(&self) -> bool;
+
     fn api_title(&self) -> String;
 
     fn installation(&self) -> Option<TaskId>;
@@ -100,7 +101,7 @@ pub struct TaskFile {
     archive_base_name: Option<String>,
     archive_classifier: Option<String>,
     web_xml: Option<String>,
-    lib: Option<SpecFile>,
+    lib: Option<Vec<SpecFile>>,
     lib_dir_name: Option<String>,
     app_directory: Option<String>,
     generate_deployment_descriptor: Option<bool>,
@@ -111,6 +112,7 @@ pub struct TaskFile {
     options: Option<OptionsFile>,
     title: Option<String>,
     main_class: Option<String>,
+    main_module: Option<String>,
     jvm_args: Option<Vec<String>>,
     args: Option<Vec<String>>,
     application_name: Option<String>,
@@ -182,6 +184,7 @@ impl TaskFile {
             options,
             title,
             main_class,
+            main_module,
             jvm_args,
             args,
             application_name,
@@ -222,7 +225,7 @@ impl TaskFile {
         self.archive_base_name = archive_base_name.or(self.archive_base_name);
         self.archive_classifier = archive_classifier.or(self.archive_classifier);
         self.web_xml = web_xml.or(self.web_xml);
-        self.lib = lib.or(self.lib);
+        self.lib = extended(self.lib, lib);
         self.lib_dir_name = lib_dir_name.or(self.lib_dir_name);
         self.app_directory = app_directory.or(self.app_directory);
         self.generate_deployment_descriptor = generate_deployment_descriptor.or(self.generate_deployment_descriptor);
@@ -236,6 +239,7 @@ impl TaskFile {
         };
         self.title = title.or(self.title);
         self.main_class = main_class.or(self.main_class);
+        self.main_module = main_module.or(self.main_module);
         self.jvm_args = jvm_args.or(self.jvm_args);
         self.args = args.or(self.args);
         self.application_name = application_name.or(self.application_name);
