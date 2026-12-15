@@ -8,7 +8,7 @@ Execution failed for task ':wrapper'.
 --- gradle/wrapper/gradle-wrapper.properties
 distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
-distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.3-bin.zip
+distributionUrl=https\://services.gradle.org/distributions/gradle-10.0.0-bin.zip
 networkTimeout=10000
 retries=0
 retryBackOffMs=500
@@ -24,7 +24,7 @@ Cannot locate tasks that match 'lib:wrapper' as task 'wrapper' not found in proj
 --- gradle/wrapper/gradle-wrapper.properties
 distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
-distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.3-bin.zip
+distributionUrl=https\://services.gradle.org/distributions/gradle-10.0.0-bin.zip
 networkTimeout=10000
 retries=0
 retryBackOffMs=500

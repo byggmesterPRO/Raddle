@@ -13,6 +13,7 @@ raddle-model.workspace = true
 raddle-deps.workspace = true
 raddle-plan.workspace = true
 raddle-help.workspace = true
+raddle-wrapper.workspace = true
 raddle-publish.workspace = true
 raddle-java-incremental.workspace = true
 raddle-java-modules.workspace = true

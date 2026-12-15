@@ -1,6 +1,7 @@
 mod config;
 mod distribution;
 mod error;
+mod network;
 mod properties;
 mod version;
 
@@ -100,7 +101,7 @@ impl<'a> Wrapper<'a> {
         let dir = WRAPPER_DIR.iter().fold(root.to_path_buf(), |dir, part| dir.join(part));
         let file = dir.join(PROPERTIES_FILE);
         let existing = Existing::read(&file)?;
-        let gradle = version::resolve(self.version)?;
+        let gradle = version::resolve(self.version, offline)?;
         let current = gradle == GRADLE_VERSION;
         let pinned = existing.get(DISTRIBUTION_SHA_256_SUM);
         if !current && self.sha256.is_none() && pinned.is_some() {
@@ -118,10 +119,11 @@ impl<'a> Wrapper<'a> {
         let url = self
             .url
             .map_or_else(|| Cow::Owned(distribution::url(&gradle, kind)), Cow::Borrowed);
-        let validate = self
-            .validate_url
-            .map_or_else(|| existing.boolean(VALIDATE_DISTRIBUTION_URL, DEFAULT_VALIDATE), Ok)?;
-        if (self.url.is_some() || self.version.is_some()) && validate {
+        let validate = || {
+            self.validate_url
+                .map_or_else(|| existing.boolean(VALIDATE_DISTRIBUTION_URL, DEFAULT_VALIDATE), Ok)
+        };
+        if (self.url.is_some() || self.version.is_some()) && validate()? {
             distribution::validate(&url, &dir, offline)?;
         }
         let number =
@@ -131,6 +133,7 @@ impl<'a> Wrapper<'a> {
         let base = existing.base(DISTRIBUTION_BASE, DEFAULT_BASE)?;
         let path = existing.get(DISTRIBUTION_PATH).unwrap_or(DEFAULT_PATH);
         let sha256 = self.sha256.or(pinned.filter(|_| current));
+        let validate = validate()?;
         let timeout = number(self.network_timeout, NETWORK_TIMEOUT, DEFAULT_NETWORK_TIMEOUT)?;
         let retries = number(self.retries, RETRIES, DEFAULT_RETRIES)?;
         let back_off = number(self.retry_back_off_ms, RETRY_BACK_OFF, DEFAULT_RETRY_BACK_OFF)?;

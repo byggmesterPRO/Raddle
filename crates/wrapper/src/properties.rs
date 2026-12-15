@@ -10,7 +10,7 @@ use std::{
 use java_properties::PropertiesError;
 
 use super::{
-    config::{BOOLEANS, PATH_BASES, UNICODE_ESCAPE},
+    config::{BOOLEANS, ESCAPES, KEY_SEPARATOR, LEADING_SPACE, LINE_SEPARATOR, PATH_BASES, PRINTABLE, UNICODE_ESCAPE},
     error::WrapperError,
 };
 
@@ -87,24 +87,19 @@ impl<W: Write> Write for Escaped<'_, W> {
 }
 
 pub fn entry(out: &mut impl Write, key: &str, value: impl fmt::Display) -> fmt::Result {
-    write!(out, "{key}=")?;
+    write!(out, "{key}{KEY_SEPARATOR}")?;
     write!(Escaped { out, first: true }, "{value}")?;
-    out.write_char('\n')
+    out.write_char(LINE_SEPARATOR)
 }
 
 fn escape(out: &mut impl Write, first: bool, character: char) -> fmt::Result {
-    match character {
-        '\\' => out.write_str("\\\\"),
-        ' ' if first => out.write_str("\\ "),
-        '\t' => out.write_str("\\t"),
-        '\n' => out.write_str("\\n"),
-        '\r' => out.write_str("\\r"),
-        '\u{c}' => out.write_str("\\f"),
-        '=' | ':' | '#' | '!' => write!(out, "\\{character}"),
-        ' '..='~' => out.write_char(character),
-        _ => character
+    match ESCAPES.iter().find(|(special, _)| *special == character) {
+        Some((_, escaped)) => out.write_str(escaped),
+        None if first && character == LEADING_SPACE.0 => out.write_str(LEADING_SPACE.1),
+        None if PRINTABLE.contains(&character) => out.write_char(character),
+        None => character
             .encode_utf16(&mut [0; 2])
             .iter()
-            .try_for_each(|unit| write!(out, "\\{UNICODE_ESCAPE}{unit:04X}")),
+            .try_for_each(|unit| write!(out, "{UNICODE_ESCAPE}{unit:04X}")),
     }
 }

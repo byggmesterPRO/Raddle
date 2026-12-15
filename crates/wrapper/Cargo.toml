@@ -8,6 +8,7 @@ license.workspace = true
 
 [dependencies]
 raddle-option.workspace = true
+base64.workspace = true
 java-properties.workspace = true
 miette.workspace = true
 regex.workspace = true

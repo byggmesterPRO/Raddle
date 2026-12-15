@@ -7,7 +7,7 @@ $ wrapper
 distributionBase=PROJECT
 distributionPath=wrapper/dists
 distributionSha256Sum=abc
-distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.3-all.zip
+distributionUrl=https\://services.gradle.org/distributions/gradle-10.0.0-all.zip
 networkTimeout=5000
 retries=0
 retryBackOffMs=500
@@ -25,7 +25,7 @@ Execution failed for task ':wrapper'.
 distributionBase=PROJECT
 distributionPath=wrapper/dists
 distributionSha256Sum=abc
-distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.3-all.zip
+distributionUrl=https\://services.gradle.org/distributions/gradle-10.0.0-all.zip
 networkTimeout=5000
 retries=0
 retryBackOffMs=500

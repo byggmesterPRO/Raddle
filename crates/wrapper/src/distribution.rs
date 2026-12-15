@@ -1,16 +1,17 @@
 use std::{fmt, path::Path};
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
-use ureq::Agent;
 use url::{ParseError, Url};
 
 use super::{
     config::{
-        DISTRIBUTION_NAME, FILE_SCHEME, HEAD_OK, HEAD_TIMEOUT, HIDDEN_USER, HTTP_SCHEME, RELEASES, SERVICES, SNAPSHOTS,
-        ZIP_SUFFIX,
+        ALL, AUTHORITY_ENDS, AUTHORITY_START, AUTHORIZATION, BASIC, BIN, CLASSIFIER_SEPARATOR, DISTRIBUTION_NAME,
+        FILE_SCHEME, HEAD_OK, HIDDEN_USER, HTTP_SCHEME, PATH_SEPARATOR, RELEASES, SERVICES, SNAPSHOTS, URL_SUFFIXES,
+        USER_INFO_END, ZIP_SUFFIX,
     },
     error::{Conversion, WrapperError},
-    version,
+    network, version,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -31,19 +32,19 @@ impl DistributionType {
     }
 
     pub fn of(url: &str) -> Option<Self> {
-        let path = url.split(['?', '#']).next().unwrap_or_default();
-        let name = path.rsplit('/').next().unwrap_or_default();
+        let path = url.split(URL_SUFFIXES).next().unwrap_or_default();
+        let name = path.rsplit(PATH_SEPARATOR).next().unwrap_or_default();
         Self::ALL.into_iter().find(|kind| {
             name.strip_suffix(ZIP_SUFFIX)
                 .and_then(|name| name.strip_suffix(kind.classifier()))
-                .is_some_and(|name| name.ends_with('-'))
+                .is_some_and(|name| name.ends_with(CLASSIFIER_SEPARATOR))
         })
     }
 
     const fn classifier(self) -> &'static str {
         match self {
-            Self::Bin => "bin",
-            Self::All => "all",
+            Self::Bin => BIN,
+            Self::All => ALL,
         }
     }
 }
@@ -55,62 +56,66 @@ pub fn url(gradle: &str, kind: DistributionType) -> String {
         RELEASES
     };
     format!(
-        "{SERVICES}{repository}/{DISTRIBUTION_NAME}-{gradle}-{}{ZIP_SUFFIX}",
+        "{SERVICES}{repository}{PATH_SEPARATOR}{DISTRIBUTION_NAME}{CLASSIFIER_SEPARATOR}{gradle}{CLASSIFIER_SEPARATOR}{}{ZIP_SUFFIX}",
         kind.classifier()
     )
 }
 
 pub fn validate(url: &str, root: &Path, offline: bool) -> Result<(), WrapperError> {
     match Url::parse(url) {
-        Ok(uri) if uri.scheme() == FILE_SCHEME => exists(&uri),
-        Ok(uri) if uri.scheme().starts_with(HTTP_SCHEME) && !offline => head(&uri),
+        Ok(uri) if uri.scheme() == FILE_SCHEME => found(uri.to_file_path().is_ok_and(|path| path.exists()), url),
+        Ok(uri) if uri.scheme().starts_with(HTTP_SCHEME) && !offline => head(url),
         Ok(_) => Ok(()),
-        Err(ParseError::RelativeUrlWithoutBase) => Url::from_file_path(root.join(url))
-            .map_err(|()| WrapperError::Unparsable)
-            .and_then(|uri| exists(&uri)),
+        Err(ParseError::RelativeUrlWithoutBase) => {
+            let path = root.join(url);
+            found(
+                path.exists(),
+                Url::from_file_path(&path).as_ref().map_or(url, Url::as_str),
+            )
+        }
         Err(_) => Err(WrapperError::Unparsable),
     }
 }
 
-fn exists(uri: &Url) -> Result<(), WrapperError> {
-    uri.to_file_path()
-        .is_ok_and(|path| path.exists())
+fn head(url: &str) -> Result<(), WrapperError> {
+    let credentials = parts(url).and_then(|(scheme, authority, tail)| {
+        authority
+            .rsplit_once(USER_INFO_END)
+            .map(|(user, host)| (scheme, user, host, tail))
+    });
+    let request = match credentials {
+        Some((scheme, user, host, tail)) => network::agent()
+            .head(format!("{scheme}{AUTHORITY_START}{host}{tail}"))
+            .header(AUTHORIZATION, format!("{BASIC}{}", STANDARD.encode(user))),
+        None => network::agent().head(url),
+    };
+    found(
+        request
+            .call()
+            .is_ok_and(|response| response.status().as_u16() == HEAD_OK),
+        url,
+    )
+}
+
+fn found(exists: bool, url: &str) -> Result<(), WrapperError> {
+    exists
         .then_some(())
-        .ok_or_else(|| unreachable(uri))
+        .ok_or_else(|| WrapperError::Unreachable(safe(url).to_string()))
 }
 
-fn head(uri: &Url) -> Result<(), WrapperError> {
-    let agent: Agent = Agent::config_builder()
-        .timeout_connect(Some(HEAD_TIMEOUT))
-        .timeout_recv_response(Some(HEAD_TIMEOUT))
-        .build()
-        .into();
-    agent
-        .head(uri.as_str())
-        .call()
-        .is_ok_and(|response| response.status().as_u16() == HEAD_OK)
-        .then_some(())
-        .ok_or_else(|| unreachable(uri))
+fn parts(url: &str) -> Option<(&str, &str, &str)> {
+    let (scheme, rest) = url.split_once(AUTHORITY_START)?;
+    let (authority, tail) = rest.split_at(rest.find(AUTHORITY_ENDS).unwrap_or(rest.len()));
+    Some((scheme, authority, tail))
 }
 
-fn unreachable(uri: &Url) -> WrapperError {
-    WrapperError::Unreachable(safe(uri).to_string())
-}
-
-fn safe(uri: &Url) -> impl fmt::Display + '_ {
-    fmt::from_fn(move |f| {
-        write!(f, "{}:", uri.scheme())?;
-        if let Some(host) = uri.host_str().filter(|host| !host.is_empty()) {
-            let hidden = if uri.username().is_empty() && uri.password().is_none() {
-                ""
-            } else {
-                HIDDEN_USER
-            };
-            write!(f, "//{hidden}{host}")?;
-            uri.port().map_or(Ok(()), |port| write!(f, ":{port}"))?;
-        }
-        f.write_str(uri.path())?;
-        uri.query().map_or(Ok(()), |query| write!(f, "?{query}"))?;
-        uri.fragment().map_or(Ok(()), |fragment| write!(f, "#{fragment}"))
+fn safe(url: &str) -> impl fmt::Display + '_ {
+    fmt::from_fn(move |f| match parts(url) {
+        Some((scheme, "", tail)) => write!(f, "{scheme}:{tail}"),
+        Some((scheme, authority, tail)) => match authority.rsplit_once(USER_INFO_END) {
+            Some((_, host)) => write!(f, "{scheme}{AUTHORITY_START}{HIDDEN_USER}{host}{tail}"),
+            None => write!(f, "{scheme}{AUTHORITY_START}{authority}{tail}"),
+        },
+        None => f.write_str(url),
     })
 }

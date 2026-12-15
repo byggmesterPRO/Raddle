@@ -1,8 +1,10 @@
-use std::{io, path::PathBuf};
+use std::{fmt, io, path::PathBuf};
 
 use miette::Diagnostic;
 use raddle_option::TaskOption;
 use thiserror::Error;
+
+use super::config::{DYNAMIC_HINT, DYNAMIC_VERSIONS, HINT_END, LIST_SEPARATOR, RELEASES_HINT};
 
 #[derive(Debug)]
 pub enum Misconfigured {
@@ -23,24 +25,64 @@ pub enum Conversion {
 #[derive(Debug, Error, Diagnostic)]
 #[error("Invalid version specified for argument '--gradle-version'")]
 #[diagnostic(code(raddle::wrapper_version))]
-pub struct VersionError(#[source] pub(crate) InvalidVersion);
+pub struct VersionError {
+    #[source]
+    pub(crate) cause: InvalidVersion,
+    #[help]
+    pub(crate) resolutions: Resolutions,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Resolutions;
+
+impl fmt::Display for Resolutions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{RELEASES_HINT}\n{DYNAMIC_HINT}")?;
+        DYNAMIC_VERSIONS.iter().enumerate().try_for_each(|(index, (name, _))| {
+            let separator = if index > 0 { LIST_SEPARATOR } else { "" };
+            write!(f, "{separator}'{name}'")
+        })?;
+        f.write_str(HINT_END)
+    }
+}
 
 #[derive(Debug, Error)]
 #[error("'{0}' is not a valid Gradle version string (examples: '9.0.0', '9.1.0-rc-1')")]
 pub struct InvalidVersion(pub(crate) String);
 
-#[derive(Debug, Error)]
+#[derive(Debug, Error, Diagnostic)]
 pub enum WrapperError {
-    #[error("Unable to resolve Gradle version for '{0}'.")]
-    Unresolved(String),
-    #[error("Unable to resolve list of Gradle versions for '{0}'.")]
-    Unlisted(u32),
+    #[error("Unable to resolve Gradle version for '{name}'.")]
+    Unresolved {
+        name: String,
+        #[help]
+        resolutions: Resolutions,
+    },
+    #[error("Unable to resolve list of Gradle versions for '{major}'.")]
+    Unlisted {
+        major: u32,
+        #[help]
+        resolutions: Resolutions,
+    },
     #[error("There is currently no version information available for '{0}'.")]
     Unavailable(String),
-    #[error("Invalid version specified for argument '--gradle-version': no final version found for major version {0}")]
-    NoFinalMajor(u32),
-    #[error("Invalid version specified for argument '--gradle-version': no final version found for version {0}.{1}")]
-    NoFinal(u32, u32),
+    #[error(
+        "Invalid version specified for argument '--gradle-version': no final version found for major version {major}"
+    )]
+    NoFinalMajor {
+        major: u32,
+        #[help]
+        resolutions: Resolutions,
+    },
+    #[error(
+        "Invalid version specified for argument '--gradle-version': no final version found for version {major}.{minor}"
+    )]
+    NoFinal {
+        major: u32,
+        minor: u32,
+        #[help]
+        resolutions: Resolutions,
+    },
     #[error(
         "gradle-wrapper.properties contains distributionSha256Sum property, but the wrapper configuration does not have one. Specify one in the wrapper task configuration or with the --gradle-distribution-sha256-sum task option. You can find checksums for all Gradle releases at https://gradle.org/release-checksums"
     )]

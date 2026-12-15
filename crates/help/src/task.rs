@@ -4,7 +4,7 @@ use raddle_model::{Build, TaskId, TaskSpec};
 use raddle_plan::TaskHelp;
 use smallvec::SmallVec;
 
-use super::config::{AVAILABLE_VALUES, INDENT, OPTION_PREFIX, TYPE_SEPARATOR};
+use super::config::{AVAILABLE_VALUES, INDENT, OPTION_INDENTS, OPTION_PREFIX, TYPE_SEPARATOR};
 
 pub fn help(out: &mut impl Write, build: &Build, help: &TaskHelp) -> fmt::Result {
     let tasks = build.tasks();
@@ -51,7 +51,7 @@ fn options(out: &mut impl Write, spec: &TaskSpec) -> fmt::Result {
             "{gap}{INDENT}{OPTION_PREFIX}{option}{INDENT}{}",
             option.description()
         )?;
-        let offset = 2 * INDENT.len() + OPTION_PREFIX.len() + option.name().len();
+        let offset = OPTION_INDENTS * INDENT.len() + OPTION_PREFIX.len() + option.name().len();
         let values = option.values();
         if !values.is_empty() {
             writeln!(out, "{:offset$}{AVAILABLE_VALUES}", "")?;

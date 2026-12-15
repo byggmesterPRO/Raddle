@@ -8,8 +8,8 @@ use blake3::Hash;
 use crossbeam_channel::Receiver;
 use raddle_console::LogLevel;
 use raddle_deps::Session;
-use raddle_model::{Action, Build, Path as TaskPath, TaskId, TaskSpec};
-use raddle_plan::NodeId;
+use raddle_model::{Action, Build, Path as TaskPath, ProjectId, TaskId, TaskSpec};
+use raddle_plan::{Invocation, NodeId};
 
 use super::{
     ActionError, Exited, Outcome, TaskFailure, cache,
@@ -262,4 +262,16 @@ fn act(run: TaskRun, (snapshot, rerun): (&Snapshot, bool), shared: Shared<'_, '_
             shared,
         )?,
     })
+}
+
+pub fn builtin(build: &Build, project: ProjectId, invocation: &Invocation<'_>) -> Result<Option<String>, ActionError> {
+    match invocation {
+        Invocation::Wrapper(wrapper) => wrapper
+            .generate(build.projects().dir(project), build.properties().network().offline)
+            .map(|()| None)
+            .map_err(ActionError::from),
+        _ => raddle_help::run(build, project, invocation)
+            .map(Some)
+            .map_err(ActionError::Report),
+    }
 }

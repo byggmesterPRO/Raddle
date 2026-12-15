@@ -16,3 +16,4 @@ pub const SCAN_HINT: &str = "A web-based, searchable dependency report is availa
 pub(crate) const CLASSPATH: &str = "classpath";
 pub(crate) const OPTION_PREFIX: &str = "--";
 pub(crate) const AVAILABLE_VALUES: &str = "Available values are:";
+pub(crate) const OPTION_INDENTS: usize = 2;

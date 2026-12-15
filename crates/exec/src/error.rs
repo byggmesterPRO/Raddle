@@ -7,6 +7,7 @@ use raddle_deps::ResolveError;
 use raddle_model::{Calculation, MissingValue, Path};
 use raddle_publish::PublishError;
 use raddle_testing_jvm::TestError;
+use raddle_wrapper::WrapperError;
 use thiserror::Error;
 
 #[derive(Debug, Error, Diagnostic)]
@@ -86,6 +87,8 @@ pub enum ActionError {
     CompilerArguments(&'static str),
     #[error("{0}")]
     Report(String),
+    #[error(transparent)]
+    Wrapper(#[from] WrapperError),
     #[error("Error while evaluating property '{}' of task '{}'.", .0.property(), .0.task())]
     Toolchain(#[source] Calculation),
     #[error("Could not determine the Java version of '{}'.", .home.display())]
