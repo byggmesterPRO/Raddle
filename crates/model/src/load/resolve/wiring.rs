@@ -19,7 +19,7 @@ pub fn wired<'a>(
         .flat_map(move |source| match source {
             FileSource::Pattern(_) => Either::Left(None.into_iter()),
             FileSource::Outputs(task) => Either::Left(Some(*task).into_iter()),
-            FileSource::Configuration(configuration) => {
+            FileSource::Configuration(configuration, _) => {
                 Either::Right(build_dependencies(configurations, *configuration, composite).into_iter())
             }
         })

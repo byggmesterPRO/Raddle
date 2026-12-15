@@ -2,24 +2,28 @@ mod application;
 mod build;
 mod copy;
 mod distribution;
+mod ear;
 mod notation;
 mod platform;
 mod publishing;
 mod settings;
 mod split;
 mod testing;
+mod war;
 
 pub use application::ApplicationFile;
 pub use build::BuildFile;
 pub use distribution::distribute;
+pub use ear::ear_conventions;
 pub use notation::Unresolved;
 pub use platform::JavaPlatformFile;
 pub use publishing::{Publishing, PublishingFile, SigningFile, publications};
 pub use settings::{layout, resolved};
 pub use split::{Invalid, UnknownProperty, split};
+pub use war::war_conventions;
 
 use application::Launching;
-use copy::{Copying, SpecFile};
+use copy::SpecFile;
 use notation::{FileNotation, Notations, files};
 use split::OptionsFile;
 use testing::{FilterFile, FrameworkFile, ReportsFile, Testing};
@@ -28,7 +32,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use enum_map::EnumMap;
 use indexmap::IndexMap;
-use raddle_copy::Permissions;
+use raddle_copy::{Descriptor, Permissions};
 use raddle_toolchain::{JavaTool, Spec};
 use serde::Deserialize;
 use toml::Spanned;
@@ -95,6 +99,12 @@ pub struct TaskFile {
     archive: Option<String>,
     archive_base_name: Option<String>,
     archive_classifier: Option<String>,
+    web_xml: Option<String>,
+    lib: Option<SpecFile>,
+    lib_dir_name: Option<String>,
+    app_directory: Option<String>,
+    generate_deployment_descriptor: Option<bool>,
+    deployment_descriptor: Option<Descriptor>,
     source: Option<Vec<FileNotation<FilePattern>>>,
     classpath: Option<Vec<FileNotation<String>>>,
     destination_directory: Option<String>,
@@ -141,30 +151,6 @@ pub struct TaskFile {
 }
 
 impl TaskFile {
-    fn copying(&mut self) -> Copying {
-        Copying::new(
-            (self.from.take(), self.into.take(), self.with.take()),
-            (self.file_permissions.take(), self.dir_permissions.take()),
-            (
-                self.archive.take(),
-                self.archive_base_name.take(),
-                self.archive_classifier.take(),
-            ),
-        )
-    }
-
-    fn distributed(&mut self, base_name: &str, contents: SpecFile) {
-        self.archive_base_name.get_or_insert_with(|| base_name.to_owned());
-        self.with
-            .get_or_insert_default()
-            .insert(0, SpecFile::archived(contents));
-    }
-
-    fn installed(&mut self, into: impl FnOnce() -> String, contents: SpecFile) {
-        self.into.get_or_insert_with(into);
-        self.with.get_or_insert_default().insert(0, contents);
-    }
-
     pub(crate) const fn declares_type(&self) -> bool {
         self.task_type.is_some()
     }
@@ -184,6 +170,12 @@ impl TaskFile {
             archive,
             archive_base_name,
             archive_classifier,
+            web_xml,
+            lib,
+            lib_dir_name,
+            app_directory,
+            generate_deployment_descriptor,
+            deployment_descriptor,
             source,
             classpath,
             destination_directory,
@@ -229,6 +221,12 @@ impl TaskFile {
         self.archive = archive.or(self.archive);
         self.archive_base_name = archive_base_name.or(self.archive_base_name);
         self.archive_classifier = archive_classifier.or(self.archive_classifier);
+        self.web_xml = web_xml.or(self.web_xml);
+        self.lib = lib.or(self.lib);
+        self.lib_dir_name = lib_dir_name.or(self.lib_dir_name);
+        self.app_directory = app_directory.or(self.app_directory);
+        self.generate_deployment_descriptor = generate_deployment_descriptor.or(self.generate_deployment_descriptor);
+        self.deployment_descriptor = deployment_descriptor.or(self.deployment_descriptor);
         self.source = extended(self.source, source);
         self.classpath = classpath.or(self.classpath);
         self.destination_directory = destination_directory.or(self.destination_directory);

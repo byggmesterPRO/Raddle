@@ -83,7 +83,7 @@ pub fn declare(
         })?;
     let archives = bases
         .into_iter_enumerated()
-        .map(|(id, base)| base.map(|(base, java)| (base, plugins[id].contains(&Plugin::Java).then_some(java))))
+        .map(|(id, base)| base.map(|(base, java)| (base, Plugin::java_base(&plugins[id]).then_some(java))))
         .collect();
     let applications = plugins
         .iter()

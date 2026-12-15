@@ -4,7 +4,7 @@ use std::{
     process, slice,
 };
 
-use raddle_copy::{Contents, Kind};
+use raddle_copy::{Contents, Descriptor, Kind};
 use serde::Deserialize;
 
 use super::{
@@ -63,6 +63,7 @@ pub struct Copied {
     pub kind: Kind,
     pub classifier: Option<String>,
     pub installation: Option<TaskId>,
+    pub descriptor: Option<Descriptor>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,7 +94,7 @@ impl Action {
         match self {
             Self::Copy(copied) => {
                 let files = copied.contents.as_ref();
-                if copied.kind == Kind::Jar {
+                if matches!(copied.kind, Kind::Jar | Kind::War | Kind::Ear) {
                     (&[], files, &[])
                 } else {
                     (files, &[], &[])
@@ -166,6 +167,8 @@ impl Action {
             | TaskType::Zip
             | TaskType::Tar
             | TaskType::Jar
+            | TaskType::War
+            | TaskType::Ear
             | TaskType::CreateStartScripts
             | TaskType::GenerateMavenPom
             | TaskType::PublishToMavenRepository
@@ -198,6 +201,8 @@ impl From<Kind> for TaskType {
             Kind::Zip => Self::Zip,
             Kind::Tar => Self::Tar,
             Kind::Jar => Self::Jar,
+            Kind::War => Self::War,
+            Kind::Ear => Self::Ear,
         }
     }
 }
@@ -210,10 +215,7 @@ impl Hash for Action {
             Self::Clean(_) => {}
             Self::Publishing(action) => words(state, action.output()),
             Self::Delete(paths) => words(state, paths),
-            Self::Copy(Copied { contents, into, .. }) => {
-                copied(state, contents);
-                words(state, [into]);
-            }
+            Self::Copy(copy) => copied(state, copy),
             Self::JavaCompile(compile) => {
                 sources(state, &compile.source);
                 sources(state, &compile.classpath);
@@ -256,18 +258,15 @@ impl Hash for Action {
     }
 }
 
-fn copied(state: &mut impl Hasher, contents: &Contents<FileSource>) {
-    let specs = contents.specs();
+fn copied(state: &mut impl Hasher, copy: &Copied) {
+    let specs = copy.contents.specs();
     state.write(&u64::try_from(specs.len()).unwrap_or(u64::MAX).to_le_bytes());
     specs.for_each(|(spec, from)| {
         sources(state, from);
-        words(state, [spec.destination()]);
-        let (file, directory) = spec.permissions();
-        [file, directory]
-            .map(|permissions| permissions.map_or(u64::MAX, |permissions| u64::from(permissions.mode())))
-            .iter()
-            .for_each(|mode| state.write(&mode.to_le_bytes()));
+        spec.hash(state);
     });
+    words(state, [&copy.into]);
+    copy.descriptor.hash(state);
 }
 
 fn launched(state: &mut impl Hasher, launch: &Launch) {
@@ -284,7 +283,7 @@ fn sources(state: &mut impl Hasher, sources: &[FileSource]) {
             words(state, [pattern]);
         }
         FileSource::Outputs(_) => state.write_u8(1),
-        FileSource::Configuration(_) => state.write_u8(2),
+        FileSource::Configuration(..) => state.write_u8(2),
     });
 }
 

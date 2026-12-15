@@ -464,3 +464,143 @@ fn missing_toolchains_fail_the_task_like_gradle() {
     let dir = unpack(UNMATCHED).expect("fixture unpacks");
     assert_fixture_snapshot!(UNMATCHED, without_os(&summary(dir.path(), &["compileJava"], &[])));
 }
+
+fn entry(archive: &Path, name: &str) -> String {
+    let mut text = String::new();
+    ZipArchive::new(fs::File::open(archive).expect("archive opens"))
+        .expect("archive reads")
+        .by_name(name)
+        .expect("entry exists")
+        .read_to_string(&mut text)
+        .expect("entry reads");
+    text
+}
+
+const WEB: &str = indoc! {r#"
+    --- settings.toml
+    name = "shop"
+    include = ["api", "lib"]
+    --- api/build.toml
+    plugins = ["java"]
+    version = "1.0"
+    --- api/src/main/java/api/Api.java
+    package api;
+
+    public interface Api {}
+    --- lib/build.toml
+    plugins = ["java"]
+    version = "1.0"
+    --- lib/src/main/java/lib/Greeting.java
+    package lib;
+
+    public final class Greeting {}
+    --- build.toml
+    plugins = ["war"]
+    version = "2.0"
+    [dependencies]
+    implementation = [{ project = ":lib" }]
+    providedCompile = [{ project = ":api" }]
+    [tasks.war]
+    web-xml = "config/shop-web.xml"
+    --- config/shop-web.xml
+    <web-app/>
+    --- src/main/java/shop/Servlet.java
+    package shop;
+
+    public final class Servlet {}
+    --- src/main/resources/shop.properties
+    name=shop
+    --- src/main/webapp/index.html
+    <html></html>
+    --- src/main/webapp/WEB-INF/jboss-web.xml
+    <jboss-web/>
+"#};
+
+#[test]
+fn war_plugin_packages_classes_libraries_and_web_app_like_gradle() {
+    let dir = unpack(WEB).expect("fixture unpacks");
+    let built = summary(dir.path(), &["assemble"], &[]);
+    let archive = dir.path().join("build/libs/shop-2.0.war");
+    let out = [
+        built,
+        zipped(&archive),
+        format!("web.xml: {:?}", entry(&archive, "WEB-INF/web.xml")),
+        summary(dir.path(), &["war"], &[]),
+    ];
+    assert_fixture_snapshot!(WEB, out.join("\n"));
+}
+
+const ENTERPRISE: &str = indoc! {r#"
+    --- settings.toml
+    name = "suite"
+    include = ["beans", "util"]
+    --- beans/build.toml
+    plugins = ["java"]
+    version = "1.0"
+    --- beans/src/main/java/beans/Bean.java
+    package beans;
+
+    public final class Bean {}
+    --- util/build.toml
+    plugins = ["java"]
+    --- util/src/main/java/util/Strings.java
+    package util;
+
+    public final class Strings {}
+    --- build.toml
+    plugins = ["ear"]
+    description = "Suite & modules"
+    [dependencies]
+    deploy = [{ project = ":beans" }, { files = ["modules/shop.war"] }]
+    earlib = [{ project = ":util" }]
+    [tasks.ear.deployment-descriptor]
+    application-name = "suite"
+    initialize-in-order = true
+    modules = [{ path = "beans-1.0.jar", type = "java" }]
+    security-roles = [{ role-name = "admin", description = "Administrators" }]
+    [tasks.legacyEar]
+    type = "Ear"
+    archive-base-name = "legacy"
+    lib-dir-name = "APP-INF/lib"
+    deployment-descriptor = { version = "1.3" }
+    --- modules/shop.war
+    war
+    --- src/main/application/META-INF/jboss-app.xml
+    <jboss-app/>
+"#};
+
+#[test]
+fn ear_plugin_packages_modules_libraries_and_descriptor_like_gradle() {
+    let dir = unpack(ENTERPRISE).expect("fixture unpacks");
+    let built = summary(dir.path(), &["assemble", "legacyEar"], &[]);
+    let [suite, legacy] = ["suite.ear", "legacy.ear"].map(|name| dir.path().join("build/libs").join(name));
+    let out = [
+        built,
+        zipped(&suite),
+        entry(&suite, "META-INF/application.xml"),
+        zipped(&legacy),
+        entry(&legacy, "META-INF/application.xml"),
+    ];
+    assert_fixture_snapshot!(ENTERPRISE, out.join("\n"));
+}
+
+const DESCRIBED: &str = indoc! {r#"
+    --- settings.toml
+    name = "described"
+    --- build.toml
+    plugins = ["ear"]
+    [tasks.ear]
+    generate-deployment-descriptor = true
+    --- src/main/application/META-INF/APPLICATION.xml
+    <application/>
+    --- src/main/application/notes.txt
+    notes
+"#};
+
+#[test]
+fn ear_keeps_an_existing_descriptor_like_gradle() {
+    let dir = unpack(DESCRIBED).expect("fixture unpacks");
+    let built = summary(dir.path(), &["ear"], &[]);
+    let out = [built, zipped(&dir.path().join("build/libs/described.ear"))];
+    assert_fixture_snapshot!(DESCRIBED, out.join("\n"));
+}

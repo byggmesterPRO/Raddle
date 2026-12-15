@@ -50,9 +50,16 @@ pub enum TaskProperty {
     Filter,
     TestFramework,
     IgnoreFailures,
+    WebXml,
+    Lib,
+    LibDirName,
+    AppDirectory,
+    GenerateDeploymentDescriptor,
+    DeploymentDescriptor,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, IntoStaticStr, Display)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, IntoStaticStr)]
+#[strum(prefix = "raddle.")]
 pub enum TaskType {
     DefaultTask,
     Exec,
@@ -62,6 +69,8 @@ pub enum TaskType {
     Zip,
     Tar,
     Jar,
+    War,
+    Ear,
     JavaCompile,
     Javadoc,
     JavaExec,
@@ -84,29 +93,9 @@ pub enum TaskType {
 }
 
 impl TaskType {
-    pub(crate) const fn qualified(self) -> &'static str {
-        match self {
-            Self::DefaultTask => "raddle.DefaultTask",
-            Self::Exec => "raddle.Exec",
-            Self::Delete => "raddle.Delete",
-            Self::Copy => "raddle.Copy",
-            Self::Sync => "raddle.Sync",
-            Self::Zip => "raddle.Zip",
-            Self::Tar => "raddle.Tar",
-            Self::Jar => "raddle.Jar",
-            Self::JavaCompile => "raddle.JavaCompile",
-            Self::Javadoc => "raddle.Javadoc",
-            Self::JavaExec => "raddle.JavaExec",
-            Self::CreateStartScripts => "raddle.CreateStartScripts",
-            Self::Test => "raddle.Test",
-            Self::GenerateMavenPom => "raddle.GenerateMavenPom",
-            Self::GenerateModuleMetadata => "raddle.GenerateModuleMetadata",
-            Self::PublishToMavenRepository => "raddle.PublishToMavenRepository",
-            Self::PublishToMavenLocal => "raddle.PublishToMavenLocal",
-            Self::GenerateIvyDescriptor => "raddle.GenerateIvyDescriptor",
-            Self::PublishToIvyRepository => "raddle.PublishToIvyRepository",
-            Self::Sign => "raddle.Sign",
-        }
+    pub(crate) fn type_name(self) -> (&'static str, &'static str) {
+        let qualified: &'static str = self.into();
+        (qualified.rsplit('.').next().unwrap_or(qualified), qualified)
     }
 
     pub(crate) const fn properties(self) -> &'static [TaskProperty] {
@@ -124,6 +113,8 @@ impl TaskType {
             Self::Copy | Self::Sync => COPIED.split_at(COPIED.len() - 3).0,
             Self::Zip | Self::Tar => COPIED.split_at(COPIED.len() - 1).0,
             Self::Jar => COPIED,
+            Self::War => WAR,
+            Self::Ear => EAR,
             Self::JavaCompile => &[
                 TaskProperty::Source,
                 TaskProperty::Classpath,
@@ -186,7 +177,12 @@ const TOOLS: [(JavaTool, TaskProperty); 3] = [
     (JavaTool::Java, TaskProperty::JavaLauncher),
 ];
 
-const COPIED: &[TaskProperty] = &[
+const ARCHIVED: &[TaskProperty] = &[
+    TaskProperty::Lib,
+    TaskProperty::LibDirName,
+    TaskProperty::AppDirectory,
+    TaskProperty::GenerateDeploymentDescriptor,
+    TaskProperty::DeploymentDescriptor,
     TaskProperty::From,
     TaskProperty::Into,
     TaskProperty::With,
@@ -195,7 +191,12 @@ const COPIED: &[TaskProperty] = &[
     TaskProperty::Archive,
     TaskProperty::ArchiveBaseName,
     TaskProperty::ArchiveClassifier,
+    TaskProperty::Classpath,
+    TaskProperty::WebXml,
 ];
+const EAR: &[TaskProperty] = ARCHIVED.split_at(ARCHIVED.len() - 2).0;
+const WAR: &[TaskProperty] = ARCHIVED.split_at(5).1;
+const COPIED: &[TaskProperty] = WAR.split_at(WAR.len() - 2).0;
 
 pub trait Noun {
     const DESCRIPTION: &'static str;

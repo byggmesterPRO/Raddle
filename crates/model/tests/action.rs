@@ -3,7 +3,7 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-use raddle_copy::{Contents, Kind};
+use raddle_copy::{Contents, Kind, Select};
 use raddle_model::{Action, Copied, FilePattern, FileSource};
 
 #[derive(Default)]
@@ -35,7 +35,7 @@ fn copy(from: &[&str], into: &str) -> Action {
         .iter()
         .map(|path| Ok::<_, Infallible>(FileSource::Pattern(pattern(path))));
     contents
-        .push(String::new(), (None, None), sources)
+        .push((String::new(), Select::All), (None, None), sources)
         .expect("sources are infallible");
     Action::Copy(Copied {
         contents,
@@ -43,6 +43,7 @@ fn copy(from: &[&str], into: &str) -> Action {
         kind: Kind::Copy,
         classifier: None,
         installation: None,
+        descriptor: None,
     })
 }
 

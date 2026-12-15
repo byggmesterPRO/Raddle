@@ -613,6 +613,7 @@ fn copied(fixture: &str) -> String {
                 kind,
                 classifier,
                 installation,
+                descriptor: _,
             })) = spec.work()
             else {
                 return (spec.group() == Some("distribution")).then(|| {

@@ -1,0 +1,24 @@
+[tasks.ear]
+type = "Ear"
+description = "Generates a ear archive with all the modules, the application descriptor and the libraries."
+group = "build"
+
+[tasks.assemble]
+depends-on = ["ear"]
+
+[configurations.deploy]
+role = "resolvable-dependency-scope"
+description = "Classpath for deployable modules, not transitive."
+transitive = false
+attributes = { "org.gradle.category" = "library", "org.gradle.usage" = "java-runtime", "org.gradle.libraryelements" = "jar", "org.gradle.dependency.bundling" = "external", "org.gradle.jvm.environment" = "standard-jvm" }
+
+[configurations.earlib]
+role = "resolvable-dependency-scope"
+description = "Classpath for module dependencies."
+attributes = { "org.gradle.category" = "library", "org.gradle.usage" = "java-runtime", "org.gradle.libraryelements" = "jar", "org.gradle.dependency.bundling" = "external", "org.gradle.jvm.environment" = "standard-jvm" }
+
+[configurations.default]
+extends-from = ["deploy", "earlib"]
+
+[configurations.archives]
+artifacts = ["ear"]

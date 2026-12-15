@@ -10,6 +10,20 @@ use super::{
     },
 };
 
+impl TaskFile {
+    fn distributed(&mut self, base_name: &str, contents: SpecFile) {
+        self.archive_base_name.get_or_insert_with(|| base_name.to_owned());
+        self.with
+            .get_or_insert_default()
+            .insert(0, SpecFile::archived(contents));
+    }
+
+    fn installed(&mut self, into: impl FnOnce() -> String, contents: SpecFile) {
+        self.into.get_or_insert_with(into);
+        self.with.get_or_insert_default().insert(0, contents);
+    }
+}
+
 pub fn distribute(
     tasks: &mut BTreeMap<Name<Task>, TaskFile>,
     base_name: &str,

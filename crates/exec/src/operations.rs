@@ -43,6 +43,7 @@ pub fn copy(context: (&Build, &Session), dir: &Path, copied: &Copied) -> Result<
         into,
         kind,
         installation,
+        descriptor,
         ..
     } = copied;
     let destination = dir.join(into.as_ref());
@@ -58,7 +59,7 @@ pub fn copy(context: (&Build, &Session), dir: &Path, copied: &Copied) -> Result<
     let specs = contents
         .specs()
         .map(|(spec, from)| Ok::<_, ActionError>((spec, expand(fingerprint::roots(context, dir, from)?)?)));
-    raddle_copy::copy(*kind, &destination, specs)
+    raddle_copy::copy((*kind, descriptor.as_ref()), &destination, specs)
 }
 
 pub fn expand(roots: Vec<Root<'_>>) -> Result<Vec<PathBuf>, ActionError> {

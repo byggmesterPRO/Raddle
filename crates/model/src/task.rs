@@ -139,7 +139,7 @@ impl TaskSpec {
 
     #[must_use]
     pub fn type_name(&self) -> (&'static str, &'static str) {
-        let task_type = |task_type: TaskType| (task_type.into(), task_type.qualified());
+        let task_type = TaskType::type_name;
         match &self.implementation {
             Some(Implementation::Builtin(builtin)) => builtin.type_name(),
             Some(Implementation::Action(action)) => task_type(action.task_type()),

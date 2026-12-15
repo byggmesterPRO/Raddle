@@ -218,7 +218,8 @@ fn declaration(
             let java = java.map_or_default(Spanned::into_inner);
             let features = (&plugins[..], java.features());
             let (mut tasks, mut configurations) = apply::apply(features, tasks, configurations).map_err(duplicate)?;
-            let source = apply::application(application, &plugins, (&mut tasks, name), source)?;
+            let project = (name, description.as_deref());
+            let source = apply::application(application, &plugins, (&mut tasks, project), source)?;
             let source = apply::platform(java_platform, &plugins, (&configurations, &dependencies), source)?;
             if let Some(consistency) = java.consistent_resolution {
                 consistency.apply(&mut configurations);

@@ -17,7 +17,8 @@ use super::{
     config::{
         self, ARCHIVE_NAME_SEPARATOR, BUILD_RULE_DESCRIPTION, CLEAN_RULE_DESCRIPTION, CORE_NAMESPACE, DEFAULT_STATUS,
         DISTS_DIRECTORY, ID_CHARACTERS, ID_DOUBLE, ID_DOUBLE_SEPARATOR, ID_EDGE, ID_EMPTY, ID_PUNCTUATION,
-        INTEGRATION_STATUS, JAR_EXTENSION, JAVA_WITH_PLATFORM, LIBS_DIRECTORY, PLATFORM_WITH_JAVA, PLUGIN_ID_SEPARATOR,
+        INTEGRATION_STATUS, JAR_EXTENSIONS, JAVA_WITH_PLATFORM, LIBS_DIRECTORY, PLATFORM_WITH_JAVA,
+        PLUGIN_ID_SEPARATOR,
     },
     dependencies::{BuildscriptFile, DependencyNotation, ExclusiveFile, RepositoryFile, ScriptFile},
     dependency::{Exclusive, PluginError},
@@ -40,7 +41,7 @@ impl BaseFile {
         (extension, classifier): (&str, Option<&str>),
         java: bool,
     ) -> String {
-        let directory = if java && extension == JAR_EXTENSION {
+        let directory = if java && JAR_EXTENSIONS.contains(&extension) {
             self.libs_directory.as_deref().unwrap_or(LIBS_DIRECTORY)
         } else {
             self.dists_directory.as_deref().unwrap_or(DISTS_DIRECTORY)
@@ -176,6 +177,8 @@ pub(crate) enum Plugin {
     JavaPlatform,
     Distribution,
     Application,
+    War,
+    Ear,
     Publishing,
     MavenPublish,
     IvyPublish,
@@ -192,6 +195,8 @@ impl Plugin {
             | Self::JavaPlatform
             | Self::Distribution
             | Self::Application
+            | Self::War
+            | Self::Ear
             | Self::Publishing
             | Self::MavenPublish
             | Self::IvyPublish
@@ -214,6 +219,8 @@ impl Plugin {
                 Self::Distribution,
                 Self::Application,
             ],
+            Self::War => &[Self::Base, Self::JvmEcosystem, Self::Java, Self::War],
+            Self::Ear => &[Self::Base, Self::JvmEcosystem, Self::Ear],
             Self::Publishing => &[Self::Publishing],
             Self::MavenPublish => &[Self::Publishing, Self::MavenPublish],
             Self::IvyPublish => &[Self::Publishing, Self::IvyPublish],
@@ -237,6 +244,8 @@ impl Plugin {
                 | Self::JavaPlatform
                 | Self::Distribution
                 | Self::Application
+                | Self::War
+                | Self::Ear
                 | Self::Publishing
                 | Self::MavenPublish
                 | Self::IvyPublish
@@ -244,6 +253,10 @@ impl Plugin {
                 _,
             ) => false,
         }
+    }
+
+    pub(crate) fn java_base(applied: &[Self]) -> bool {
+        applied.iter().any(|plugin| matches!(plugin, Self::Java | Self::Ear))
     }
 
     pub(crate) fn conflict(self, applied: &[Self]) -> Option<&'static str> {

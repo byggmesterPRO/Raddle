@@ -1,11 +1,14 @@
+use std::path::{Path, PathBuf};
+
 use serde::Deserialize;
 use thiserror::Error;
 
 use super::config::{
-    MODE_LIMIT, NO_PERMISSION, NUMERIC_LENGTH, NUMERIC_PREFIX, OCTAL, PERMISSION_FLAGS, SYMBOLIC_LENGTH,
+    CLASSES_DIRECTORY, LIB_DIRECTORY, MODE_LIMIT, NO_PERMISSION, NUMERIC_LENGTH, NUMERIC_PREFIX, OCTAL,
+    PERMISSION_FLAGS, SYMBOLIC_LENGTH,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 #[serde(try_from = "String")]
 pub struct Permissions(u32);
 
@@ -83,15 +86,41 @@ fn parse(text: &str) -> Result<u32, Reason> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Select {
+    #[default]
+    All,
+    Classpath,
+    Renamed(&'static str),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Spec {
     sources: usize,
     destination: String,
+    select: Select,
     file: Option<Permissions>,
     directory: Option<Permissions>,
 }
 
 impl Spec {
+    pub(crate) fn arranged(&self, mut roots: Vec<PathBuf>) -> Vec<PathBuf> {
+        if self.select == Select::Classpath {
+            roots.sort_by_key(|root| !root.is_dir());
+        }
+        roots
+    }
+
+    pub(crate) fn placed(&self, directory: bool, relative: &Path) -> PathBuf {
+        let destination = Path::new(&self.destination);
+        match self.select {
+            Select::All => destination.join(relative),
+            Select::Classpath if directory => destination.join(CLASSES_DIRECTORY).join(relative),
+            Select::Classpath => destination.join(LIB_DIRECTORY).join(relative),
+            Select::Renamed(name) => destination.join(name),
+        }
+    }
+
     #[must_use]
     pub fn destination(&self) -> &str {
         &self.destination
@@ -132,7 +161,7 @@ impl<S> Contents<S> {
 
     pub fn push<E>(
         &mut self,
-        destination: String,
+        (destination, select): (String, Select),
         (file, directory): (Option<Permissions>, Option<Permissions>),
         sources: impl IntoIterator<Item = Result<S, E>>,
     ) -> Result<usize, E> {
@@ -143,6 +172,7 @@ impl<S> Contents<S> {
         self.specs.push(Spec {
             sources: self.sources.len() - start,
             destination,
+            select,
             file,
             directory,
         });

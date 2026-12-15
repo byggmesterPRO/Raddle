@@ -1,6 +1,6 @@
 [package]
 name = "raddle-copy"
-description = "gradle's copy specs: child specs, permissions, normalized entries and the copy, sync, zip and tar actions"
+description = "gradle's copy specs: child specs, permissions, normalized entries and the copy, sync, zip, tar, jar, war and ear actions with the ear deployment descriptor"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
