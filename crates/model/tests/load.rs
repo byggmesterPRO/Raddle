@@ -402,7 +402,7 @@ fn build_needed_and_dependents_reach_other_projects_like_gradle() {
     let fixture = indoc! {r#"
         --- settings.toml
         name = "demo"
-        include = ["app", "lib", "core"]
+        include = ["app", "lib", "core", "tool", "compiled", "constrained", "plain", "user"]
         --- app/build.toml
         plugins = ["java"]
         [dependencies]
@@ -413,6 +413,26 @@ fn build_needed_and_dependents_reach_other_projects_like_gradle() {
         testImplementation = [{ project = ":core" }]
         --- core/build.toml
         plugins = ["java"]
+        --- tool/build.toml
+        plugins = ["java"]
+        [dependencies]
+        runtimeOnly = [{ project = ":lib" }]
+        testRuntimeOnly = [{ project = ":core" }]
+        --- compiled/build.toml
+        plugins = ["java"]
+        [dependencies]
+        compileOnly = [{ project = ":core" }]
+        --- constrained/build.toml
+        plugins = ["java"]
+        [constraints]
+        implementation = [{ project = ":core" }]
+        --- plain/build.toml
+        [configurations.default]
+        [tasks.buildDependents]
+        --- user/build.toml
+        plugins = ["java"]
+        [dependencies]
+        runtimeOnly = [{ project = ":plain" }]
     "#};
     let dir = unpack(fixture).expect("fixture unpacks");
     let (build, _) = load(dir.path(), StartParameter::default()).expect("build loads");

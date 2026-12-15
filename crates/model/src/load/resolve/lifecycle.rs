@@ -12,10 +12,13 @@ pub fn link(
     named: impl Fn(ProjectId, &str) -> Option<TaskId>,
     relations: &mut TiSlice<TaskId, Relations>,
 ) {
-    let needs = |project: ProjectId| {
+    let classpaths = |project: ProjectId| {
         configurations
             .of(project)
             .filter(|&id| configurations[id].name() == TEST_RUNTIME_CLASSPATH)
+    };
+    let needs = |project: ProjectId| {
+        classpaths(project)
             .flat_map(|id| configurations.dependencies(id))
             .filter_map(move |dependency| match dependency {
                 Declared::Project(target, ..) if target != project => Some(target),
@@ -34,7 +37,8 @@ pub fn link(
     needed.dedup();
     let mut dependents = needed.iter().map(|&(from, target)| (target, from)).collect::<Vec<_>>();
     dependents.sort_unstable();
-    projects.ids().for_each(|project| {
+    let java = projects.ids().filter(|&project| classpaths(project).next().is_some());
+    java.for_each(|project| {
         [(BUILD_NEEDED, &needed), (BUILD_DEPENDENTS, &dependents)]
             .into_iter()
             .for_each(|(name, edges)| {
