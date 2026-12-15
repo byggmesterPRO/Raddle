@@ -11,11 +11,13 @@ mod input;
 mod layout;
 mod project_property;
 mod properties;
+mod user_home;
 
 pub use input::Input;
 pub use layout::Include;
 pub use project_property::{project_properties, project_property};
 pub use properties::{Network, Properties, Property, Scope, StartParameter, Writes};
+pub use user_home::user_home;
 
 use super::{
     Build, LoadError, LoadErrorKind, Path, ProjectId, ReferenceError,

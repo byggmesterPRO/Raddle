@@ -4,9 +4,6 @@ pub(crate) const DIVIDER: &str = "==============================================
 pub(crate) const CAUSE_INDENT: &str = "  ";
 pub(crate) const CAUSE_PREFIX: &str = "> ";
 pub(crate) const PROPERTY_SEPARATOR: char = '=';
-pub(crate) const USER_HOME_ENV: &str = "GRADLE_USER_HOME";
-pub(crate) const USER_HOME_PROPERTY: &str = "gradle.user.home";
-pub(crate) const USER_HOME: &str = ".gradle";
 pub(crate) const PARALLEL_PROPERTY: &str = "org.gradle.parallel";
 pub(crate) const WORKERS_PROPERTY: &str = "org.gradle.workers.max";
 pub(crate) const TRUE: &str = "true";

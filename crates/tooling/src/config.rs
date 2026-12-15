@@ -13,6 +13,7 @@ pub(crate) const TASK: &str = "Task";
 pub(crate) const STARTED: &str = "started";
 pub(crate) const SUCCESS: &str = "SUCCESS";
 pub(crate) const FAILED: &str = "failed";
+pub(crate) const SKIPPED: &str = "skipped";
 pub(crate) const EXCLUDED: &[&str] = &[];
 pub(crate) const OPTIONS: Options<'static> = Options {
     workers: NonZeroUsize::MIN,

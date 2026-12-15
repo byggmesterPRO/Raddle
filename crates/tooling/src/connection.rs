@@ -1,15 +1,14 @@
 use std::{env, path::Path as FsPath};
 
-use raddle_model::{Build, ProjectId, Projects, StartParameter};
+use raddle_model::{Build, ProjectId, StartParameter};
 use strum::EnumString;
 
 use super::{
-    build::GradleBuild,
     config::PACKAGE_SEPARATOR,
     environment::{BuildEnvironment, build_environment},
     error::{ConnectionError, UnknownModelError},
     launcher::BuildLauncher,
-    project::GradleProject,
+    project::{GradleBuild, GradleProject},
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -57,7 +56,8 @@ impl<'a> Connector<'a> {
     }
 
     pub fn connect(self) -> Result<Connection, ConnectionError> {
-        let parameter = StartParameter::new(self.user_home, env::vars_os(), Vec::new(), Vec::new());
+        let user_home = raddle_model::user_home(self.user_home, &[]);
+        let parameter = StartParameter::new(user_home.as_deref(), env::vars_os(), Vec::new(), Vec::new());
         let (build, current) = raddle_model::load(self.project_dir, parameter)?;
         raddle_script::apply(&build)?;
         Ok(Connection { build, current })
@@ -69,7 +69,7 @@ impl Connection {
         let simple = name.rsplit(PACKAGE_SEPARATOR).next().unwrap_or(name);
         Ok(match name.parse::<ModelType>().map_err(|_| UnknownModelError(simple))? {
             ModelType::GradleBuild => Model::GradleBuild(GradleBuild::new(&self.build)),
-            ModelType::GradleProject => Model::GradleProject(GradleProject::new(&self.build, Projects::ROOT)),
+            ModelType::GradleProject => Model::GradleProject(GradleBuild::new(&self.build).root_project()),
             ModelType::BuildEnvironment => Model::BuildEnvironment(build_environment(&self.build)),
         })
     }

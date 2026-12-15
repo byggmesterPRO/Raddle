@@ -62,7 +62,8 @@ const REQUESTS: [&str; 4] = [
 fn render(out: &mut String, model: Model<'_>) -> fmt::Result {
     match model {
         Model::GradleProject(project) => {
-            writeln!(out, "find ':lib': {:?}", project.find_by_path(":lib").map(|found| found.name))?;
+            let found = project.find_by_path(":lib").map(|found| found.project().name);
+            writeln!(out, "find ':lib': {found:?}")?;
             project_tree(out, project, "")
         }
         Model::GradleBuild(build) => gradle_build(out, build),
@@ -82,15 +83,16 @@ fn render(out: &mut String, model: Model<'_>) -> fmt::Result {
 }
 
 fn project_tree(out: &mut String, project: GradleProject<'_>, indent: &str) -> fmt::Result {
+    let basic = project.project();
     writeln!(
         out,
         "{indent}project {} at {} ({:?}) in {} building into {}, parent {:?}",
-        project.name,
-        project.project_identifier.project_path,
-        project.description,
-        project.project_directory.display(),
+        basic.name,
+        basic.project_identifier.project_path,
+        project.description(),
+        basic.project_directory.display(),
         project.build_directory(),
-        project.parent().map(|parent| parent.name)
+        project.parent().map(|parent| parent.project().name)
     )?;
     project.tasks().try_for_each(|task| {
         writeln!(
@@ -107,18 +109,19 @@ fn gradle_build(out: &mut String, build: GradleBuild<'_>) -> fmt::Result {
     writeln!(
         out,
         "build {} with root project {}",
-        build.build_identifier.root_dir.display(),
-        build.root_project.name
+        build.build_identifier().root_dir.display(),
+        build.root_project().project().name
     )?;
     build.projects().try_for_each(|project| {
+        let basic = project.project();
         writeln!(
             out,
             "  project {} at {} ({}) parent {:?} children {:?}",
-            project.name,
-            project.project_identifier.project_path,
-            project.build_tree_path,
-            project.parent().map(|parent| parent.name),
-            project.children().map(|child| child.name).collect::<Vec<_>>()
+            basic.name,
+            basic.project_identifier.project_path,
+            basic.build_tree_path,
+            project.parent().map(|parent| parent.project().name),
+            project.children().map(|child| child.project().name).collect::<Vec<_>>()
         )
     })?;
     build.included_builds().try_for_each(|included| gradle_build(out, included))
@@ -170,7 +173,9 @@ fn models_describe_the_build_like_gradle() {
 #[test]
 fn build_launcher_runs_tasks_and_reports_progress_like_gradle() {
     let dir = unpack(COPY).expect("fixture unpacks");
+    let home = unpack("--- gradle.properties\n").expect("user home unpacks");
     let connection = Connector::for_project_directory(dir.path())
+        .use_gradle_user_home_dir(home.path())
         .connect()
         .expect("build connects");
     let out = [

@@ -33,7 +33,7 @@ pub use load::load;
 pub use name::Role;
 pub use project::{
     Input, Network, Projects, Properties, Property, Scope, StartParameter, Writes, allprojects, composite_providers,
-    project_properties, project_property,
+    project_properties, project_property, user_home,
 };
 pub use publishing::{
     Component, Coordinates, Publication, PublicationKind, Publications, Publish, PublishingAction,

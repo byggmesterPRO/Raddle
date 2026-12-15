@@ -5,7 +5,7 @@ use raddle_model::{Build, ProjectId};
 
 use super::{
     config::{EXCLUDED, OPTIONS},
-    error::BuildError,
+    error::{BuildError, BuildFailures},
     event::ProgressEvent,
 };
 
@@ -91,7 +91,10 @@ impl<'c, 'w> BuildLauncher<'c, 'w> {
         if failures.is_empty() {
             Ok(())
         } else {
-            Err(BuildError::Failed(failures))
+            Err(BuildError::Failed {
+                cause: BuildFailures(failures.len()),
+                failures,
+            })
         }
     }
 }

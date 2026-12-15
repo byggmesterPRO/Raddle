@@ -233,6 +233,7 @@ impl<'a: 'p, 'p, 'w> Scheduler<'a, 'p, 'w> {
             self.running += 1;
             self.busy.insert(tasks.project(task).into());
         } else {
+            self.console.finish(node, tasks.path(task), Outcome::Failed, None::<&str>);
             self.readiness.settle(self.plan, node, Progress::Blocked);
         }
     }

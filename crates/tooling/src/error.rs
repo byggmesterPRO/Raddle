@@ -28,5 +28,13 @@ pub enum BuildError<'b> {
     #[error("Could not execute build using Raddle {VERSION}.")]
     History(#[from] HistoryError),
     #[error("Could not execute build using Raddle {VERSION}.")]
-    Failed(Vec<BuildFailure<'b>>),
+    Failed {
+        failures: Vec<BuildFailure<'b>>,
+        #[source]
+        cause: BuildFailures,
+    },
 }
+
+#[derive(Debug, Error)]
+#[error("Build completed with {0} failures.")]
+pub struct BuildFailures(pub(crate) usize);

@@ -36,7 +36,7 @@ fn published(dir: &Path, properties: Vec<(String, String)>) -> String {
     let start = StartParameter::new(None, [], Vec::new(), properties);
     let (build, current) = load(dir, start).expect("build loads");
     let plan = plan(&build, current, &["publish"], &[] as &[&str]).expect("plan builds");
-    let summary = quietly(|output| execute(&build, &plan, OPTIONS, output)).expect("history is writable");
+    let summary = quietly(|output| execute(&build, &plan, OPTIONS, output, &mut |_, _| {})).expect("history is writable");
     let failures = summary.into_failures().iter().fold(String::new(), |mut out, failure| {
         let mut causes = iter::successors(failure.source(), |&cause| cause.source());
         write!(out, "{failure}")
