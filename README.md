@@ -28,6 +28,7 @@ finalized-by = [":report"]
 
 ```sh
 raddle build -x test --parallel --continue
+raddle -t build # builds again whenever a source changes
 ```
 
 ## Crates
@@ -48,6 +49,7 @@ raddle build -x test --parallel --continue
 | `incremental` | `SelectiveCompiler`, `ClassSetAnalysis`, `ClassDependenciesVisitor`, `ConstantToDependentsMapping`   |
 | `compiler`    | `DaemonJavaCompiler`, `JdkJavaCompiler`, `ConstantsTreeVisitor`: the javac server and its plugin     |
 | `walk`        | `DirectoryFileTree`, `DefaultDirectoryWalker`: the files a pattern names, with their size and time   |
+| `continuous`  | `ContinuousBuildActionExecutor`, `ContinuousBuildTriggerHandler`, `FileEventCollector`               |
 | `testing`     | fixture and snapshot helpers                                                                         |
 | `testing-jvm` | `Test`, JUnit Platform launching, `TestSelectionMatcher`, `JUnitXmlResultWriter`, test event logging |
 
@@ -98,7 +100,8 @@ raddle build -x test --parallel --continue
 - [x] java toolchains: `[java] toolchain` with `language-version`, `vendor` (gradle's known vendors or `{ matching = "..." }`), `implementation` and `native-image-capable`, the per-task `java-compiler`, `javadoc-tool` and `java-launcher` defaulting to it, the current jvm without a language version, discovery from `org.gradle.java.installations.fromEnv`, `JAVA_HOME`, `org.gradle.java.installations.paths`, the provisioned jdks in the gradle user home and, with `org.gradle.java.installations.auto-detect`, asdf-vm, IntelliJ (`org.gradle.java.installations.idea-jdks-directory`), Jabba, SDKMAN!, common Linux locations, macOS `java_home` and the Windows registry, gradle's matching on language version, vendor, implementation and capabilities and its selection order, the toolchain's language version as the `source`/`target` convention and the `org.gradle.jvm.version` attribute, and gradle's failures for unmatched, invalid and incapable toolchains
 - [x] configuration cache: `--configuration-cache`, `--no-configuration-cache` and `org.gradle.configuration-cache`, entries keyed by the requested and excluded tasks, the target project and `--offline` under `.raddle/configuration-cache`, fingerprints of the init scripts, the user home, `-P`, `-Dorg.gradle.project.*`, `ORG_GRADLE_PROJECT_*`, the settings files of the main and included builds, the catalog, build and `gradle.properties` files in gradle's order, entries written under a file lock, the task graph reused on a hit, `--refresh-dependencies`, `--write-locks` and `--update-locks` forcing a store, and gradle's `Calculating task graph as ...`, `Reusing configuration cache.` and `Configuration cache entry stored.`/`reused.` messages
 - [x] composite builds: `include-build` in `settings.toml` with directories or `{ path, name }` tables, build paths in task selection (`:lib:jar`) and the `projects` report, project and task references resolved within each build, automatic substitution of module dependencies by the projects of included builds with the `By composite build` reason, the producing tasks wired before the consumer, and gradle's included build errors
-- [ ] build daemon, file watching, continuous build (only the java compiler is kept running)
+- [x] continuous build: `-t`/`--continuous` watches the projects and builds again when a file a task reads is changed, added or deleted, also after a failed build, with gradle's messages, `org.gradle.continuous.quietperiod` (250 ms) and ctrl-d to exit
+- [ ] build daemon, and file watching between builds (only the java compiler is kept running)
 - [x] log levels `-q`, `-w`, `-i`, `-d` with the last one winning, and `org.gradle.logging.level`
 - [x] console output: `--console` with `plain`, `auto`, `rich`, `verbose` and `colored` and `org.gradle.console`, task headers for every task or only for tasks with output as gradle chooses per mode, gradle's ansi styling of headers, outcomes, failures and the build result with `NO_COLOR` keeping only bold, errors on standard output when both streams are terminals, `--warning-mode` and `org.gradle.warning.mode`
 - [x] info logging: settings, project loading and project evaluation messages, `Tasks to be executed` and `Tasks that were excluded`, the caching state and build cache keys, cache loads and stores, up-to-date, no-source and no-action skips and the reasons a task is not up-to-date from its input, source and output fingerprints

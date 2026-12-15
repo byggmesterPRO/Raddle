@@ -13,7 +13,7 @@ use smallvec::SmallVec;
 use typed_index_collections::TiVec;
 
 use super::{
-    Listener, Options, Outcome, Summary, action,
+    Listener, Options, Outcome, Reads, Summary, action,
     config::{RECYCLED, TICK},
     console::{self, Console},
     error::{Invalid, Predicate, Stalled, TaskFailure},
@@ -29,7 +29,7 @@ pub fn run<'a>(
     plan: &ExecutionPlan,
     options: Options<'_>,
     history: &Tasks,
-    (files, session): (&Mutex<Files>, &Session),
+    (files, session, reads): (&Mutex<Files>, &Session, Option<&Mutex<Reads>>),
     state: &Path,
     (output, listener): (&mut Output<'_>, Listener<'_>),
 ) -> (Summary<'a>, Records) {
@@ -50,6 +50,7 @@ pub fn run<'a>(
             messages: &messages,
             recycled: &recycled,
             files,
+            reads,
             session,
             cache: options.build_cache,
             state,

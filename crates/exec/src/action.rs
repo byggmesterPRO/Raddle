@@ -130,6 +130,7 @@ fn panicked<'a>(build: &'a Build, job: Job) -> Done<'a> {
 fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, ActionError> {
     let TaskRun {
         node,
+        id,
         task,
         dir,
         spec,
@@ -141,13 +142,15 @@ fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, Act
         main_class,
         ..
     } = run;
+    if let Some(reads) = shared.reads {
+        reads.lock().start(id);
+    }
     if spec.sources().next().is_some()
         && fingerprint::is_empty(fingerprint::roots((build, session), dir, spec.sources())?)?
     {
         return Ok(Check::NoSource);
     }
-    let (snapshot, inputs) =
-        fingerprint::inputs((build, session), (dir, main_class), (spec, action, tests), shared.files)?;
+    let (snapshot, inputs) = fingerprint::inputs((build, session), (dir, main_class), (spec, action, tests), shared)?;
     let key = cache::key(inputs);
     let outputs = spec.outputs().next().is_some();
     let disabled = (!spec.cacheable()).then_some(action.caching_disabled());
@@ -193,14 +196,14 @@ fn stale(
         && cache::load(cache, key, shared.state, dir, spec.outputs(), task)?
     {
         shared.log(node, Log::Loaded(task, key));
-        return fingerprint::record((dir, spec), snapshot, Outcome::FromCache, shared.files);
+        return fingerprint::record((dir, spec), snapshot, Outcome::FromCache, shared);
     }
     let outcome = if act(run, (&snapshot, rerun), shared)? {
         Outcome::Executed
     } else {
         Outcome::UpToDate
     };
-    let execution = fingerprint::record((dir, spec), snapshot, outcome, shared.files)?;
+    let execution = fingerprint::record((dir, spec), snapshot, outcome, shared)?;
     if let (Some(cache), Entry::Stored(record)) = (cache, &execution.entry) {
         cache::store(cache, key, dir, record, task)?;
         shared.log(node, Log::Stored(task, key));

@@ -2,6 +2,7 @@ use std::{
     borrow::Cow,
     env,
     io::{self, IsTerminal},
+    ops::ControlFlow,
     path::{Path, PathBuf},
     process::ExitCode,
     time::Instant,
@@ -9,16 +10,19 @@ use std::{
 
 use clap::{Args, CommandFactory, Parser, error::ErrorKind};
 use miette::{IntoDiagnostic, Result};
+use parking_lot::Mutex;
 use raddle_configuration_cache::{CacheAction, Request};
 use raddle_console::Output;
+use raddle_continuous::{Exit, Waiting, Watching};
 use raddle_exec::Summary;
 use raddle_model::{Build, Builtin, LoadErrorKind, ProjectId, StartParameter};
 
 use super::{
     config::{BUILD_CACHE, END_OF_OPTIONS, NO_COLOR},
+    continuous::{self, Cancelled},
     lifecycle,
     logging::Logging,
-    options::{ConfigurationCache, Execution, configuration_cache, options},
+    options::{ConfigurationCache, Execution, configuration_cache, options, quiet_period},
     report,
     split::split,
     start::Start,
@@ -44,6 +48,12 @@ struct Launch {
         help = "Specify a task to be excluded from execution."
     )]
     excluded: Vec<String>,
+    #[arg(
+        short = 't',
+        long,
+        help = "Enables continuous build. Raddle does not exit and will re-execute tasks when task file inputs change."
+    )]
+    continuous: bool,
     #[arg(short = 'm', long, help = "Run the builds with all task actions disabled.")]
     dry_run: bool,
     #[arg(
@@ -73,14 +83,15 @@ impl Cli {
         Self::parse_from(globals.into_iter().chain([END_OF_OPTIONS.to_owned()]).chain(tasks))
     }
 
-    pub fn execute(self, started: Instant) -> ExitCode {
+    /// Runs the build, and tells whether to run it again.
+    pub fn execute(self, started: Instant, cancelled: &mut Option<Cancelled>) -> ControlFlow<ExitCode> {
         let Self { launch, start } = self;
-        launch.execute(start, started)
+        launch.execute(start, started, cancelled)
     }
 }
 
 impl Launch {
-    fn execute(&self, start: Start, started: Instant) -> ExitCode {
+    fn execute(&self, start: Start, started: Instant, cancelled: &mut Option<Cancelled>) -> ControlFlow<ExitCode> {
         let elapsed = || started.elapsed();
         let (mut stdout, mut stderr) = (io::stdout(), io::stderr());
         let terminals = (stdout.is_terminal(), stderr.is_terminal());
@@ -90,16 +101,38 @@ impl Launch {
         match self.load(start.into_parameter(user_home.as_deref()), &mut output) {
             Ok(Some((build, current))) => {
                 let mut cached = None;
-                let summary = self
+                let ran = self
                     .logging
                     .configured(build.properties())
                     .and_then(|(level, console)| {
                         output.configure(level, console);
                         self.run(&build, current, user_home.as_deref(), &mut output, &mut cached)
                     });
-                report::finish(summary.map(Some), cached, &mut output, elapsed())
+                let (summary, waiting) = match ran {
+                    Ok((summary, waiting)) => (Ok(Some(summary)), waiting),
+                    Err(error) => (Err(error), Err(Exit::NoInputs)),
+                };
+                let code = report::finish(summary, cached, &mut output, elapsed());
+                self.next(waiting, code, cancelled, &mut output)
             }
-            other => report::finish(other.map(|_| None), None, &mut output, elapsed()),
+            other => {
+                let code = report::finish(other.map(|_| None), None, &mut output, elapsed());
+                self.next(Err(Exit::NoInputs), code, cancelled, &mut output)
+            }
+        }
+    }
+
+    fn next(
+        &self,
+        waiting: Result<Waiting<'_>, Exit>,
+        code: ExitCode,
+        cancelled: &mut Option<Cancelled>,
+        output: &mut Output<'_>,
+    ) -> ControlFlow<ExitCode> {
+        if self.continuous {
+            continuous::next(waiting, code, cancelled, output)
+        } else {
+            ControlFlow::Break(code)
         }
     }
 
@@ -127,7 +160,7 @@ impl Launch {
         user_home: Option<&Path>,
         output: &mut Output<'_>,
         cached: &mut Option<CacheAction>,
-    ) -> Result<Summary<'a>> {
+    ) -> Result<(Summary<'a>, Result<Waiting<'a>, Exit>)> {
         lifecycle::evaluated(build, output).unwrap_or(());
         let build_cache = user_home.map(|home| home.join(BUILD_CACHE));
         let options = options(&self.execution, build.properties(), build_cache.as_deref())?;
@@ -136,6 +169,7 @@ impl Launch {
             tasks: &self.tasks,
             excluded: &self.excluded,
         };
+        let quiet = quiet_period(build.properties())?;
         let mut work = Vec::new();
         let probed = configuration_cache(&self.configuration, build.properties())
             .then(|| raddle_configuration_cache::probe(build, request, &mut work, output))
@@ -152,9 +186,15 @@ impl Launch {
         lifecycle::prepared(build, &plan, output).unwrap_or(());
         if self.dry_run {
             raddle_exec::dry_run(build, &plan, output).unwrap_or(());
-            return Ok(Summary::default());
+            return Ok((Summary::default(), Err(Exit::NoInputs)));
         }
-        Ok(raddle_exec::execute(build, &plan, options, output, &mut |_, _| {})?)
+        let watching = self.continuous.then(|| Watching::start(build, quiet));
+        let reads = self.continuous.then(Mutex::default);
+        let summary = raddle_exec::execute_reading(build, &plan, options, (output, &mut |_, _| {}), reads.as_ref())?;
+        let waiting = watching
+            .unwrap_or(Err(Exit::NoInputs))
+            .and_then(|watching| watching.ran(build, reads.unwrap_or_default().into_inner()));
+        Ok((summary, waiting))
     }
 
     fn asks_for_help(&self) -> bool {

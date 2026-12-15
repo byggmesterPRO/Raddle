@@ -1,0 +1,25 @@
+[package]
+name = "raddle-continuous"
+description = "continuous build: watches the files a build's tasks read and waits for one to change"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+crossbeam-channel.workspace = true
+dunce.workspace = true
+notify.workspace = true
+raddle-exec.workspace = true
+raddle-model.workspace = true
+raddle-walk.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+parking_lot.workspace = true
+raddle-plan.workspace = true
+raddle-testing.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,8 +1,14 @@
-use std::fmt;
+use std::{
+    collections::BTreeMap,
+    fmt,
+    ops::Bound,
+    path::{Path as FsPath, PathBuf},
+};
 
 use derive_more::Display;
-use raddle_model::Path;
+use raddle_model::{Path, TaskId};
 use raddle_plan::Progress;
+use raddle_walk::Stamp;
 
 use super::{BuildFailure, Warning};
 
@@ -38,6 +44,49 @@ impl Outcome {
     #[must_use]
     pub const fn did_work(self) -> bool {
         matches!(self, Self::Executed)
+    }
+}
+
+/// What a build read: the tasks that started, and how each of their input files was when one first read it, or
+/// when a task last wrote it as an output.
+#[derive(Debug, Default)]
+pub struct Reads {
+    tasks: Vec<TaskId>,
+    files: BTreeMap<PathBuf, Stamp>,
+}
+
+impl Reads {
+    pub(crate) fn start(&mut self, task: TaskId) {
+        self.tasks.push(task);
+    }
+
+    pub(crate) fn read(&mut self, file: &FsPath, stamp: Stamp) {
+        if !self.files.contains_key(file) {
+            self.files.insert(file.to_path_buf(), stamp);
+        }
+    }
+
+    pub(crate) fn wrote(&mut self, file: &FsPath, stamp: Stamp) {
+        if let Some(read) = self.files.get_mut(file) {
+            *read = stamp;
+        }
+    }
+
+    pub fn tasks(&self) -> impl Iterator<Item = TaskId> {
+        self.tasks.iter().copied()
+    }
+
+    #[must_use]
+    pub fn stamp(&self, file: &FsPath) -> Option<Stamp> {
+        self.files.get(file).copied()
+    }
+
+    /// The files read in a directory and below it.
+    pub fn below<'r>(&'r self, dir: &'r FsPath) -> impl Iterator<Item = &'r FsPath> {
+        self.files
+            .range::<FsPath, _>((Bound::Included(dir), Bound::Unbounded))
+            .map(|(file, _)| file.as_path())
+            .take_while(move |file| file.starts_with(dir))
     }
 }
 

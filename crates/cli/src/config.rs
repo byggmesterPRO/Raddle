@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 pub(crate) const END_OF_OPTIONS: &str = "--";
 pub(crate) const WORKERS_HINT: &str = "must be a positive, non-zero, integer";
 pub(crate) const DIVIDER: &str = "==============================================================================";
@@ -18,3 +20,13 @@ pub(crate) const LEVEL_FLAGS: [&str; 4] = ["quiet", "warn", "info", "debug"];
 pub(crate) const NO_COLOR: &str = "NO_COLOR";
 pub(crate) const CONSOLE_PROPERTY: &str = "org.gradle.console";
 pub(crate) const WARNING_MODE_PROPERTY: &str = "org.gradle.warning.mode";
+pub(crate) const QUIET_PERIOD_PROPERTY: &str = "org.gradle.continuous.quietperiod";
+pub(crate) const QUIET_PERIOD_HINT: &str = "must be a number of milliseconds";
+pub(crate) const QUIET_PERIOD: Duration = Duration::from_millis(250);
+/// What ctrl-d types where the terminal does not take it for the end of input.
+pub(crate) const CANCEL_KEY: u8 = 4;
+pub(crate) const EXIT_HINT: &str = if cfg!(windows) {
+    " (ctrl-d then enter to exit)"
+} else {
+    " (ctrl-d to exit)"
+};

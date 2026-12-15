@@ -87,3 +87,28 @@ fn backslashes_separate_segments_on_windows() {
     assert_eq!(listed(dir.path(), r"a\*.java"), ["a/Y.java"]);
     assert_eq!(listed(dir.path(), r"a\**\*.java"), ["a/Y.java", "a/b/X.java"]);
 }
+
+#[test]
+fn a_pattern_names_the_paths_it_lists_and_those_it_would() {
+    let dir = tree();
+    let dir = dir.path();
+    let names = |text: &str, path: &str| {
+        let pattern = FilePattern::try_from(text.to_owned()).expect("valid pattern");
+        raddle_walk::Named::new(dir, &pattern)
+            .expect("valid glob")
+            .names(&dir.join(path))
+    };
+    for text in ["a", "a/c.txt", "a/*.java", "a/**/*.java", "**/*.java", "*/*/*/*.java"] {
+        for file in ["a/b/X.java", "a/Y.java", "a/c.txt", ".raddle/Z.java", "d/e/f/W.java"] {
+            assert_eq!(
+                names(text, file),
+                listed(dir, text).iter().any(|name| name == file),
+                "{text} and {file}"
+            );
+        }
+    }
+    assert!(names("a/**/*.java", "a/gone/V.java"));
+    assert!(!names("a", "ab/V.java"));
+    assert!(names("./a/*.java", "a/Y.java"));
+    assert!(names("d/../a/*.java", "d/../a/Y.java"));
+}

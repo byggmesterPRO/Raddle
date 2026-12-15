@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/cli", "crates/configuration-cache", "crates/copy", "crates/deps", "crates/exec", "crates/help", "crates/model", "crates/plan", "crates/publish", "crates/script", "crates/testing", "crates/tooling", "crates/wrapper", "crates/jvm/*", "crates/support/*"]
+members = ["crates/cli", "crates/configuration-cache", "crates/continuous", "crates/copy", "crates/deps", "crates/exec", "crates/model", "crates/plan", "crates/publish", "crates/script", "crates/testing", "crates/tooling", "crates/essential/*", "crates/jvm/*", "crates/support/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -18,7 +18,7 @@ raddle-name = { path = "crates/support/name" }
 raddle-rows = { path = "crates/support/rows" }
 raddle-text = { path = "crates/support/text" }
 raddle-walk = { path = "crates/support/walk" }
-raddle-help = { path = "crates/help" }
+raddle-help = { path = "crates/essential/help" }
 raddle-deps = { path = "crates/deps" }
 raddle-publish = { path = "crates/publish" }
 raddle-script = { path = "crates/script" }
@@ -30,7 +30,8 @@ raddle-copy = { path = "crates/copy" }
 raddle-console = { path = "crates/support/console" }
 raddle-testing-jvm = { path = "crates/jvm/testing" }
 raddle-configuration-cache = { path = "crates/configuration-cache" }
-raddle-wrapper = { path = "crates/wrapper" }
+raddle-wrapper = { path = "crates/essential/wrapper" }
+raddle-continuous = { path = "crates/continuous" }
 blake3 = "1.8"
 bumpalo = { version = "3.20", features = ["collections", "std"] }
 clap = { version = "4.6", features = ["derive", "env"] }
@@ -50,6 +51,7 @@ itertools = "0.14"
 indoc = "2.0"
 insta = "1.49"
 miette = { version = "7.6", features = ["fancy"] }
+notify = { version = "9.0", features = ["crossbeam-channel"] }
 petgraph = { version = "0.8", default-features = false, features = ["graphmap", "std"] }
 parking_lot = "0.13"
 pgp = { version = "0.22", default-features = false }

@@ -25,6 +25,8 @@ pub(crate) const RESULT_LOGGER: &str = "org.gradle.internal.buildevents.BuildRes
 pub(crate) const EXCEPTION_REPORTER: &str = "org.gradle.internal.buildevents.BuildExceptionReporter";
 pub(crate) const DEPRECATION_HANDLER: &str = "org.gradle.internal.deprecation.DeprecationMessageBuilder";
 pub(crate) const STATISTICS_REPORTER: &str = "org.gradle.internal.buildevents.TaskExecutionStatisticsReporter";
+pub(crate) const CONTINUOUS_BUILD: &str =
+    "org.gradle.tooling.internal.provider.continuous.ContinuousBuildActionExecutor";
 pub(crate) const CONFIGURATION_CACHE: &str = "org.gradle.internal.cc.impl.DefaultConfigurationCache";
 pub(crate) const CACHE_PROBLEMS: &str = "org.gradle.internal.cc.impl.problems.ConfigurationCacheProblems";
 pub(crate) const DRY_RUN: &str = "org.gradle.execution.DryRunBuildExecutionAction";

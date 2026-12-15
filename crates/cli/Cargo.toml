@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 raddle-configuration-cache.workspace = true
 raddle-console.workspace = true
+raddle-continuous.workspace = true
 raddle-exec.workspace = true
 raddle-help.workspace = true
 raddle-model.workspace = true
@@ -16,8 +17,10 @@ raddle-plan.workspace = true
 raddle-script.workspace = true
 raddle-text.workspace = true
 clap.workspace = true
+crossbeam-channel.workspace = true
 itertools.workspace = true
 miette.workspace = true
+parking_lot.workspace = true
 strum.workspace = true
 
 [dev-dependencies]

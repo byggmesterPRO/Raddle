@@ -27,7 +27,7 @@ use raddle_plan::ExecutionPlan;
 use error::Warning;
 pub use error::{ActionError, BuildFailure, Exited, HistoryError, Stalled, TaskFailure};
 use history::{Entry, Files, History};
-pub use outcome::{Listener, Outcome, Summary};
+pub use outcome::{Listener, Outcome, Reads, Summary};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Options<'c> {
@@ -46,6 +46,17 @@ pub fn execute<'a>(
     output: &mut Output<'_>,
     listener: Listener<'_>,
 ) -> Result<Summary<'a>, HistoryError> {
+    execute_reading(build, plan, options, (output, listener), None)
+}
+
+/// Executes the plan, and keeps what its tasks read when there are `reads` to keep it in.
+pub fn execute_reading<'a>(
+    build: &'a Build,
+    plan: &ExecutionPlan<'_>,
+    options: Options<'_>,
+    (output, listener): (&mut Output<'_>, Listener<'_>),
+    reads: Option<&Mutex<Reads>>,
+) -> Result<Summary<'a>, HistoryError> {
     let root = build.projects().dir(Projects::ROOT);
     let (History { mut tasks, files }, reset) = history::load(root)?;
     let files = Mutex::new(files);
@@ -56,7 +67,7 @@ pub fn execute<'a>(
         plan,
         options,
         &tasks,
-        (&files, &session),
+        (&files, &session, reads),
         &state,
         (output, listener),
     );

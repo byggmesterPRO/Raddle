@@ -1,4 +1,4 @@
-use std::{num::NonZeroUsize, path::Path, thread};
+use std::{num::NonZeroUsize, path::Path, thread, time::Duration};
 
 use clap::Args;
 use miette::{Result, miette};
@@ -6,8 +6,8 @@ use raddle_exec::Options;
 use raddle_model::{Properties, Scope, compare_ignoring_case};
 
 use super::config::{
-    CACHING_PROPERTY, CONFIGURATION_CACHE_PROPERTY, DAEMON_PROPERTY, PARALLEL_PROPERTY, TRUE, WORKERS_HINT,
-    WORKERS_PROPERTY,
+    CACHING_PROPERTY, CONFIGURATION_CACHE_PROPERTY, DAEMON_PROPERTY, PARALLEL_PROPERTY, QUIET_PERIOD,
+    QUIET_PERIOD_HINT, QUIET_PERIOD_PROPERTY, TRUE, WORKERS_HINT, WORKERS_PROPERTY,
 };
 
 #[derive(Debug, Args)]
@@ -127,6 +127,19 @@ pub fn options<'c>(
                     .get(Scope::Build, DAEMON_PROPERTY)
                     .is_none_or(|value| compare_ignoring_case(value.trim(), TRUE).is_eq())),
     })
+}
+
+/// How long nothing may change before a continuous build starts the next build.
+pub fn quiet_period(properties: &Properties) -> Result<Duration> {
+    properties
+        .get(Scope::Build, QUIET_PERIOD_PROPERTY)
+        .map_or(Ok(QUIET_PERIOD), |value| {
+            value.trim().parse().map(Duration::from_millis).map_err(|_| {
+                miette!(
+                    "Value '{value}' given for {QUIET_PERIOD_PROPERTY} Gradle property is invalid ({QUIET_PERIOD_HINT})"
+                )
+            })
+        })
 }
 
 pub fn configuration_cache(flags: &ConfigurationCache, properties: &Properties) -> bool {

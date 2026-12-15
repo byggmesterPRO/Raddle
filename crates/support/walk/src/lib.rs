@@ -54,12 +54,68 @@ pub fn files(dir: &Path, pattern: &FilePattern, found: &mut Vec<Listed>) -> Resu
             Err(error) => Err((path, error)),
         };
     }
-    let wild = text.find(GLOB_CHARACTERS).unwrap_or(text.len());
-    let (literal, glob) = text.split_at(text[..wild].rfind(paths::is_separator).map_or(0, |slash| slash + 1));
+    let (literal, glob) = split(text);
     let base = dir.join(literal);
     let matcher =
         Pattern::new(glob).map_err(|error| (base.join(glob), io::Error::new(ErrorKind::InvalidInput, error)))?;
     Walk::new(dir, &base, Some(&matcher)).descend(&base, Some(glob), found)
+}
+
+/// Every file below a directory, but for raddle's state directory in it.
+///
+/// # Errors
+/// When a directory cannot be listed, with the path that failed.
+pub fn below(dir: &Path, found: &mut Vec<Listed>) -> Result<(), Failure> {
+    Walk::new(dir, dir, None).descend(dir, None, found)
+}
+
+/// The directories a pattern starts with, and the glob for what is below them.
+fn split(text: &str) -> (&str, &str) {
+    let wild = text.find(GLOB_CHARACTERS).unwrap_or(text.len());
+    text.split_at(text[..wild].rfind(paths::is_separator).map_or(0, |slash| slash + 1))
+}
+
+/// The paths a pattern under a project directory names, by the rules of [`files`] but without asking the file
+/// system, so also those of files that are gone.
+pub struct Named<'d> {
+    dir: &'d Path,
+    base: PathBuf,
+    glob: Option<Pattern>,
+}
+
+impl<'d> Named<'d> {
+    /// `None` when the glob is not a valid pattern.
+    #[must_use]
+    pub fn new(dir: &'d Path, pattern: &FilePattern) -> Option<Self> {
+        let text = pattern.as_ref();
+        let (literal, glob) = if pattern.is_path() {
+            (text, None)
+        } else {
+            let (literal, glob) = split(text);
+            (literal, Some(Pattern::new(glob).ok()?))
+        };
+        Some(Self {
+            dir,
+            base: dir.join(literal),
+            glob,
+        })
+    }
+
+    /// The directory the pattern starts in, or the path it is.
+    #[must_use]
+    pub fn base(&self) -> &Path {
+        &self.base
+    }
+
+    #[must_use]
+    pub fn names(&self, path: &Path) -> bool {
+        is_tracked(self.dir, path)
+            && path.strip_prefix(&self.base).is_ok_and(|relative| {
+                self.glob
+                    .as_ref()
+                    .is_none_or(|glob| glob.matches_path_with(relative, SEGMENTS))
+            })
+    }
 }
 
 /// One walk: the project directory whose state it keeps out of, the directory matches are relative to, and the

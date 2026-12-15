@@ -15,18 +15,26 @@ use raddle_walk::{Listed, Stamp};
 use super::{
     ActionError, Outcome,
     history::{Entry, FileHash, Files, Fingerprint, Record, Snapshot},
-    job::Execution,
+    job::{Execution, Shared},
 };
 
 pub fn record(
     (dir, spec): (&Path, &TaskSpec),
     snapshot: Snapshot,
     outcome: Outcome,
-    files: &Mutex<Files>,
+    shared: Shared<'_, '_>,
 ) -> Result<Execution, ActionError> {
+    let outputs = outputs(dir, spec, shared.files)?;
+    if let Some(reads) = shared.reads {
+        let (mut reads, files) = (reads.lock(), shared.files.lock());
+        outputs
+            .iter()
+            .filter_map(|(output, _)| files.get(output).map(|known| (output, known.stamp)))
+            .for_each(|(output, stamp)| reads.wrote(output, stamp));
+    }
     Ok(Execution {
         outcome,
-        entry: Entry::Stored(snapshot.record(outputs(dir, spec, files)?)),
+        entry: Entry::Stored(snapshot.record(outputs)),
     })
 }
 
@@ -58,7 +66,7 @@ pub fn inputs(
     (build, session): (&Build, &Session),
     (dir, main_class): (&Path, Option<&str>),
     (spec, action, tests): (&TaskSpec, &Action, &[&str]),
-    cache: &Mutex<Files>,
+    shared: Shared<'_, '_>,
 ) -> Result<(Snapshot, Hash), ActionError> {
     let mut actions = Hasher::new();
     action.hash(&mut Feed(&mut actions));
@@ -68,8 +76,8 @@ pub fn inputs(
     }
     main_class.hash(&mut Feed(&mut actions));
     let actions = actions.finalize();
-    let inputs = fingerprints(roots((build, session), dir, spec.inputs())?, cache)?;
-    let sources = fingerprints(roots((build, session), dir, spec.sources())?, cache)?;
+    let inputs = read(roots((build, session), dir, spec.inputs())?, shared)?;
+    let sources = read(roots((build, session), dir, spec.sources())?, shared)?;
     let mut key = Hasher::new();
     key.update(actions.as_bytes())
         .update(&u64::try_from(spec.outputs().count()).unwrap_or(u64::MAX).to_le_bytes());
@@ -173,11 +181,25 @@ pub fn outputs(dir: &Path, spec: &TaskSpec, cache: &Mutex<Files>) -> Result<Vec<
     fingerprints(spec.outputs().map(|pattern| Root::Pattern(dir, pattern)), cache)
 }
 
+/// The fingerprints of what a task reads, which are its inputs as of now.
+fn read(roots: Vec<Root<'_>>, shared: Shared<'_, '_>) -> Result<Vec<Fingerprint>, ActionError> {
+    let found = listed(roots)?;
+    if let Some(reads) = shared.reads {
+        let mut reads = reads.lock();
+        found.iter().for_each(|(file, stamp)| reads.read(file, *stamp));
+    }
+    hashed(found, shared.files)
+}
+
 fn fingerprints<'a>(
     roots: impl IntoIterator<Item = Root<'a>>,
     cache: &Mutex<Files>,
 ) -> Result<Vec<Fingerprint>, ActionError> {
-    listed(roots)?
+    hashed(listed(roots)?, cache)
+}
+
+fn hashed(found: Vec<Listed>, cache: &Mutex<Files>) -> Result<Vec<Fingerprint>, ActionError> {
+    found
         .into_iter()
         .map(|(file, stamp)| digest((&file, stamp), cache).map(|hash| (file, hash)))
         .collect()

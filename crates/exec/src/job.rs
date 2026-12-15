@@ -18,7 +18,7 @@ use raddle_plan::NodeId;
 use wait_timeout::ChildExt;
 
 use super::{
-    ActionError, Outcome, TaskFailure,
+    ActionError, Outcome, Reads, TaskFailure,
     config::BUFFER,
     history::{Entry, Files, Record},
 };
@@ -38,6 +38,7 @@ pub struct Shared<'p, 'a> {
     pub(super) messages: &'p Sender<Message<'a>>,
     pub(super) recycled: &'p Receiver<Vec<u8>>,
     pub(super) files: &'p Mutex<Files>,
+    pub(super) reads: Option<&'p Mutex<Reads>>,
     pub(super) session: &'p Session,
     pub(super) cache: Option<&'p Path>,
     pub(super) state: &'p Path,
