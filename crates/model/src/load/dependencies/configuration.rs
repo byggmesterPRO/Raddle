@@ -7,7 +7,7 @@ use toml::Spanned;
 
 use super::{
     AttributeValue, Compatibility, ConfigurationNoun, Exclude, JavaVersion, Name, StrategyFile, Usage,
-    config::{COMPILE_CLASSPATH, RUNTIME_CLASSPATH, TEST_COMPILE_CLASSPATH, TEST_RUNTIME_CLASSPATH},
+    config::{COMPILE_CLASSPATH, INFER_MODULE_PATH, RUNTIME_CLASSPATH, TEST_COMPILE_CLASSPATH, TEST_RUNTIME_CLASSPATH},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +35,14 @@ pub struct JavaFile {
     with_sources_jar: bool,
     #[serde(default)]
     toolchain: Spec,
+    #[serde(default)]
+    modularity: ModularityFile,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+struct ModularityFile {
+    infer_module_path: Option<bool>,
 }
 
 impl JavaFile {
@@ -43,6 +51,10 @@ impl JavaFile {
             source: self.source_compatibility,
             target: self.target_compatibility,
         }
+    }
+
+    pub(crate) fn infers_module_path(&self) -> bool {
+        self.modularity.infer_module_path.unwrap_or(INFER_MODULE_PATH)
     }
 
     pub(crate) fn into_toolchain(self) -> Spec {
@@ -132,6 +144,10 @@ pub struct ConfigurationFile {
 }
 
 impl ConfigurationFile {
+    pub(crate) fn parents(&self) -> impl Iterator<Item = &str> {
+        self.extends_from.iter().map(Spanned::get_ref).map(String::as_str)
+    }
+
     pub(crate) fn configure(mut self, configuration: Self) -> Self {
         let Self {
             description,

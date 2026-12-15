@@ -10,7 +10,7 @@ use thiserror::Error;
 
 use super::{
     Path,
-    config::IDENTIFIER_PATTERN,
+    config::{IDENTIFIER_PATTERN, PLATFORM_DEPENDENCIES},
     name::{NameError, TaskProperty, TaskType},
 };
 
@@ -155,6 +155,12 @@ pub enum LoadErrorKind {
     )]
     #[diagnostic(code(raddle::publishing))]
     RemoteRepository(String),
+    #[error("{PLATFORM_DEPENDENCIES} '{0}' configuration.")]
+    #[diagnostic(code(raddle::platform))]
+    PlatformDependencies(String),
+    #[error("Publication with name '{0}' not found.")]
+    #[diagnostic(code(raddle::signing))]
+    UnknownPublication(String),
     #[error("Distribution '{0}' must not have an empty distributionBaseName.")]
     #[diagnostic(code(raddle::distribution))]
     EmptyDistributionBaseName(&'static str),

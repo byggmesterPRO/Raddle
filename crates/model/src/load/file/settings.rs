@@ -3,8 +3,8 @@ use std::path::{Component, Path as FsPath, PathBuf};
 use serde::Deserialize;
 
 use super::{
-    Include, Layout, LoadError, Name, Path, PluginManagementFile, Project, Source,
-    config::{BUILD_SRC, SETTINGS_FILE},
+    Include, Layout, LoadError, LoadErrorKind, Name, Path, PluginManagementFile, Project,
+    config::{BUILD_FILE, BUILD_SRC, SETTINGS_FILE},
     name::{self, NameError},
     read,
 };
@@ -35,10 +35,18 @@ struct ConfiguredBuildFile {
     name: Option<String>,
 }
 
-pub fn layout(
-    root: &FsPath,
-    settings: Option<(Source, SettingsFile)>,
-) -> Result<(Layout, PluginManagementFile), LoadError> {
+pub fn layout(start: &FsPath) -> Result<(Layout, PluginManagementFile), LoadError> {
+    let root = start
+        .ancestors()
+        .find(|dir| dir.join(SETTINGS_FILE).is_file())
+        .unwrap_or(start);
+    let settings = read::<SettingsFile>(&root.join(SETTINGS_FILE))?;
+    if settings.is_none() && !root.join(BUILD_FILE).is_file() {
+        return Err(LoadErrorKind::NoBuild {
+            dir: start.to_path_buf(),
+        }
+        .into());
+    }
     let (source, settings) = settings.map_or_default(|(source, settings)| (Some(source), settings));
     let SettingsFile {
         name,

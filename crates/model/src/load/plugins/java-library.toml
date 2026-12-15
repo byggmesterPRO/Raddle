@@ -1,0 +1,22 @@
+[configurations.api]
+role = "dependency-scope"
+description = "API dependencies for the 'main' feature."
+
+[configurations.compileOnlyApi]
+role = "dependency-scope"
+description = "Compile-only API dependencies for the 'main' feature."
+
+[configurations.apiElements]
+extends-from = ["api", "compileOnlyApi"]
+
+[configurations.implementation]
+extends-from = ["api"]
+
+[configurations.compileOnly]
+extends-from = ["compileOnlyApi"]
+
+[configurations.testCompileClasspath]
+extends-from = ["compileOnlyApi"]
+
+[configurations.testCompileOnly]
+extends-from = ["compileOnlyApi"]

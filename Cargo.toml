@@ -21,6 +21,7 @@ raddle-deps = { path = "crates/deps" }
 raddle-publish = { path = "crates/publish" }
 raddle-script = { path = "crates/script" }
 raddle-java-incremental = { path = "crates/jvm/incremental" }
+raddle-java-modules = { path = "crates/jvm/modules" }
 raddle-toolchain = { path = "crates/jvm/toolchain" }
 raddle-copy = { path = "crates/copy" }
 raddle-console = { path = "crates/support/console" }
@@ -51,6 +52,7 @@ parking_lot = "0.13"
 pgp = { version = "0.22", default-features = false }
 postcard = { version = "1.1", features = ["use-std"] }
 proptest = "1.12"
+rand = "0.8"
 regex = "1.13"
 roxmltree = "0.21"
 rustc-hash = "2.1"

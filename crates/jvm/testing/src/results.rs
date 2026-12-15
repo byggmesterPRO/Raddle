@@ -93,6 +93,10 @@ impl<'a, 'd> Case<'a, 'd> {
             .unwrap_or_default()
     }
 
+    pub(crate) fn method(self) -> &'a str {
+        self.0.attribute("name").unwrap_or_default()
+    }
+
     pub(crate) fn class(self) -> &'a str {
         self.0.attribute("classname").unwrap_or_default()
     }

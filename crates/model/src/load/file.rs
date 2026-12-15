@@ -3,6 +3,8 @@ mod build;
 mod copy;
 mod distribution;
 mod notation;
+mod options;
+mod platform;
 mod publishing;
 mod settings;
 mod split;
@@ -12,15 +14,16 @@ pub use application::ApplicationFile;
 pub use build::BuildFile;
 pub use distribution::distribute;
 pub use notation::Unresolved;
-pub use publishing::{Publishing, PublishingFile, publications};
-pub use settings::{SettingsFile, layout, resolved};
+pub use platform::JavaPlatformFile;
+pub use publishing::{Publishing, PublishingFile, SigningFile, publications};
+pub use settings::{layout, resolved};
 pub use split::{Invalid, UnknownProperty, split};
 
 use application::Launching;
 use copy::{Copying, SpecFile};
-use notation::{FileNotation, Notations, files};
-use split::OptionsFile;
-use testing::{FilterFile, ReportsFile, Testing};
+use notation::{FileNotation, Notations, Patterns, files, patterns};
+use options::OptionsFile;
+use testing::{FilterFile, FrameworkFile, ReportsFile, Testing};
 
 use std::{collections::BTreeMap, time::Duration};
 
@@ -39,7 +42,7 @@ use super::{
         AttributesSchemaFile, BuildscriptFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile,
         JavaFile, LockingFile, ModuleFile, RepositoryFile, TransformFile,
     },
-    error::{MissingValue, Source},
+    error::MissingValue,
     name::{self, Configuration as ConfigurationNoun, Name, Project, Task, TaskProperty, TaskType},
     plugins::{BaseFile, PluginManagementFile, PluginSpec},
     project::{Include, Layout},
@@ -71,6 +74,8 @@ pub trait Resolve {
 
     fn compatibility(&self) -> Compatibility;
 
+    fn infers_module_path(&self) -> bool;
+
     fn api_title(&self) -> String;
 
     fn installation(&self) -> Option<TaskId>;
@@ -99,6 +104,7 @@ pub struct TaskFile {
     options: Option<OptionsFile>,
     title: Option<String>,
     main_class: Option<String>,
+    main_module: Option<String>,
     jvm_args: Option<Vec<String>>,
     args: Option<Vec<String>>,
     application_name: Option<String>,
@@ -111,6 +117,7 @@ pub struct TaskFile {
     test_classes_dirs: Notations,
     reports: Option<ReportsFile>,
     filter: Option<FilterFile>,
+    test_framework: Option<FrameworkFile>,
     ignore_failures: Option<bool>,
     #[serde(default)]
     inputs: Vec<FileNotation<FilePattern>>,
@@ -187,6 +194,7 @@ impl TaskFile {
             options,
             title,
             main_class,
+            main_module,
             jvm_args,
             args,
             application_name,
@@ -199,6 +207,7 @@ impl TaskFile {
             test_classes_dirs,
             reports,
             filter,
+            test_framework,
             ignore_failures,
             inputs,
             sources,
@@ -234,6 +243,7 @@ impl TaskFile {
         };
         self.title = title.or(self.title);
         self.main_class = main_class.or(self.main_class);
+        self.main_module = main_module.or(self.main_module);
         self.jvm_args = jvm_args.or(self.jvm_args);
         self.args = args.or(self.args);
         self.application_name = application_name.or(self.application_name);
@@ -246,6 +256,7 @@ impl TaskFile {
         self.test_classes_dirs = test_classes_dirs.or(self.test_classes_dirs);
         self.reports = ReportsFile::merged(self.reports, reports);
         self.filter = filter.or(self.filter);
+        self.test_framework = test_framework.or(self.test_framework);
         self.ignore_failures = ignore_failures.or(self.ignore_failures);
         self.inputs.extend(inputs);
         self.sources.extend(sources);

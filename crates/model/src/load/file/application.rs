@@ -3,9 +3,12 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::{
-    Action, FilePattern, FileSource, Implementation, Launch, LoadError, MissingValue, Name, StartScripts, Task,
-    TaskFile, TaskProperty, TaskType,
-    config::{EXECUTABLE_DIR, RUN_TASK, START_SCRIPTS_TASK},
+    Action, FileNotation, FilePattern, FileSource, Implementation, Launch, LoadError, MissingValue, Name, StartScripts,
+    Task, TaskFile, TaskProperty, TaskType,
+    config::{
+        COMPILE_JAVA_TASK, EXECUTABLE_DIR, JAR_TASK, PROCESS_RESOURCES_TASK, RUN_TASK, RUNTIME_CLASSPATH,
+        START_SCRIPTS_TASK,
+    },
     distribute,
 };
 
@@ -13,6 +16,7 @@ use super::{
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct ApplicationFile {
     main_class: Option<String>,
+    main_module: Option<String>,
     application_name: Option<String>,
     #[serde(default)]
     application_default_jvm_args: Vec<String>,
@@ -23,6 +27,7 @@ impl ApplicationFile {
     pub(crate) fn configure(self, tasks: &mut BTreeMap<Name<Task>, TaskFile>, project: &str) -> Result<(), LoadError> {
         let Self {
             main_class,
+            main_module,
             application_name,
             application_default_jvm_args,
             executable_dir,
@@ -34,8 +39,10 @@ impl ApplicationFile {
             Some(executable_dir.as_deref().unwrap_or(EXECUTABLE_DIR)),
         )?;
         if let Some(run) = tasks.get_mut(RUN_TASK) {
+            run.classpath.get_or_insert_with(|| runtime_classpath(main_module.is_some()));
             run.convene(Launching {
                 main_class: main_class.as_deref().map(String::from),
+                main_module,
                 jvm_args: Some(Vec::from(application_default_jvm_args.as_slice())),
                 ..Launching::default()
             });
@@ -53,10 +60,25 @@ impl ApplicationFile {
     }
 }
 
+fn runtime_classpath(jars_only: bool) -> Vec<FileNotation<String>> {
+    let tasks: &[&str] = if jars_only {
+        &[JAR_TASK]
+    } else {
+        &[COMPILE_JAVA_TASK, PROCESS_RESOURCES_TASK]
+    };
+    tasks
+        .iter()
+        .copied()
+        .map(FileNotation::outputs)
+        .chain([FileNotation::configuration(RUNTIME_CLASSPATH)])
+        .collect()
+}
+
 impl TaskFile {
     pub(super) const fn launching(&mut self) -> Launching {
         Launching {
             main_class: self.main_class.take(),
+            main_module: self.main_module.take(),
             jvm_args: self.jvm_args.take(),
             args: self.args.take(),
             application_name: self.application_name.take(),
@@ -69,6 +91,7 @@ impl TaskFile {
     fn convene(&mut self, conventions: Launching) {
         let Launching {
             main_class,
+            main_module,
             jvm_args,
             args,
             application_name,
@@ -77,6 +100,7 @@ impl TaskFile {
             output_directory,
         } = conventions;
         self.main_class = self.main_class.take().or(main_class);
+        self.main_module = self.main_module.take().or(main_module);
         self.jvm_args = self.jvm_args.take().or(jvm_args);
         self.args = self.args.take().or(args);
         self.application_name = self.application_name.take().or(application_name);
@@ -89,6 +113,7 @@ impl TaskFile {
 #[derive(Default)]
 pub struct Launching {
     pub main_class: Option<String>,
+    pub main_module: Option<String>,
     pub jvm_args: Option<Vec<String>>,
     pub args: Option<Vec<String>>,
     pub application_name: Option<String>,
@@ -101,6 +126,7 @@ impl Launching {
     pub fn given(&self) -> impl Iterator<Item = TaskProperty> {
         [
             (TaskProperty::MainClass, self.main_class.is_some()),
+            (TaskProperty::MainModule, self.main_module.is_some()),
             (TaskProperty::JvmArgs, self.jvm_args.is_some()),
             (TaskProperty::Args, self.args.is_some()),
             (TaskProperty::ApplicationName, self.application_name.is_some()),
@@ -112,9 +138,10 @@ impl Launching {
         .filter_map(|(property, given)| given.then_some(property))
     }
 
-    pub fn java_exec(self, classpath: Vec<FileSource>) -> Implementation {
+    pub fn java_exec(self, classpath: Vec<FileSource>, infer_module_path: bool) -> Implementation {
         let Self {
             main_class,
+            main_module,
             jvm_args,
             args,
             ..
@@ -122,6 +149,7 @@ impl Launching {
         let launch = Launch {
             classpath,
             main_class,
+            main_module: main_module.filter(|_| infer_module_path),
             jvm_args: jvm_args.unwrap_or_default(),
         };
         Implementation::Action(Action::JavaExec(launch, args.unwrap_or_default()))
@@ -145,6 +173,7 @@ impl Launching {
                     launch: Launch {
                         classpath,
                         main_class,
+                        main_module: None,
                         jvm_args: default_jvm_opts.unwrap_or_default(),
                     },
                     application_name,

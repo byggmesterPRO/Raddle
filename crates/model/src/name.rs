@@ -36,6 +36,7 @@ pub enum TaskProperty {
     Options,
     Title,
     MainClass,
+    MainModule,
     JvmArgs,
     Args,
     ApplicationName,
@@ -45,11 +46,10 @@ pub enum TaskProperty {
     JavaCompiler,
     JavadocTool,
     JavaLauncher,
-    #[strum(serialize = "testClassesDirs")]
     TestClassesDirs,
     Reports,
     Filter,
-    #[strum(serialize = "ignoreFailures")]
+    TestFramework,
     IgnoreFailures,
 }
 
@@ -80,6 +80,8 @@ pub enum TaskType {
     GenerateIvyDescriptor,
     #[serde(skip)]
     PublishToIvyRepository,
+    #[serde(skip)]
+    Sign,
 }
 
 impl TaskType {
@@ -104,6 +106,7 @@ impl TaskType {
             Self::PublishToMavenLocal => "raddle.PublishToMavenLocal",
             Self::GenerateIvyDescriptor => "raddle.GenerateIvyDescriptor",
             Self::PublishToIvyRepository => "raddle.PublishToIvyRepository",
+            Self::Sign => "raddle.Sign",
         }
     }
 
@@ -115,7 +118,8 @@ impl TaskType {
             | Self::PublishToMavenRepository
             | Self::PublishToMavenLocal
             | Self::GenerateIvyDescriptor
-            | Self::PublishToIvyRepository => &[],
+            | Self::PublishToIvyRepository
+            | Self::Sign => &[],
             Self::Exec => &[TaskProperty::Command],
             Self::Delete => &[TaskProperty::Delete],
             Self::Copy | Self::Sync => COPIED.split_at(COPIED.len() - 3).0,
@@ -138,6 +142,7 @@ impl TaskType {
             Self::JavaExec => &[
                 TaskProperty::Classpath,
                 TaskProperty::MainClass,
+                TaskProperty::MainModule,
                 TaskProperty::JvmArgs,
                 TaskProperty::Args,
                 TaskProperty::JavaLauncher,
@@ -156,17 +161,14 @@ impl TaskType {
                 TaskProperty::JavaLauncher,
                 TaskProperty::Reports,
                 TaskProperty::Filter,
+                TaskProperty::TestFramework,
                 TaskProperty::IgnoreFailures,
             ],
         }
     }
 
     pub(crate) const fn options(self) -> &'static [TaskOption] {
-        if matches!(self, Self::Test) {
-            &[TaskOption::Rerun, TaskOption::Tests]
-        } else {
-            &[TaskOption::Rerun]
-        }
+        OPTIONS.split_at(if matches!(self, Self::Test) { 2 } else { 1 }).0
     }
 
     pub(crate) fn toolchain(self) -> Option<(JavaTool, TaskProperty)> {
@@ -181,6 +183,8 @@ const TOOLS: [(JavaTool, TaskProperty); 3] = [
     (JavaTool::Javadoc, TaskProperty::JavadocTool),
     (JavaTool::Java, TaskProperty::JavaLauncher),
 ];
+
+const OPTIONS: &[TaskOption] = &[TaskOption::Rerun, TaskOption::Tests];
 
 const COPIED: &[TaskProperty] = &[
     TaskProperty::From,

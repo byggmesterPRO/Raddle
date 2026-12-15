@@ -1,0 +1,47 @@
+---
+source: crates/exec/tests/signing.rs
+description: "--- settings.toml\nname = \"demo\"\n--- gradle.properties\ngroup=org.example\nversion=1.0\n--- build.toml\nplugins = [\"java\", \"maven-publish\", \"signing\"]\n[publishing]\nrepositories = [{ maven = { name = \"internal\", url = \"build/repo\" } }]\n[publishing.publications.maven]\nfrom = \"java\"\n[signing]\nsign = [\"maven\"]\n--- src/main/resources/demo.properties\nname=demo\n"
+---
+signed:
+org/example/demo/1.0/demo-1.0.jar
+org/example/demo/1.0/demo-1.0.jar.asc
+org/example/demo/1.0/demo-1.0.jar.md5
+org/example/demo/1.0/demo-1.0.jar.sha1
+org/example/demo/1.0/demo-1.0.jar.sha256
+org/example/demo/1.0/demo-1.0.jar.sha512
+org/example/demo/1.0/demo-1.0.module
+org/example/demo/1.0/demo-1.0.module.asc
+org/example/demo/1.0/demo-1.0.module.md5
+org/example/demo/1.0/demo-1.0.module.sha1
+org/example/demo/1.0/demo-1.0.module.sha256
+org/example/demo/1.0/demo-1.0.module.sha512
+org/example/demo/1.0/demo-1.0.pom
+org/example/demo/1.0/demo-1.0.pom.asc
+org/example/demo/1.0/demo-1.0.pom.md5
+org/example/demo/1.0/demo-1.0.pom.sha1
+org/example/demo/1.0/demo-1.0.pom.sha256
+org/example/demo/1.0/demo-1.0.pom.sha512
+
+without a signatory:Execution failed for task ':signMavenPublication'.
+> Cannot perform signing task ':signMavenPublication' because it has no configured signatory
+
+
+not required:
+org/example/demo/1.0/demo-1.0.jar
+org/example/demo/1.0/demo-1.0.jar.md5
+org/example/demo/1.0/demo-1.0.jar.sha1
+org/example/demo/1.0/demo-1.0.jar.sha256
+org/example/demo/1.0/demo-1.0.jar.sha512
+org/example/demo/1.0/demo-1.0.module
+org/example/demo/1.0/demo-1.0.module.md5
+org/example/demo/1.0/demo-1.0.module.sha1
+org/example/demo/1.0/demo-1.0.module.sha256
+org/example/demo/1.0/demo-1.0.module.sha512
+org/example/demo/1.0/demo-1.0.pom
+org/example/demo/1.0/demo-1.0.pom.md5
+org/example/demo/1.0/demo-1.0.pom.sha1
+org/example/demo/1.0/demo-1.0.pom.sha256
+org/example/demo/1.0/demo-1.0.pom.sha512
+
+bad key id:Execution failed for task ':signMavenPublication'.
+> The key ID must be in a valid form (eg 00B5050F or 0x00B5050F), given value: 0xABC

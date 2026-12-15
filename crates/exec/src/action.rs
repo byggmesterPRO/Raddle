@@ -213,7 +213,7 @@ fn act(run: TaskRun, (snapshot, rerun): (&Snapshot, bool), shared: Shared<'_, '_
         Action::Delete(paths) => operations::delete(dir, paths)?,
         Action::Clean(target) => operations::delete(dir, build.tasks().spec(*target).outputs())?,
         Action::Copy(copied) => operations::copy((build, session), dir, copied)?,
-        Action::Publishing(action) => raddle_publish::run(build, dir, action).map(|()| true)?,
+        Action::Publishing(action) => raddle_publish::run(build, (dir, run.task), action).map(|()| true)?,
         Action::JavaCompile(java) => compile::run(
             ((build, session), (dir, id, spec)),
             (run.previous, snapshot, rerun),

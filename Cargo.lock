@@ -2349,6 +2349,7 @@ dependencies = [
  "itertools",
  "miette",
  "parking_lot",
+ "pgp",
  "postcard",
  "proptest",
  "raddle-console",
@@ -2356,12 +2357,14 @@ dependencies = [
  "raddle-deps",
  "raddle-help",
  "raddle-java-incremental",
+ "raddle-java-modules",
  "raddle-model",
  "raddle-plan",
  "raddle-publish",
  "raddle-testing",
  "raddle-testing-jvm",
  "raddle-text",
+ "rand 0.8.8",
  "rustc-hash",
  "serde",
  "smallvec",
@@ -2405,6 +2408,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "raddle-java-modules"
+version = "0.1.0"
+dependencies = [
+ "itertools",
+ "raddle-testing",
+ "zip",
+]
+
+[[package]]
 name = "raddle-model"
 version = "0.1.0"
 dependencies = [
@@ -2423,6 +2435,7 @@ dependencies = [
  "raddle-option",
  "raddle-rows",
  "raddle-testing",
+ "raddle-testing-jvm",
  "raddle-text",
  "raddle-toolchain",
  "regex",
@@ -2474,8 +2487,10 @@ version = "0.1.0"
 dependencies = [
  "humantime",
  "itertools",
+ "pgp",
  "raddle-deps",
  "raddle-model",
+ "rand 0.8.8",
  "roxmltree",
  "serde",
  "serde_json",

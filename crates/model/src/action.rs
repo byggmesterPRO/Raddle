@@ -8,8 +8,8 @@ use raddle_copy::{Contents, Kind};
 use serde::Deserialize;
 
 use super::{
-    Compile, FilePattern, FileSource, Javadoc, Launch, StartScripts, TaskId, Test, name::TaskType,
-    publishing::PublishingAction,
+    Compile, FilePattern, FileSource, Javadoc, Launch, StartScripts, TaskId, Test, config::UNDERSTOOD_STRUCTURES,
+    name::TaskType, publishing::PublishingAction,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -160,9 +160,7 @@ impl Action {
             TaskType::Exec | TaskType::JavaExec => "Gradle would require more information to cache this task",
             TaskType::Delete => "Deletion cannot be cached",
             TaskType::GenerateModuleMetadata => "Not made cacheable, yet",
-            TaskType::GenerateIvyDescriptor => {
-                "Task is untracked because: Gradle doesn't understand the data structures"
-            }
+            TaskType::GenerateIvyDescriptor => UNDERSTOOD_STRUCTURES,
             TaskType::Copy
             | TaskType::Sync
             | TaskType::Zip
@@ -172,7 +170,8 @@ impl Action {
             | TaskType::GenerateMavenPom
             | TaskType::PublishToMavenRepository
             | TaskType::PublishToMavenLocal
-            | TaskType::PublishToIvyRepository => "Not worth caching",
+            | TaskType::PublishToIvyRepository
+            | TaskType::Sign => "Not worth caching",
         }
     }
 
@@ -229,14 +228,14 @@ impl Hash for Action {
                     .map(Option::unwrap_or_default),
                 );
                 words(state, &compile.arguments);
-                compile.release.hash(state);
+                (compile.release, &compile.module_version, compile.infer_module_path).hash(state);
                 compile.compatibility.hash(state);
             }
             Self::Javadoc(javadoc) => {
                 sources(state, &javadoc.source);
                 sources(state, &javadoc.classpath);
                 words(state, [&javadoc.destination]);
-                javadoc.title.hash(state);
+                (&javadoc.title, javadoc.infer_module_path).hash(state);
             }
             Self::JavaExec(launch, args) => {
                 launched(state, launch);
@@ -251,7 +250,7 @@ impl Hash for Action {
                 [test.classes(), test.classpath()]
                     .iter()
                     .for_each(|files| sources(state, files));
-                (test.includes(), test.excludes(), test.ignores_failures()).hash(state);
+                (test.filter(), test.framework(), test.ignores_failures()).hash(state);
             }
         }
     }
@@ -273,7 +272,7 @@ fn copied(state: &mut impl Hasher, contents: &Contents<FileSource>) {
 
 fn launched(state: &mut impl Hasher, launch: &Launch) {
     sources(state, &launch.classpath);
-    words(state, launch.main_class.iter());
+    (&launch.main_class, &launch.main_module).hash(state);
     words(state, &launch.jvm_args);
 }
 

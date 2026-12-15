@@ -95,6 +95,9 @@ pub(crate) const APPLICATION_EXTENSION: &str = "application";
 pub(crate) const RUN_TASK: &str = "run";
 pub(crate) const START_SCRIPTS_TASK: &str = "startScripts";
 pub(crate) const EXECUTABLE_DIR: &str = "bin";
+pub(crate) const COMPILE_JAVA_TASK: &str = "compileJava";
+pub(crate) const PROCESS_RESOURCES_TASK: &str = "processResources";
+pub(crate) const INFER_MODULE_PATH: bool = true;
 pub const IDENTIFIER_PATTERN: &str = r"[A-Za-z0-9_\-.]+";
 pub(crate) const IDENTIFIER_CHARACTERS: &str = "_-.";
 pub(crate) const JAVA_COMPONENT: &str = "java";
@@ -167,3 +170,11 @@ pub(crate) const BANNED_LOG4J: (&str, &str, &str, &str) =
     ("org.apache.logging.log4j", "log4j-core", "2.17.1", "[2.0, 2.17.1)");
 pub(crate) const NOT_IN_NAMESPACE: &str = "plugin is not in 'org.gradle' namespace";
 pub(crate) const ID_DOUBLE_SEPARATOR: &str = "..";
+pub(crate) const PLATFORM_WITH_JAVA: &str = "The \"java-platform\" plugin cannot be applied together with the \"java\" (or \"java-library\") plugin. A project is either a platform or a library but cannot be both at the same time.";
+pub(crate) const JAVA_WITH_PLATFORM: &str = "The \"java\" or \"java-library\" plugin cannot be applied together with the \"java-platform\" plugin. A project is either a platform or a library but cannot be both at the same time.";
+pub(crate) const PLATFORM_DEPENDENCIES: &str = "Adding dependencies to platforms is not allowed by default.\nMost likely you want to add constraints instead.\nIf you did this intentionally, you need to configure the platform extension to allow dependencies:\n    javaPlatform.allowDependencies()\nFound dependencies in the";
+pub(crate) const JAVA_PLATFORM_EXTENSION: &str = "java-platform";
+pub(crate) const PLATFORM_RUNTIME: &str = "runtime";
+pub(crate) const SIGNING_EXTENSION: &str = "signing";
+pub(crate) const UNDERSTOOD_STRUCTURES: &str =
+    "Task is untracked because: Gradle doesn't understand the data structures";
