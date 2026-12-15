@@ -1,0 +1,16 @@
+[package]
+name = "raddle-java-compiler"
+description = "one javac jvm per jdk for the length of a build, fed compiles through javax.tools, and tuned one-off javac launches"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+blake3.workspace = true
+parking_lot.workspace = true
+wait-timeout.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

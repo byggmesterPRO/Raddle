@@ -23,6 +23,7 @@ raddle-publish = { path = "crates/publish" }
 raddle-script = { path = "crates/script" }
 raddle-java-incremental = { path = "crates/jvm/incremental" }
 raddle-java-modules = { path = "crates/jvm/modules" }
+raddle-java-compiler = { path = "crates/jvm/compiler" }
 raddle-toolchain = { path = "crates/jvm/toolchain" }
 raddle-copy = { path = "crates/copy" }
 raddle-console = { path = "crates/support/console" }

@@ -6,8 +6,9 @@ use std::{
 };
 
 use bumpalo::{Bump, collections::String as ArenaString};
-use raddle_console::LogLevel;
+use raddle_console::{Event, LogLevel};
 use raddle_deps::Session;
+use raddle_java_compiler as compiler;
 use raddle_java_incremental::{Analyzer, Cause, ClassSet, Previous, Recompilation, Source, store};
 use raddle_model::{Action, Build, Compile, TaskId, TaskSpec};
 use raddle_plan::NodeId;
@@ -160,14 +161,34 @@ fn compiled<'p>(
     (dir, timeout, node): (&Path, Option<Duration>, NodeId),
     shared: Shared<'_, '_>,
 ) -> Result<bool, ActionError> {
-    let process = javac::command(setup, temporary, arguments, sources, incremental)?;
-    spawn(
-        (process, &setup.javac.display()),
-        dir,
-        (timeout, node, LogLevel::Quiet),
-        shared,
-        |code| ActionError::Compilation { code },
-    )
+    let file = javac::arguments(setup, temporary, arguments, sources, incremental)?;
+    let root = shared.state.parent().unwrap_or(dir);
+    let output = || shared.recycled.try_recv().unwrap_or_default();
+    let served = timeout.map_or_else(
+        || {
+            shared
+                .compilers
+                .compile(setup.jdk(), (shared.state, root, &file), output)
+        },
+        |_| None,
+    );
+    match served {
+        Some((0, output)) => {
+            shared.emit(node, (Event::STDERR, LogLevel::Quiet), output);
+            Ok(true)
+        }
+        Some((code, output)) => {
+            shared.emit(node, (Event::STDERR, LogLevel::Quiet), output);
+            Err(ActionError::Compilation { code })
+        }
+        None => spawn(
+            (compiler::launched(&setup.javac, &file), &setup.javac.display()),
+            root,
+            (timeout, node, LogLevel::Quiet),
+            shared,
+            |code| ActionError::Compilation { code },
+        ),
+    }
 }
 
 fn snapshot_of<'a>(analyzer: &mut Analyzer<'a>, setup: &Setup, shared: Shared<'_, '_>, node: NodeId) -> ClassSet<'a> {

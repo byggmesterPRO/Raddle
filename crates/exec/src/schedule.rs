@@ -5,6 +5,7 @@ use fixedbitset::FixedBitSet;
 use parking_lot::Mutex;
 use raddle_console::{LogLevel, Output};
 use raddle_deps::Session;
+use raddle_java_compiler::Compilers;
 use raddle_model::{Action, Build, TaskId, Work};
 use raddle_plan::{ExecutionPlan, NodeId, Progress};
 use raddle_text::terse;
@@ -43,6 +44,7 @@ pub fn run<'a>(
         recycle,
     );
     let mut scheduler = Scheduler::new(build, plan, (options, info), history, console);
+    let compilers = Compilers::default();
     thread::scope(|scope| {
         let shared = Shared {
             messages: &messages,
@@ -51,6 +53,7 @@ pub fn run<'a>(
             session,
             cache: options.build_cache,
             state,
+            compilers: &compilers,
             rerun_tasks: options.rerun,
             level,
         };

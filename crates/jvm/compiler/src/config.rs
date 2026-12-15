@@ -1,0 +1,27 @@
+use std::time::Duration;
+
+pub(crate) const COMPILER_DIRECTORY: &str = "java-compiler";
+pub(crate) const SERVER_MAIN: &str = "CompilerServer";
+pub(crate) const SERVER_SOURCE: &str = "CompilerServer.java";
+pub(crate) const SERVER_CLASS: &str = "CompilerServer.class";
+pub(crate) const SERVER_JAR: &str = "CompilerServer.jar";
+pub(crate) const SERVER_CLASSES: &str = "CompilerServer.classlist";
+pub(crate) const SERVER_ARCHIVE: &str = "CompilerServer.jsa";
+pub(crate) const DUMP_FAILED: &str = "CompilerServer.failed";
+pub(crate) const RECORDING_SUFFIX: &str = ".classlist";
+pub(crate) const TEMPORARY_SUFFIX: &str = ".tmp";
+pub(crate) const SHARING_VERSION: u32 = 11;
+pub(crate) const LOGGING_OFF: &str = "-Xlog:disable";
+pub(crate) const RECORD_CLASSES: &str = "-XX:DumpLoadedClassList=";
+pub(crate) const CLASS_LIST_INPUT: &str = "-XX:SharedClassListFile=";
+pub(crate) const SHARED_ARCHIVE: &str = "-XX:SharedArchiveFile=";
+pub(crate) const DUMP_ARCHIVE: &str = "-Xshare:dump";
+pub(crate) const SERVER_FLAGS: &[&str] = &["-XX:+UseSerialGC", "-XX:+DisplayVMOutputToStderr"];
+pub(crate) const LAUNCH_FLAGS: &[&str] = &["-J-XX:+UseSerialGC", "-J-XX:TieredStopAtLevel=1"];
+pub(crate) const CLASSPATH_FLAG: &str = "-cp";
+pub(crate) const DESTINATION_FLAG: &str = "-d";
+pub(crate) const ARGUMENTS_FILE_PREFIX: &str = "@";
+pub(crate) const END_OF_REQUESTS: &[u8] = b"\n";
+pub(crate) const REPLY_MAGIC: u32 = 0x5261_6464;
+pub(crate) const MAX_REPLY: u32 = 256 << 20;
+pub(crate) const STOP_TIMEOUT: Duration = Duration::from_secs(10);

@@ -12,6 +12,7 @@ use crossbeam_channel::{Receiver, Sender};
 use parking_lot::Mutex;
 use raddle_console::{Event, LogLevel};
 use raddle_deps::Session;
+use raddle_java_compiler::Compilers;
 use raddle_model::{Action, TaskId};
 use raddle_plan::NodeId;
 use wait_timeout::ChildExt;
@@ -40,6 +41,7 @@ pub struct Shared<'p, 'a> {
     pub(super) session: &'p Session,
     pub(super) cache: Option<&'p Path>,
     pub(super) state: &'p Path,
+    pub(super) compilers: &'p Compilers,
     pub(super) rerun_tasks: bool,
     pub(super) level: LogLevel,
 }
@@ -56,6 +58,16 @@ impl Shared<'_, '_> {
             write!(bytes, "{message}").unwrap_or_else(drop);
             let chunk = Chunk { node, event, bytes };
             self.messages.send(routed(level, chunk)).unwrap_or_else(drop);
+        }
+    }
+}
+
+impl Shared<'_, '_> {
+    pub fn emit(&self, node: NodeId, (event, level): (Event, LogLevel), bytes: Vec<u8>) {
+        if self.level <= level && !bytes.is_empty() {
+            self.messages
+                .send(routed(level, Chunk { node, event, bytes }))
+                .unwrap_or_else(drop);
         }
     }
 }

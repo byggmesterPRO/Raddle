@@ -2356,6 +2356,7 @@ dependencies = [
  "raddle-copy",
  "raddle-deps",
  "raddle-help",
+ "raddle-java-compiler",
  "raddle-java-incremental",
  "raddle-java-modules",
  "raddle-model",
@@ -2392,6 +2393,16 @@ dependencies = [
  "raddle-testing",
  "raddle-text",
  "smallvec",
+ "zip",
+]
+
+[[package]]
+name = "raddle-java-compiler"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "parking_lot",
+ "wait-timeout",
  "zip",
 ]
 

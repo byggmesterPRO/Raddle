@@ -5,10 +5,10 @@ use std::{
     iter,
     marker::PhantomData,
     path::{Path, PathBuf},
-    process::Command as Process,
 };
 
 use raddle_deps::Session;
+use raddle_java_compiler::Jdk;
 use raddle_java_modules::inferred;
 use raddle_model::{Build, Compile, JavaTool, Language, RELEASE_FLAG, TaskId};
 
@@ -18,13 +18,15 @@ use super::{
         CLASSPATH_SEPARATOR, COMPILER_ARGUMENTS_FILE, MODULE_PATH_FLAG, MODULE_SOURCE_PATH_FLAG, MODULE_VERSION_FLAG,
         PROCESSING_VERSION, UNSHARED_TABLE,
     },
-    created, entries, escaped, fingerprint, launched,
+    created, entries, escaped, fingerprint,
     sources::module_roots,
     toolchain,
 };
 
 pub struct Setup {
     pub(crate) javac: PathBuf,
+    pub(crate) java: PathBuf,
+    pub(crate) major: Option<u32>,
     pub(crate) language: Language,
     pub(crate) destination: PathBuf,
     pub(crate) headers: Option<PathBuf>,
@@ -33,6 +35,16 @@ pub struct Setup {
     pub(crate) module_path: Vec<PathBuf>,
     pub(crate) sourcepath: Vec<PathBuf>,
     pub(crate) processors: Vec<PathBuf>,
+}
+
+impl Setup {
+    pub(crate) fn jdk(&self) -> Jdk<'_> {
+        Jdk {
+            java: &self.java,
+            javac: &self.javac,
+            major: self.major,
+        }
+    }
 }
 
 struct Main;
@@ -201,6 +213,8 @@ pub fn setup(context: (&Build, &Session), dir: &Path, task: TaskId, compile: &Co
     let [classpath, module_path] = inferred(!sourcepath.is_empty(), classpath);
     Ok(Setup {
         javac,
+        java: toolchain.tool(JavaTool::Java),
+        major: toolchain.major(),
         language,
         destination,
         headers,
@@ -212,13 +226,14 @@ pub fn setup(context: (&Build, &Session), dir: &Path, task: TaskId, compile: &Co
     })
 }
 
-pub fn command<'p>(
+/// Writes the compile's arguments file and returns its path.
+pub fn arguments<'p>(
     setup: &'p Setup,
     temporary: &Path,
     (arguments, module_version): (&[String], Option<&str>),
     sources: impl Iterator<Item = &'p Path>,
     incremental: bool,
-) -> Result<Process, ActionError> {
+) -> Result<PathBuf, ActionError> {
     let options = Options {
         language: setup.language,
         destination: &setup.destination,
@@ -246,10 +261,10 @@ pub fn command<'p>(
                 .sources(sources)?
                 .flush()
         });
-    if let Err(source) = written {
-        return Err(ActionError::ArgumentsFile { path: file, source });
+    match written {
+        Ok(()) => Ok(file),
+        Err(source) => Err(ActionError::ArgumentsFile { path: file, source }),
     }
-    Ok(launched(&setup.javac, &file))
 }
 
 fn rejected(argument: &str, language: Language) -> Option<&'static str> {
