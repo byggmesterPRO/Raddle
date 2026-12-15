@@ -1,0 +1,16 @@
+---
+source: crates/exec/tests/java.rs
+description: "--- settings.toml\nname = \"demo\"\n--- gradle.properties\nsystemProp.app.main=app.Main\n--- build.toml\nplugins = [\"application\"]\n[application]\nmain-class = { environment-variable = \"RADDLE_UNSET_MAIN_CLASS\", or-else = { system-property = \"app.main\" } }\n[tasks.run]\nargs = [\"world\"]\n[tasks.startScripts]\nmain-class = { file-contents = \"main.txt\", or-else = \"app.Fallback\" }\n[tasks.missing]\ntype = \"JavaExec\"\nmain-class = { gradle-property = \"missing.main\" }\n--- src/main/java/app/Main.java\npackage app;\n\nimport java.nio.file.Files;\nimport java.nio.file.Path;\n\npublic final class Main {\n    public static void main(String[] args) throws Exception {\n        Files.writeString(Path.of(\"ran.txt\"), \"hello \" + args[0]);\n    }\n}\n"
+---
+2 actionable tasks: 2 executed
+hello world
+3 actionable tasks: 2 executed, 1 up-to-date
+app.Main \
+3 actionable tasks: 3 up-to-date
+3 actionable tasks: 1 executed, 2 up-to-date
+app.Other \
+3 actionable tasks: 1 executed, 2 up-to-date
+app.Fallback \
+1 actionable task: 1 executed
+Execution failed for task ':missing'.
+> No main class specified and classpath is not an executable jar.

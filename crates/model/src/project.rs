@@ -11,14 +11,16 @@ mod input;
 mod layout;
 mod project_property;
 mod properties;
+mod provider;
 
 pub use input::Input;
 pub use layout::Include;
 pub use project_property::{project_properties, project_property};
 pub use properties::{Network, Properties, Property, Scope, StartParameter, Writes};
+pub use provider::Provider;
 
 use super::{
-    Build, LoadError, LoadErrorKind, Path, ProjectId, ReferenceError,
+    Build, LoadError, LoadErrorKind, Path, ProjectId, ReferenceError, TaskId,
     config::{self, GROUP_SEPARATOR, SEPARATOR},
     name::{self, NameError},
 };

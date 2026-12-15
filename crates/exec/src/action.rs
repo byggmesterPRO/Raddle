@@ -112,6 +112,7 @@ fn panicked<'a>(build: &'a Build, job: Job) -> Done<'a> {
 fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, ActionError> {
     let TaskRun {
         node,
+        id,
         task,
         dir,
         spec,
@@ -120,14 +121,13 @@ fn check(run: TaskRun, rerun: bool, shared: Shared<'_, '_>) -> Result<Check, Act
         session,
         previous,
         tests,
-        ..
     } = run;
     if spec.sources().next().is_some()
         && fingerprint::is_empty(fingerprint::roots((build, session), dir, spec.sources())?)?
     {
         return Ok(Check::NoSource);
     }
-    let (snapshot, inputs) = fingerprint::inputs((build, session), dir, (spec, action, tests), shared.files)?;
+    let (snapshot, inputs) = fingerprint::inputs((build, session), (dir, id), (spec, action, tests), shared.files)?;
     let key = cache::key(inputs);
     let outputs = spec.outputs().next().is_some();
     let disabled = (!spec.cacheable()).then_some(action.caching_disabled());
@@ -253,7 +253,7 @@ fn act(run: TaskRun, (snapshot, rerun): (&Snapshot, bool), shared: Shared<'_, '_
                 },
             )?
         }
-        Action::CreateStartScripts(start) => scripts::write((build, session), (dir, run.previous), start)?,
+        Action::CreateStartScripts(start) => scripts::write((build, session), (dir, id, run.previous), start)?,
         Action::Test(suite) => test::run(
             (build, session),
             (dir, id, run.task.name().unwrap_or_default()),

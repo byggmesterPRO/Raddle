@@ -23,7 +23,7 @@ pub fn command(
     let classpath = entries(fingerprint::roots((build, session), dir, &launch.classpath)?)?;
     let mut process = Process::new(&java);
     process.args(&launch.jvm_args);
-    match (&launch.main_class, classpath.as_slice()) {
+    match (launch.main_class.or_null(build, task).as_deref(), classpath.as_slice()) {
         (None, [jar]) => process.arg(JAR_FLAG).arg(jar),
         (None, _) => return Err(ActionError::NoMainClass),
         (Some(main_class), []) => process.arg(main_class),

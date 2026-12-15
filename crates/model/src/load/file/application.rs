@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::{
-    Action, FilePattern, FileSource, Implementation, Launch, LoadError, MissingValue, Name, StartScripts, Task,
-    TaskFile, TaskProperty, TaskType,
+    Action, FilePattern, FileSource, Implementation, Launch, LoadError, MissingValue, Name, Provider, StartScripts,
+    Task, TaskFile, TaskProperty, TaskType,
     config::{EXECUTABLE_DIR, RUN_TASK, START_SCRIPTS_TASK},
     distribute,
 };
@@ -12,7 +12,7 @@ use super::{
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct ApplicationFile {
-    main_class: Option<String>,
+    main_class: Option<Provider>,
     application_name: Option<String>,
     #[serde(default)]
     application_default_jvm_args: Vec<String>,
@@ -35,7 +35,7 @@ impl ApplicationFile {
         )?;
         if let Some(run) = tasks.get_mut(RUN_TASK) {
             run.convene(Launching {
-                main_class: main_class.as_deref().map(String::from),
+                main_class: main_class.as_ref().cloned(),
                 jvm_args: Some(Vec::from(application_default_jvm_args.as_slice())),
                 ..Launching::default()
             });
@@ -88,7 +88,7 @@ impl TaskFile {
 
 #[derive(Default)]
 pub struct Launching {
-    pub main_class: Option<String>,
+    pub main_class: Option<Provider>,
     pub jvm_args: Option<Vec<String>>,
     pub args: Option<Vec<String>>,
     pub application_name: Option<String>,
@@ -121,7 +121,7 @@ impl Launching {
         } = self;
         let launch = Launch {
             classpath,
-            main_class,
+            main_class: main_class.unwrap_or_default(),
             jvm_args: jvm_args.unwrap_or_default(),
         };
         Implementation::Action(Action::JavaExec(launch, args.unwrap_or_default()))
@@ -144,7 +144,7 @@ impl Launching {
                 Implementation::Action(Action::CreateStartScripts(StartScripts {
                     launch: Launch {
                         classpath,
-                        main_class,
+                        main_class: main_class.unwrap_or_default(),
                         jvm_args: default_jvm_opts.unwrap_or_default(),
                     },
                     application_name,

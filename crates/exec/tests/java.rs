@@ -394,6 +394,66 @@ fn run_without_main_class_fails_like_gradle() {
     assert_fixture_snapshot!(UNNAMED, summary(dir.path(), &["run"], &[]));
 }
 
+const LAZY: &str = indoc! {r#"
+    --- settings.toml
+    name = "demo"
+    --- gradle.properties
+    systemProp.app.main=app.Main
+    --- build.toml
+    plugins = ["application"]
+    [application]
+    main-class = { environment-variable = "RADDLE_UNSET_MAIN_CLASS", or-else = { system-property = "app.main" } }
+    [tasks.run]
+    args = ["world"]
+    [tasks.startScripts]
+    main-class = { file-contents = "main.txt", or-else = "app.Fallback" }
+    [tasks.missing]
+    type = "JavaExec"
+    main-class = { gradle-property = "missing.main" }
+    --- src/main/java/app/Main.java
+    package app;
+
+    import java.nio.file.Files;
+    import java.nio.file.Path;
+
+    public final class Main {
+        public static void main(String[] args) throws Exception {
+            Files.writeString(Path.of("ran.txt"), "hello " + args[0]);
+        }
+    }
+"#};
+
+#[test]
+fn lazy_main_classes_resolve_when_the_tasks_run_like_gradle() {
+    let dir = unpack(LAZY).expect("fixture unpacks");
+    let main = dir.path().join("main.txt");
+    let script = || {
+        let unix = fs::read_to_string(dir.path().join("build/scripts/demo")).expect("unix script is written");
+        unix.lines()
+            .filter(|line| line.contains("app."))
+            .map(str::trim)
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    fs::write(&main, "app.Main").expect("main class file is written");
+    let ran = summary(dir.path(), &["run"], &[]);
+    let output = fs::read_to_string(dir.path().join("ran.txt")).expect("the application ran");
+    let written = summary(dir.path(), &["startScripts"], &[]);
+    let first = script();
+    let unchanged = summary(dir.path(), &["startScripts"], &[]);
+    fs::write(&main, "app.Other").expect("main class file is rewritten");
+    let changed = summary(dir.path(), &["startScripts"], &[]);
+    let second = script();
+    fs::remove_file(&main).expect("main class file is removed");
+    let removed = summary(dir.path(), &["startScripts"], &[]);
+    let fallback = script();
+    let missing = summary(dir.path(), &["missing"], &[]);
+    let out = [
+        ran, output, written, first, unchanged, changed, second, removed, fallback, missing,
+    ];
+    assert_fixture_snapshot!(LAZY, out.join("\n"));
+}
+
 const DISTRIBUTED: &str = indoc! {r#"
     --- settings.toml
     name = "demo"

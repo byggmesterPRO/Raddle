@@ -11,7 +11,7 @@ use typed_index_collections::TiVec;
 
 use super::{
     Input, LoadError, LoadErrorKind, ProjectId, Projects,
-    config::{ENVIRONMENT_PREFIX, PROPERTIES_FILE, SYSTEM_PREFIX, VERIFICATION_PROPERTY},
+    config::{ENVIRONMENT_PREFIX, PROPERTIES_FILE, SYSTEM_PREFIX, SYSTEM_PROPERTY_PREFIX, VERIFICATION_PROPERTY},
 };
 
 type Layer = BTreeMap<String, String>;
@@ -148,6 +148,7 @@ pub enum Scope {
     Project(ProjectId),
     Gradle(ProjectId),
     Build,
+    System,
 }
 
 #[derive(Debug)]
@@ -231,6 +232,13 @@ impl Properties {
                 [&self.overrides.system, &self.user_home, &self.projects[Projects::ROOT]].into_iter(),
                 name,
             ),
+            Scope::System => self.overrides.system.get(name).map(String::as_str).or_else(|| {
+                [&self.user_home, &self.projects[Projects::ROOT]].into_iter().find_map(|layer| {
+                    layer.iter().find_map(|(key, value)| {
+                        (key.strip_prefix(SYSTEM_PROPERTY_PREFIX) == Some(name)).then_some(value.as_str())
+                    })
+                })
+            }),
         }
     }
 
