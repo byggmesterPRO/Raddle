@@ -13,7 +13,8 @@ use super::{
     ActionError,
     config::{
         CLASSPATH_SEPARATOR, IMPLEMENTATION_CLASS, IMPLEMENTATION_CLASSPATH, METADATA_FILE, PROPERTIES_SUFFIX,
-        PROPERTY_SEPARATOR, UNIX_NEWLINE, UNIX_SEPARATOR, WINDOWS_SEPARATOR,
+        PROPERTY_ESCAPES, PROPERTY_LEADING_SPACE, PROPERTY_PRINTABLE_LAST, PROPERTY_SEPARATOR, PROPERTY_SPACE,
+        UNIX_NEWLINE, UNIX_SEPARATOR, WINDOWS_SEPARATOR,
     },
     created, entries, fingerprint,
 };
@@ -24,12 +25,11 @@ pub fn run(context: (&Build, &Session), dir: &Path, development: &Development) -
         Development::Descriptors(descriptors, output) => {
             let output = emptied(dir.join(output.as_ref()))?;
             descriptors.iter().try_for_each(|descriptor| {
-                let mut path = output.join(&descriptor.id);
+                let (id, implementation_class) = descriptor.parts();
+                let mut path = output.join(id);
                 path.as_mut_os_string().push(PROPERTIES_SUFFIX);
                 store(path, &mut text, |text| {
-                    property(text, IMPLEMENTATION_CLASS, |text| {
-                        escaped(text, descriptor.implementation_class.chars(), true)
-                    })
+                    property(text, IMPLEMENTATION_CLASS, |text| escaped(text, implementation_class.chars(), true))
                 })
             })?;
         }
@@ -84,18 +84,17 @@ fn property(text: &mut String, key: &str, value: impl FnOnce(&mut String) -> fmt
 }
 
 fn escaped(text: &mut String, value: impl Iterator<Item = char>, leading: bool) -> fmt::Result {
-    value.enumerate().try_for_each(|(index, character)| match character {
-        '\\' | '=' | ':' | '#' | '!' => write!(text, "\\{character}"),
-        ' ' if leading && index == 0 => text.write_str("\\ "),
-        '\t' => text.write_str("\\t"),
-        '\n' => text.write_str("\\n"),
-        '\r' => text.write_str("\\r"),
-        '\x0c' => text.write_str("\\f"),
-        ' '..='~' => text.write_char(character),
-        _ => character
-            .encode_utf16(&mut [0; 2])
-            .iter()
-            .try_for_each(|unit| write!(text, "\\u{unit:04X}")),
+    value.enumerate().try_for_each(|(index, character)| {
+        let named = PROPERTY_ESCAPES.iter().find(|&&(known, _)| known == character);
+        match (named, character) {
+            (Some((_, escape)), _) => text.write_str(escape),
+            (None, PROPERTY_SPACE) if leading && index == 0 => text.write_str(PROPERTY_LEADING_SPACE),
+            (None, PROPERTY_SPACE..=PROPERTY_PRINTABLE_LAST) => text.write_char(character),
+            (None, _) => character
+                .encode_utf16(&mut [0; 2])
+                .iter()
+                .try_for_each(|unit| write!(text, "\\u{unit:04X}")),
+        }
     })
 }
 

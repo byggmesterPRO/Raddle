@@ -10,13 +10,13 @@ mod dependency;
 mod error;
 mod java;
 mod load;
-mod name;
 mod project;
 mod publishing;
 mod resolution;
 mod task;
 
-pub use action::{Action, Command, Copied, Descriptor, Development, Role};
+use action::name;
+pub use action::{Action, Command, Copied, Descriptor, Development, Marker, Role};
 pub use config::{BUILD_FILE, IDENTIFIER_PATTERN, RELEASE_FLAG, SEPARATOR, SETTINGS_FILE, STATE_DIR};
 pub use dependency::{
     Addition, ArtifactSelection, AttributeRule, AttributeSchema, AttributeValue, CapabilityRequest, CapabilityRules,
@@ -35,7 +35,7 @@ pub use project::{
     project_properties, project_property,
 };
 pub use publishing::{
-    Component, Coordinates, Marker, Publication, PublicationKind, Publications, Publish, PublishingAction,
+    Component, Coordinates, Publication, PublicationKind, Publications, Publish, PublishingAction,
     PublishingRepository, RepositoryRoot, is_identifier,
 };
 pub use raddle_option::{Argument, Builtin, OptionError, TaskOption, Token};

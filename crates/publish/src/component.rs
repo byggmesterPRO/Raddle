@@ -235,7 +235,12 @@ pub fn is_snapshot(version: &str) -> bool {
 
 pub fn project_coordinates(build: &Build, project: ProjectId) -> Result<Coordinates<'_>, Failure> {
     let publications = build.publications();
-    let declared = move || publications.of(project).map(move |id| publications.get(id));
+    let declared = move || {
+        publications
+            .of(project)
+            .map(move |id| publications.get(id))
+            .filter(|publication| publication.marker().is_none())
+    };
     let mut components = declared().filter(|publication| publication.component().is_some());
     if let (Some(only), None) = (components.next(), components.next()) {
         return Ok(only.coordinates());

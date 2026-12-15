@@ -3,7 +3,7 @@ use std::{
     fmt::{self, Formatter},
 };
 
-use raddle_model::{Build, Coordinates, Declared, PublicationId};
+use raddle_model::{Build, Coordinates, Declared, Marker, PublicationId};
 
 use super::{
     component::{self, Excludes, Variant},
@@ -88,7 +88,7 @@ impl<'a> Pom<'a> {
     pub fn new(build: &'a Build, id: PublicationId) -> Result<Self, Failure> {
         let publication = build.publications().get(id);
         let coordinates = publication.coordinates();
-        let plugin = publication.marker();
+        let marker = publication.marker().map(Marker::parts);
         let (mut dependencies, mut constraints, mut platforms) = (Vec::new(), Vec::new(), Vec::new());
         component::variants(build, publication).try_for_each(|variant| {
             build
@@ -107,12 +107,12 @@ impl<'a> Pom<'a> {
                 })
         })?;
         constraints.extend(platforms);
-        dependencies.extend(plugin.map(|marker| {
+        dependencies.extend(marker.map(|(plugin, ..)| {
             let Coordinates {
                 group,
                 artifact,
                 version,
-            } = build.publications().get(marker.plugin).coordinates();
+            } = build.publications().get(plugin).coordinates();
             Entry {
                 group,
                 artifact,
@@ -127,8 +127,8 @@ impl<'a> Pom<'a> {
             packaging: component::packaging(&component::component_artifacts(build, publication)),
             coordinates,
             marker: build.publications().publishes_metadata(id),
-            name: plugin.and_then(|marker| marker.name.as_deref()),
-            description: plugin.and_then(|marker| marker.description.as_deref()),
+            name: marker.and_then(|(_, name, _)| name),
+            description: marker.and_then(|(.., description)| description),
             management: constraints,
             dependencies,
         })

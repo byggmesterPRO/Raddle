@@ -179,3 +179,6 @@ pub(crate) const GRADLE_PLUGIN_EXTENSION: &str = "gradle-plugin";
 pub(crate) const PLUGIN_DESCRIPTORS_TASK: &str = "pluginDescriptors";
 pub(crate) const PLUGIN_MAVEN_PUBLICATION: &str = "pluginMaven";
 pub(crate) const PLUGIN_MARKER_MAVEN: &str = "PluginMarkerMaven";
+pub(crate) const DECORATED_IVY_PUBLICATION: &str =
+    "org.gradle.api.publish.ivy.internal.publication.DefaultIvyPublication_Decorated";
+pub(crate) const MAVEN_PUBLICATION_TYPE: &str = "org.gradle.api.publish.maven.MavenPublication";

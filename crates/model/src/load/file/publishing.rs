@@ -1,12 +1,12 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, btree_map::Entry};
 
 use serde::Deserialize;
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
-    Component, Convention, Identity, IvyRoot, LoadError, LoadErrorKind, Marker, Plugin, ProjectId, Projects,
-    Properties, Publication, PublicationId, PublicationKind, Publications, PublishingRepository, Repository,
-    RepositoryFile, RepositoryRoot, Scope,
+    Component, Convention, DevelopmentError, Identity, IvyRoot, LoadError, LoadErrorKind, Marker, Plugin, ProjectId,
+    Projects, Properties, Publication, PublicationId, PublicationKind, Publications, PublishingRepository,
+    Repository, RepositoryFile, RepositoryRoot, Scope,
     config::{
         COMPONENT_CONTAINER, DEFAULT_VERSION, GET, GROUP, IVY_PUBLICATION, JAVA_COMPONENT, MAVEN_PUBLICATION,
         PLUGIN_MARKER_MAVEN, PLUGIN_MARKER_SUFFIX, PLUGIN_MAVEN_PUBLICATION, PUBLICATION_TYPES, SET, VERSION,
@@ -57,21 +57,52 @@ impl PublishingFile {
         }
     }
 
-    pub(super) fn developed(mut self) -> Self {
-        let plugin = self.publications.entry(PLUGIN_MAVEN_PUBLICATION.to_owned()).or_default();
-        plugin.from.get_or_insert(Component::Java);
-        self
+    pub(super) fn developed(mut self) -> Result<Self, LoadError> {
+        match self.publications.get_mut(PLUGIN_MAVEN_PUBLICATION) {
+            Some(plugin) if plugin.kind() == PublicationKind::Ivy => {
+                return Err(DevelopmentError::PluginPublicationType.into());
+            }
+            Some(plugin) => {
+                plugin.from.get_or_insert(Component::Java);
+            }
+            None => {
+                let plugin = PublicationFile {
+                    from: Some(Component::Java),
+                    ..PublicationFile::default()
+                };
+                self.publications.insert(PLUGIN_MAVEN_PUBLICATION.to_owned(), plugin);
+            }
+        }
+        Ok(self)
     }
 
-    pub(super) fn mark(&mut self, name: &str, id: &str, marker: (Option<String>, Option<String>)) {
-        let publication = PublicationFile {
-            group_id: Some(id.to_owned()),
-            artifact_id: Some(format!("{id}{PLUGIN_MARKER_SUFFIX}")),
-            marker: Some(marker),
-            ..PublicationFile::default()
-        };
-        self.publications.insert(format!("{name}{PLUGIN_MARKER_MAVEN}"), publication);
+    pub(super) fn mark(
+        &mut self,
+        (name, id): (&str, &str),
+        (display_name, description): (Option<String>, Option<String>),
+    ) -> Result<(), LoadError> {
+        match self.publications.entry(format!("{name}{PLUGIN_MARKER_MAVEN}")) {
+            Entry::Occupied(slot) => Err(DevelopmentError::DuplicatePublication(slot.remove_entry().0).into()),
+            Entry::Vacant(slot) => {
+                slot.insert(PublicationFile {
+                    group_id: Some(id.to_owned()),
+                    artifact_id: Some(format!("{id}{PLUGIN_MARKER_SUFFIX}")),
+                    marker: Some(MarkerFile {
+                        display_name,
+                        description,
+                    }),
+                    ..PublicationFile::default()
+                });
+                Ok(())
+            }
+        }
     }
+}
+
+#[derive(Debug)]
+struct MarkerFile {
+    display_name: Option<String>,
+    description: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -87,7 +118,7 @@ struct PublicationFile {
     module: Option<String>,
     revision: Option<String>,
     #[serde(skip)]
-    marker: Option<(Option<String>, Option<String>)>,
+    marker: Option<MarkerFile>,
 }
 
 type Overrides = (Option<String>, Option<String>, Option<String>);
@@ -177,10 +208,12 @@ pub fn publications(
                     [usize::from(typed(PublicationKind::Maven))];
                 return Err(LoadError::from(LoadErrorKind::PublicationType(kind.into(), known)));
             }
-            let marker = file.marker.take().zip(plugin).map(|((display_name, description), plugin)| Marker {
-                plugin,
-                name: display_name,
-                description,
+            let marker = file.marker.take().zip(plugin).map(|(marker, plugin)| {
+                let MarkerFile {
+                    display_name,
+                    description,
+                } = marker;
+                Marker::new(plugin, display_name, description)
             });
             let (kind, from, overrides) = file.into_parts()?;
             if from.is_some() && !applies(Convention::JavaComponent) {

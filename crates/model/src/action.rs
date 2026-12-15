@@ -1,5 +1,6 @@
 mod command;
 mod development;
+pub(crate) mod name;
 mod task_type;
 
 use std::{
@@ -12,12 +13,14 @@ use raddle_copy::{Contents, Kind};
 use strum::EnumCount;
 
 pub use command::Command;
-pub use development::{Descriptor, Development};
+pub use development::{Descriptor, Development, DevelopmentError, Marker};
 pub use task_type::{TaskProperty, TaskType};
 
 use super::{
-    Compile, FilePattern, FileSource, JavaTool, Javadoc, Launch, StartScripts, TaskId, TaskOption, Test,
-    config::UNDERSTOOD_STRUCTURES, publishing::PublishingAction,
+    Compile, FilePattern, FileSource, JavaTool, Javadoc, Launch, Path, PublicationId, StartScripts, TaskId,
+    TaskOption, Test,
+    config::{self, UNDERSTOOD_STRUCTURES},
+    publishing::PublishingAction,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Enum, EnumCount)]

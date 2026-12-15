@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use super::{
-    Action, Descriptor, Development, FilePattern, Implementation, LoadError, LoadErrorKind, MissingValue, Name,
+    Action, Descriptor, Development, DevelopmentError, FilePattern, Implementation, LoadError, MissingValue, Name,
     Notations, PublishingFile, Resolve, Task, TaskFile, TaskProperty, TaskType, Unresolved,
     config::PLUGIN_DESCRIPTORS_TASK, files,
 };
@@ -35,13 +35,11 @@ impl GradlePluginFile {
             plugins,
             automated_publishing,
         } = self;
-        let automated = maven && automated_publishing.unwrap_or(true);
-        let mut publishing = if automated {
-            Some(publishing.unwrap_or_default().developed())
+        let (mut developed, untouched) = if maven && automated_publishing.unwrap_or(true) {
+            (Some(publishing.unwrap_or_default().developed()?), None)
         } else {
-            publishing
+            (None, publishing)
         };
-        let mut marking = publishing.as_mut().filter(|_| automated);
         let descriptors = plugins
             .into_iter()
             .map(|(name, declaration)| {
@@ -52,21 +50,18 @@ impl GradlePluginFile {
                     description,
                 } = declaration;
                 let Some(implementation_class) = implementation_class else {
-                    return Err(LoadError::from(LoadErrorKind::MissingImplementationClass(name)));
+                    return Err(LoadError::from(DevelopmentError::MissingImplementationClass(name)));
                 };
-                if let Some(marking) = marking.as_deref_mut() {
-                    marking.mark(&name, id.as_deref().unwrap_or(&name), (display_name, description));
+                if let Some(developed) = developed.as_mut() {
+                    developed.mark((name.as_str(), id.as_deref().unwrap_or(&name)), (display_name, description))?;
                 }
-                Ok(Descriptor {
-                    id: id.unwrap_or(name),
-                    implementation_class,
-                })
+                Ok(Descriptor::new(id.unwrap_or(name), implementation_class))
             })
             .collect::<Result<Vec<_>, _>>()?;
         if let Some(task) = tasks.get_mut(PLUGIN_DESCRIPTORS_TASK) {
             task.declarations = Some(descriptors);
         }
-        Ok(publishing)
+        Ok(developed.or(untouched))
     }
 }
 

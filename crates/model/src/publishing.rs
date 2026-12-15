@@ -5,7 +5,7 @@ use strum::{Display, IntoStaticStr};
 use typed_index_collections::{TiSlice, TiVec};
 
 use super::{
-    ConfigurationId, Configurations, FilePattern, IvyRepository, ProjectId, PublicationId, RepositoryId, TaskId,
+    ConfigurationId, Configurations, FilePattern, IvyRepository, Marker, ProjectId, PublicationId, RepositoryId, TaskId,
     config::{GRADLE_ARTIFACT_PATTERN, IDENTIFIER_CHARACTERS, JAVA_VARIANTS, MODULE_SEPARATOR},
 };
 
@@ -69,13 +69,6 @@ impl Identity {
             version: &self.version,
         }
     }
-}
-
-#[derive(Debug)]
-pub struct Marker {
-    pub plugin: PublicationId,
-    pub name: Option<String>,
-    pub description: Option<String>,
 }
 
 #[derive(Debug)]

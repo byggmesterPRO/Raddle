@@ -34,7 +34,7 @@ use super::{
     IvyRepository, IvyRoot, JavaVersion, Javadoc, Launch, LoadError, LoadErrorKind, Module, ModuleDependency,
     NotationError, Path, ProjectId, Projects, Properties, Property, PublicationId, Publish, ReferenceError, Relation,
     Repository, RepositoryId, Scope, StartParameter, StartScripts, TaskId, TaskSpec, Tasks, Test, Toolchains,
-    action::{Descriptor, Development, TaskProperty, TaskType},
+    action::{Descriptor, Development, DevelopmentError, Marker, TaskProperty, TaskType},
     config::{
         self, BASE_EXTENSION, BUILD_FILE, CATALOG_FILE, DESCRIPTION, GROUP, JAVA_EXTENSION, PUBLISHING_EXTENSION,
         SIGNING_EXTENSION, VERSION,

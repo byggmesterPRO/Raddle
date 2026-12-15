@@ -40,7 +40,7 @@ use super::{
     Action, Command, Compatibility, Compile, ConfigurationId, Convention, Copied, FilePattern, FileSource, IvyRoot,
     Javadoc, Launch, LoadError, LoadErrorKind, Path, Plugin, ProjectId, Projects, Properties, PublicationId,
     ReferenceError, Relation, Repository, Scope, StartScripts, TaskId, TaskSpec, Test,
-    action::{Descriptor, Development, TaskProperty, TaskType},
+    action::{Descriptor, Development, DevelopmentError, Marker, TaskProperty, TaskType},
     config,
     dependencies::{
         AttributesSchemaFile, BuildscriptFile, ComponentFile, ConfigurationFile, DependencyNotation, ExclusiveFile,
@@ -51,7 +51,7 @@ use super::{
     plugins::{BaseFile, PluginManagementFile, PluginSpec},
     project::{Include, Layout},
     publishing::{
-        Component, Identity, Marker, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
+        Component, Identity, Publication, PublicationKind, Publications, PublishingRepository, RepositoryRoot,
         is_identifier,
     },
     read,
