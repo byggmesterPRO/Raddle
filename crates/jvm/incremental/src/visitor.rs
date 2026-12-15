@@ -1,5 +1,6 @@
 mod annotations;
 mod bootstrap;
+mod types;
 
 use bumpalo::{
     Bump,
@@ -19,7 +20,6 @@ use super::{
         PATH_ENTRY_SIZE, PLATFORM_PREFIX, PRIVATE, RETENTION, RETENTION_POLICY, SIGNATURE, SOURCE_FILE,
         SOURCE_RETENTION, STRING, TARGET_SIZES, TYPE_ANNOTATIONS, VERSION_SIZE,
     },
-    types,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

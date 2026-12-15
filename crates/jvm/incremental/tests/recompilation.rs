@@ -160,7 +160,7 @@ fn source_changes_recompile_dependents_like_gradle() {
         &data,
         (&KEY, &KEY),
         &sources(&FILES, ""),
-        &output,
+        (&output, None),
         analyzer.classpath(iter::empty()),
     )
     .expect("previous compilation is stored");

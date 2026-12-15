@@ -16,10 +16,11 @@ use parking_lot::Mutex;
 
 use config::{
     ARGUMENTS_FILE_PREFIX, COMPILER_DIRECTORY, CONNECT_TIMEOUT, GREETING, LAUNCH_FLAGS, LINE_END, MAX_REPLY, REGISTRY,
-    SERVER_ENVIRONMENT, STARTING_LOCK, TOKEN_LENGTH, UNAVAILABLE,
+    SERVER_ENVIRONMENT, STARTING_LOCK, TOKEN_LENGTH, UNAVAILABLE, UNRECORDED,
 };
 
 const SOURCE: &str = include_str!("CompilerServer.java");
+const PLUGIN: &str = include_str!("ConstantsPlugin.java");
 
 /// The JDK a compile runs on.
 #[derive(Clone, Copy)]
@@ -27,6 +28,14 @@ pub struct Jdk<'a> {
     pub java: &'a Path,
     pub javac: &'a Path,
     pub major: Option<u32>,
+}
+
+/// What a compile answered: javac's exit code and output, and the uses of constants it saw, one `origin ±user` a
+/// line, when the server could record them.
+pub struct Reply {
+    pub code: i32,
+    pub output: Vec<u8>,
+    pub constants: Option<Vec<u8>>,
 }
 
 /// The compiler servers this build talks to, one per JDK. Persistent servers live in `home` across builds until they
@@ -86,7 +95,7 @@ impl<'h> Compilers<'h> {
 
     /// Compiles with the arguments in `file` on this JDK's server, or `None` when it has no usable server,
     /// so the compile runs as a one-off process. Compiles run side by side, each on its own server thread.
-    pub fn compile(&self, jdk: Jdk<'_>, file: &Path, output: impl FnOnce() -> Vec<u8>) -> Option<(i32, Vec<u8>)> {
+    pub fn compile(&self, jdk: Jdk<'_>, file: &Path, output: impl FnOnce() -> Vec<u8>) -> Option<Reply> {
         let request = file.to_str().filter(|request| !request.contains('\n'))?;
         let key = keyed(jdk.java, self.environment)?;
         let reply = self
@@ -163,16 +172,26 @@ impl Greeted {
 }
 
 impl Sent {
-    fn reply(mut self, mut output: Vec<u8>) -> io::Result<(i32, Vec<u8>)> {
-        let mut header = [[0; 4]; 2];
+    fn reply(mut self, output: Vec<u8>) -> io::Result<Reply> {
+        let mut header = [[0; 4]; 3];
         self.0.read_exact(header.as_flattened_mut())?;
-        let [code, length] = header.map(u32::from_be_bytes);
+        let [code, output_length, constants] = header.map(u32::from_be_bytes);
+        Ok(Reply {
+            code: code.cast_signed(),
+            output: self.part(output_length, output)?,
+            constants: (constants != UNRECORDED)
+                .then(|| self.part(constants, Vec::new()))
+                .transpose()?,
+        })
+    }
+
+    fn part(&mut self, length: u32, mut bytes: Vec<u8>) -> io::Result<Vec<u8>> {
         if length > MAX_REPLY {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        output.resize(usize::try_from(length).unwrap_or(usize::MAX), 0);
-        self.0.read_exact(&mut output)?;
-        Ok((code.cast_signed(), output))
+        bytes.resize(usize::try_from(length).unwrap_or(usize::MAX), 0);
+        self.0.read_exact(&mut bytes)?;
+        Ok(bytes)
     }
 }
 
@@ -206,13 +225,14 @@ pub(crate) fn flag((name, value): (&str, &Path)) -> OsString {
     flag
 }
 
-/// The server for a JDK: the server's source, the JDK's `java` launcher with its size and time, so a JDK replaced in
+/// The server for a JDK: the server's sources, the JDK's `java` launcher with its size and time, so a JDK replaced in
 /// place gets a fresh server and archive, and the environment the server reads.
 fn keyed(java: &Path, environment: blake3::Hash) -> Option<blake3::Hash> {
     let metadata = fs::metadata(java).ok()?;
     let modified = metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     let mut key = blake3::Hasher::new();
     key.update(SOURCE.as_bytes());
+    key.update(PLUGIN.as_bytes());
     key.update(java.as_os_str().as_encoded_bytes());
     key.update(&metadata.len().to_le_bytes());
     key.update(&modified.as_nanos().to_le_bytes());

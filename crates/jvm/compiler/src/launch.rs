@@ -10,12 +10,12 @@ use std::{
 use zip::{ZipWriter, write::SimpleFileOptions};
 
 use super::{
-    Address, Jdk, Registered, SOURCE,
+    Address, Jdk, PLUGIN, Registered, SOURCE,
     config::{
         ATTACHED, CLASS_LIST_INPUT, CLASSES_DIRECTORY, CLASSPATH_FLAG, DESTINATION_FLAG, DUMP_ARCHIVE, IDLE_MILLIS,
-        LOGGING_OFF, PRIME, PRIMED_DIRECTORY, RECORD_CLASSES, REGISTRY, SERVER_ARCHIVE, SERVER_CLASSES, SERVER_FLAGS,
-        SERVER_JAR, SERVER_MAIN, SERVER_SOURCE, SHARED_ARCHIVE, SHARING_VERSION, START_POLL, START_TIMEOUT,
-        TEMPORARY_SUFFIX,
+        LOGGING_OFF, PLUGIN_SERVICE, PLUGIN_SOURCE, PLUGIN_VERSION, PRIME, PRIMED_DIRECTORY, RECORD_CLASSES, REGISTRY,
+        SERVER_ARCHIVE, SERVER_CLASSES, SERVER_FLAGS, SERVER_JAR, SERVER_MAIN, SERVER_SOURCE, SHARED_ARCHIVE,
+        SHARING_VERSION, START_POLL, START_TIMEOUT, TEMPORARY_SUFFIX,
     },
     flag, parsed,
 };
@@ -137,9 +137,16 @@ fn attached(process: &mut Process) -> io::Result<Child> {
 /// sharing, records the classes a first compile loads and dumps them into the server's archive.
 fn installed(jdk: Jdk<'_>, (directory, jar): (&Path, &Path), sharing: bool) -> io::Result<()> {
     let (source, classes) = (directory.join(SERVER_SOURCE), directory.join(CLASSES_DIRECTORY));
+    let plugin = jdk
+        .major
+        .filter(|&major| major >= PLUGIN_VERSION)
+        .map(|_| directory.join(PLUGIN_SOURCE));
     fs::create_dir_all(&classes)?;
     fs::write(&source, SOURCE)?;
-    if !quiet(Process::new(jdk.javac).arg(DESTINATION_FLAG).arg(&classes).arg(&source))?.success() {
+    plugin.as_ref().map_or(Ok(()), |plugin| fs::write(plugin, PLUGIN))?;
+    let mut compiler = Process::new(jdk.javac);
+    compiler.arg(DESTINATION_FLAG).arg(&classes).arg(&source).args(&plugin);
+    if !quiet(&mut compiler)?.success() {
         return Err(io::ErrorKind::InvalidData.into());
     }
     let temporary = temporary(directory, SERVER_JAR);
@@ -149,6 +156,11 @@ fn installed(jdk: Jdk<'_>, (directory, jar): (&Path, &Path), sharing: bool) -> i
         writer.start_file(entry.file_name().to_string_lossy(), SimpleFileOptions::default())?;
         writer.write_all(&fs::read(entry.path())?)
     })?;
+    if plugin.is_some() {
+        let (service, name) = PLUGIN_SERVICE;
+        writer.start_file(service, SimpleFileOptions::default())?;
+        writer.write_all(name)?;
+    }
     writer.finish().map_err(io::Error::other)?;
     let (list, archive) = (directory.join(SERVER_CLASSES), directory.join(SERVER_ARCHIVE));
     fs::remove_file(&archive).unwrap_or_else(drop);

@@ -21,6 +21,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
@@ -31,8 +32,11 @@ import javax.tools.ToolProvider;
  * directory and a source file to compile once, so the classes javac loads can be recorded.
  */
 public final class CompilerServer {
+    /** The uses of constants this thread's compile recorded, or null when no ConstantsPlugin ran in it. */
+    static final ThreadLocal<Set<String>> CONSTANTS = new ThreadLocal<Set<String>>();
     private static final int GREETING = 0x52616464;
     private static final int TOKEN_BYTES = 16;
+    private static final int UNRECORDED = -1;
     private static final int HANDSHAKE_MILLIS = 5000;
     private static final String UNAVAILABLE = "unavailable";
     private static final String FAILED = "failed";
@@ -152,16 +156,22 @@ public final class CompilerServer {
         PrintStream captured = new PrintStream(output, true, "UTF-8");
         CAPTURE.set(output);
         int code;
+        Set<String> constants;
         try {
             code = compiler.run(null, captured, captured, "@" + file);
+            constants = CONSTANTS.get();
         } finally {
             CAPTURE.remove();
+            CONSTANTS.remove();
         }
         captured.flush();
         byte[] bytes = output.toByteArray();
+        byte[] uses = constants == null ? new byte[0] : String.join("\n", constants).getBytes(StandardCharsets.UTF_8);
         reply.writeInt(code);
         reply.writeInt(bytes.length);
+        reply.writeInt(constants == null ? UNRECORDED : uses.length);
         reply.write(bytes);
+        reply.write(uses);
         reply.flush();
     }
 

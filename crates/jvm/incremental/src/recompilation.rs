@@ -3,12 +3,13 @@ use std::path::{Path, PathBuf};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
-    Cause, Digest, Source, analysis,
+    Cause, Digest, Source, Uses, analysis,
     cause::Change,
-    class_set::{ClassSet, Located, Set, located},
+    class_set::{ClassSet, Located, located},
     config::{
         CLASS_EXTENSION, HEADER_EXTENSION, HEADER_SEPARATOR, INNER_CLASS_SEPARATOR, JAVA_EXTENSION, PACKAGE_SEPARATOR,
     },
+    dependents::Set,
 };
 
 #[derive(Debug)]
@@ -16,11 +17,12 @@ pub struct Recompilation<'a> {
     classes: Set<'a>,
     stems: FxHashSet<Located<'a>>,
     output: ClassSet<'a>,
+    uses: Option<Uses<'a>>,
     classpath: ClassSet<'a>,
 }
 
 pub(crate) fn recompile<'a>(
-    (output, previous): (ClassSet<'a>, ClassSet<'a>),
+    (output, uses, previous): (ClassSet<'a>, Option<Uses<'a>>, ClassSet<'a>),
     mut digests: FxHashMap<&'a str, Digest>,
     (classpath, sources): (&ClassSet<'a>, &[Source<'a>]),
     processors: bool,
@@ -30,10 +32,12 @@ pub(crate) fn recompile<'a>(
         classes: Set::default(),
         stems: FxHashSet::default(),
         output,
+        uses,
         classpath: previous,
     };
+    let output = (&spec.output, spec.uses.as_ref());
     spec.classes
-        .extend(analysis::classpath(classpath, &spec.classpath, &spec.output, processing)?.into_all());
+        .extend(analysis::classpath(classpath, &spec.classpath, output, processing)?.into_all());
     sources.iter().try_for_each(|source| {
         let change = match digests.remove(source.relative) {
             None => Some(Change::Added),
@@ -65,7 +69,7 @@ impl<'a> Recompilation<'a> {
             classes.insert(class);
         }
         let constant = analysis::changed_constant(&self.output, &classes);
-        let found = analysis::transitive(&self.output, processing, &classes, constant)?;
+        let found = analysis::transitive((&self.output, self.uses.as_ref()), processing, &classes, constant)?;
         self.classes.extend(classes);
         self.classes.extend(found.into_all());
         if change != Change::Removed {
@@ -84,9 +88,18 @@ impl<'a> Recompilation<'a> {
         self.classes.len()
     }
 
+    /// The previous analysis, which still holds when nothing needed to be compiled.
     #[must_use]
-    pub fn into_analysis(self) -> (ClassSet<'a>, ClassSet<'a>) {
-        (self.output, self.classpath)
+    pub fn into_analysis(self) -> (ClassSet<'a>, Option<Uses<'a>>, ClassSet<'a>) {
+        (self.output, self.uses, self.classpath)
+    }
+
+    /// The uses of constants after this compile, known only while every compile since the last full one knew them.
+    #[must_use]
+    pub fn into_uses(self, compiled: Option<Uses<'a>>) -> Option<Uses<'a>> {
+        compiled
+            .zip(self.uses)
+            .map(|(compiled, previous)| compiled.merged(previous, &self.classes))
     }
 
     pub fn delete<'p, E>(

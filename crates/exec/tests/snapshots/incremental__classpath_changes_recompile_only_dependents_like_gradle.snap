@@ -6,4 +6,4 @@ compiles ["app/Main.java", "app/Other.java"], previous classes on the classpath:
 compiles ["app/Main.java"], previous classes on the classpath: true
 not compiled
 compiles ["app/Main.java"], previous classes on the classpath: true
-compiles ["app/Main.java", "app/Other.java"], previous classes on the classpath: false
+compiles ["app/Main.java"], previous classes on the classpath: true

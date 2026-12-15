@@ -191,3 +191,187 @@ fn classpath_changes_recompile_only_dependents_like_gradle() {
     });
     assert_fixture_snapshot!(LIBRARY, out.join("\n"));
 }
+
+const CONSTANTS: &str = indoc! {r#"
+    --- settings.toml
+    name = "app"
+    include = ["lib"]
+    --- lib/build.toml
+    plugins = ["java"]
+    --- lib/src/main/java/lib/Size.java
+    package lib;
+
+    public final class Size {
+        public static final int WIDTH = 8;
+    }
+    --- build.toml
+    plugins = ["java"]
+    [dependencies]
+    implementation = [{ project = ":lib" }]
+    --- src/main/java/app/Limits.java
+    package app;
+
+    public final class Limits {
+        public static final int LIMIT = 3;
+
+        public static int twice(int value) {
+            return value * 2;
+        }
+    }
+    --- src/main/java/app/Derived.java
+    package app;
+
+    public final class Derived {
+        public static final int NEXT = Limits.LIMIT + 1;
+    }
+    --- src/main/java/app/Reader.java
+    package app;
+
+    final class Reader {
+        int next() {
+            return Derived.NEXT;
+        }
+    }
+    --- src/main/java/app/Direct.java
+    package app;
+
+    import static app.Limits.LIMIT;
+
+    final class Direct {
+        int limit() {
+            return LIMIT;
+        }
+    }
+    --- src/main/java/app/Wide.java
+    package app;
+
+    final class Wide {
+        int width() {
+            return lib.Size.WIDTH;
+        }
+    }
+    --- src/main/java/app/Shape.java
+    package app;
+
+    public interface Shape {
+        int SIDES = Limits.LIMIT + 2;
+    }
+    --- src/main/java/app/Hidden.java
+    package app;
+
+    public class Hidden {
+        private static final int BASE = Limits.LIMIT;
+        public static final int STEP = BASE + 1;
+        protected final int own = Limits.LIMIT;
+    }
+    --- src/main/java/app/ShapeReader.java
+    package app;
+
+    final class ShapeReader {
+        int read() {
+            return Shape.SIDES;
+        }
+    }
+    --- src/main/java/app/StepReader.java
+    package app;
+
+    final class StepReader {
+        int read() {
+            return Hidden.STEP;
+        }
+    }
+    --- src/main/java/app/OwnReader.java
+    package app;
+
+    final class OwnReader extends Hidden {
+        int read() {
+            return own;
+        }
+    }
+    --- src/main/java/app/Old.java
+    package app;
+
+    public class Old {
+        public static final int MODE = 1;
+    }
+    --- src/main/java/app/New.java
+    package app;
+
+    public class New {
+        public static final int MODE = 2;
+    }
+    --- src/main/java/app/Chosen.java
+    package app;
+
+    public class Chosen extends Old {
+        public static final int OTHER = 7;
+    }
+    --- src/main/java/app/Through.java
+    package app;
+
+    final class Through {
+        int read() {
+            return Chosen.MODE;
+        }
+    }
+    --- src/main/java/app/Imported.java
+    package app;
+
+    import static app.Chosen.MODE;
+
+    final class Imported {
+        int read() {
+            return MODE;
+        }
+    }
+    --- src/main/java/app/Alone.java
+    package app;
+
+    final class Alone {
+        static final String NAME = "alone";
+    }
+"#};
+
+#[test]
+fn changed_classes_recompile_only_the_users_of_their_constants_like_gradle() {
+    let dir = unpack(CONSTANTS).expect("fixture unpacks");
+    let dir = dir.path();
+    let limits = "src/main/java/app/Limits.java";
+    let edits = [
+        ("everything", "src/main/java/app/Alone.java", "\"alone\"", "\"alone\""),
+        (
+            "a constant nothing uses",
+            "src/main/java/app/Alone.java",
+            "\"alone\"",
+            "\"other\"",
+        ),
+        ("a method beside a constant", limits, "value * 2", "value + value"),
+        (
+            "the constant, with uses merged from the last compile",
+            limits,
+            "LIMIT = 3",
+            "LIMIT = 5",
+        ),
+        (
+            "the class a constant is read through",
+            "src/main/java/app/Chosen.java",
+            "extends Old",
+            "extends New",
+        ),
+        (
+            "a constant of another project",
+            "lib/src/main/java/lib/Size.java",
+            "WIDTH = 8",
+            "WIDTH = 9",
+        ),
+    ];
+    let out = edits.map(|(change, file, from, to)| {
+        let text = fs::read_to_string(dir.join(file)).expect("source reads");
+        write(dir, file, &text.replace(from, to));
+        let failures = summary(dir)
+            .split_once('\n')
+            .map_or_else(String::new, |(_, failures)| format!("\n{failures}"));
+        format!("{change}: {}{failures}", compiled(dir))
+    });
+    assert_fixture_snapshot!(CONSTANTS, out.join("\n"));
+}

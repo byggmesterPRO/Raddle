@@ -8,7 +8,7 @@ use std::{
 use bumpalo::{Bump, collections::String as ArenaString};
 use raddle_console::{Event, LogLevel};
 use raddle_deps::Session;
-use raddle_java_compiler as compiler;
+use raddle_java_compiler::{self as compiler, Reply};
 use raddle_java_incremental::{Analyzer, Cause, ClassSet, Previous, Recompilation, Source, store};
 use raddle_model::{Action, Build, Compile, TaskId, TaskSpec};
 use raddle_plan::NodeId;
@@ -70,12 +70,12 @@ pub fn run(
         (compile.arguments.as_slice(), compile.module_version.as_deref()),
     );
     let process = (dir, spec.timeout(), node);
-    match decision {
+    let uses = match decision {
         None => {
             fingerprint::clean(dir, record)?;
             fingerprint::remove(&temporary, &data)?;
             let all = sources.paths.iter().map(PathBuf::as_path);
-            compiled(javac, (all, false), process, shared)?;
+            compiled(javac, (all, false), process, shared)?.and_then(|uses| analyzer.uses(&uses))
         }
         Some(recompilation) => {
             let dirs = [
@@ -97,9 +97,10 @@ pub fn run(
                     node,
                     format_args!("None of the classes needs to be compiled! Analysis took {analysis}. \n"),
                 );
-                let (output, classpath) = recompilation.into_analysis();
+                let (output, uses, classpath) = recompilation.into_analysis();
                 let outputs = fingerprint::produced(&fingerprint::outputs(dir, spec, shared.files)?);
-                return store(&data, (&configuration, &outputs), &sources.digests, &output, classpath)
+                let analysis = (&output, uses.as_ref());
+                return store(&data, (&configuration, &outputs), &sources.digests, analysis, classpath)
                     .map(|()| false)
                     .map_err(|source| ActionError::Write { path: data, source });
             }
@@ -110,9 +111,9 @@ pub fn run(
                 node,
                 format_args!("Incremental compilation of {classes} classes completed in {elapsed}.\n"),
             );
-            result?;
+            recompilation.into_uses(result?.and_then(|uses| analyzer.uses(&uses)))
         }
-    }
+    };
     let analyzed = Instant::now();
     let output = analyzer.output(&setup.destination, |file, metadata, hash| {
         if let Ok(stamp) = Stamp::of(metadata) {
@@ -126,7 +127,8 @@ pub fn run(
     );
     let classpath = classpath.unwrap_or_else(|| snapshot_of(&mut analyzer, &setup, shared, node));
     let outputs = fingerprint::produced(&fingerprint::outputs(dir, spec, shared.files)?);
-    store(&data, (&configuration, &outputs), &sources.digests, &output, classpath)
+    let analysis = (&output, uses.as_ref());
+    store(&data, (&configuration, &outputs), &sources.digests, analysis, classpath)
         .map(|()| true)
         .map_err(|source| ActionError::Write { path: data, source })
 }
@@ -160,32 +162,37 @@ fn decide<'a>(
     None
 }
 
+/// Compiles the sources and returns the uses of constants the compiler recorded, if it could.
 fn compiled<'p>(
     (setup, temporary, arguments): (&'p Setup, &Path, (&[String], Option<&str>)),
     (sources, incremental): (impl Iterator<Item = &'p Path>, bool),
     (dir, timeout, node): (&Path, Option<Duration>, NodeId),
     shared: Shared<'_, '_>,
-) -> Result<bool, ActionError> {
+) -> Result<Option<Vec<u8>>, ActionError> {
     let file = javac::arguments(setup, temporary, arguments, sources, incremental)?;
     let root = shared.state.parent().unwrap_or(dir);
     let output = || shared.recycled.try_recv().unwrap_or_default();
     let served = timeout.map_or_else(|| shared.compilers.compile(setup.jdk(), &file, output), |_| None);
-    match served {
-        Some((0, output)) => {
-            shared.emit(node, (Event::STDERR, LogLevel::Quiet), output);
-            Ok(true)
-        }
-        Some((code, output)) => {
-            shared.emit(node, (Event::STDERR, LogLevel::Quiet), output);
-            Err(ActionError::Compilation { code })
-        }
-        None => spawn(
+    let Some(Reply {
+        code,
+        output,
+        constants,
+    }) = served
+    else {
+        return spawn(
             (compiler::launched(&setup.javac, &file), &setup.javac.display()),
             root,
             (timeout, node, LogLevel::Quiet),
             shared,
             |code| ActionError::Compilation { code },
-        ),
+        )
+        .map(|_| None);
+    };
+    shared.emit(node, (Event::STDERR, LogLevel::Quiet), output);
+    if code == 0 {
+        Ok(constants)
+    } else {
+        Err(ActionError::Compilation { code })
     }
 }
 

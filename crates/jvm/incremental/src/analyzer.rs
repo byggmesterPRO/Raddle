@@ -9,7 +9,7 @@ use walkdir::WalkDir;
 use zip::ZipArchive;
 
 use super::{
-    Cause,
+    Cause, Uses,
     accumulator::Accumulator,
     class_set::ClassSet,
     config::{CLASS_EXTENSION, CLASS_SIZE_LIMIT, JAR_EXTENSION, PACKAGE_SEPARATOR},
@@ -39,6 +39,11 @@ impl<'a> Analyzer<'a> {
     /// so they need not be read again.
     pub fn output(&mut self, dir: &Path, mut read: impl FnMut(&Path, &Metadata, [u8; 32])) -> ClassSet<'a> {
         self.analyze(dir, false, &mut read)
+    }
+
+    /// Reads the uses of constants a compile recorded, one `origin ±user` a line.
+    pub fn uses(&mut self, lines: &[u8]) -> Option<Uses<'a>> {
+        Uses::read(&mut self.names, lines)
     }
 
     pub fn classpath<'p>(&mut self, entries: impl DoubleEndedIterator<Item = &'p Path>) -> ClassSet<'a> {

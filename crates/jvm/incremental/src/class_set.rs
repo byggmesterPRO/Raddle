@@ -1,29 +1,20 @@
 use std::{borrow::Cow, collections::hash_map::Entry, iter};
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Cause, Digest, Source,
+    Cause, Digest, Source, Uses,
     config::{INNER_CLASS_SEPARATOR, JAVA_EXTENSION, MODULE_INFO, PACKAGE_INFO, PACKAGE_SEPARATOR},
+    dependents::{Classes, Set},
     visitor::Access,
 };
-
-pub(crate) type Set<'a> = FxHashSet<&'a str>;
 
 pub(crate) type Dependents<'a> = Result<Classes<'a>, Cause<'a>>;
 
 pub(crate) type Located<'a> = (&'a str, &'a str);
 
 type Tables<'a> = (FxHashMap<&'a str, Cow<'a, [u64]>>, FxHashMap<&'a str, &'a str>);
-
-#[derive(Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Classes<'a> {
-    #[serde(borrow)]
-    pub(crate) private: Set<'a>,
-    #[serde(borrow)]
-    pub(crate) accessible: Set<'a>,
-}
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct ClassSet<'a> {
@@ -46,12 +37,6 @@ pub(crate) fn package(class: &str) -> &str {
 pub(crate) fn located(relative: &str) -> Located<'_> {
     let (package, file) = relative.rsplit_once(PACKAGE_SEPARATOR).unwrap_or(("", relative));
     (package, file.strip_suffix(JAVA_EXTENSION).unwrap_or(file))
-}
-
-impl<'a> Classes<'a> {
-    pub(crate) fn into_all(self) -> impl Iterator<Item = &'a str> {
-        self.private.into_iter().chain(self.accessible)
-    }
 }
 
 impl<'a> ClassSet<'a> {
@@ -119,11 +104,7 @@ impl<'a> ClassSet<'a> {
         match self.dependents.get(class) {
             Some(Err(cause)) => Err(*cause),
             Some(Ok(found)) => {
-                found.private.iter().for_each(|&class| visit(Access::Private, class));
-                found
-                    .accessible
-                    .iter()
-                    .for_each(|&class| visit(Access::Accessible, class));
+                found.visit(visit);
                 Ok(())
             }
             None => Ok(()),
@@ -184,7 +165,9 @@ impl<'a> ClassSet<'a> {
         Ok(changed)
     }
 
-    pub(crate) fn reduced(self, output: &Self) -> Self {
+    /// Keeps the classes that can affect the `output`: those it depends on, and those whose constants it uses, or
+    /// every class with constants when their `uses` are unknown.
+    pub(crate) fn reduced(self, output: &Self, uses: Option<&Uses<'a>>) -> Self {
         if self.cause.is_some() {
             return self;
         }
@@ -219,7 +202,10 @@ impl<'a> ClassSet<'a> {
                 pending.extend(forward.get(class).into_iter().flatten().copied());
             }
         }
-        used.extend(constants.keys().copied());
+        match uses {
+            Some(uses) => used.extend(uses.origins()),
+            None => used.extend(constants.keys().copied()),
+        }
         hashes.retain(|class, _| used.contains(class));
         dependents.retain(|class, found| {
             hashes.contains_key(class)

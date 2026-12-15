@@ -4,7 +4,8 @@ use rustc_hash::FxHashMap;
 
 use super::{
     Cause, Digest,
-    class_set::{ClassSet, Classes, Dependents, Set},
+    class_set::{ClassSet, Dependents},
+    dependents::{Classes, Set},
     names::Names,
     visitor::ClassAnalysis,
 };

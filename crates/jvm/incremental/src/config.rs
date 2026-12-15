@@ -48,6 +48,10 @@ pub(crate) const CONTINUATION_MASK: u8 = 0x3F;
 pub(crate) const TWO_BYTE_MASK: u8 = 0x1F;
 pub(crate) const THREE_BYTE_MASK: u8 = 0x0F;
 pub(crate) const CONTINUATION_BITS: u32 = 6;
+/// What parts the class a constant is from and the signed class that uses it.
+pub(crate) const USE_SEPARATOR: char = ' ';
+/// The sign of a user whose own constants are computed from the constant it uses.
+pub(crate) const ACCESSIBLE_USE: &str = "+";
 pub(crate) const CLASS_SIZE_LIMIT: u64 = 1 << 26;
 pub(crate) const SIGNATURE: &str = "Signature";
 pub(crate) const SOURCE_FILE: &str = "SourceFile";

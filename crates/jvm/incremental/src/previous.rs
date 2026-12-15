@@ -7,15 +7,16 @@ use std::{
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize, Serializer};
 
-use super::{Cause, ClassSet, Digest, Recompilation, Source, recompilation};
+use super::{Cause, ClassSet, Digest, Recompilation, Source, Uses, recompilation};
 
 #[derive(Serialize, Deserialize)]
-struct Data<S, C> {
+struct Data<S, C, U> {
     configuration: Digest,
     outputs: Digest,
     sources: S,
     output: C,
     classpath: C,
+    uses: U,
 }
 
 struct Digests<'s, 'a>(&'s [Source<'a>]);
@@ -24,6 +25,7 @@ pub struct Previous<'a> {
     sources: FxHashMap<&'a str, Digest>,
     output: ClassSet<'a>,
     classpath: ClassSet<'a>,
+    uses: Option<Uses<'a>>,
 }
 
 impl Serialize for Digests<'_, '_> {
@@ -34,13 +36,14 @@ impl Serialize for Digests<'_, '_> {
 
 impl<'a> Previous<'a> {
     pub fn decode(bytes: &'a [u8], configuration: &Digest, outputs: &Digest) -> Result<Self, Cause<'a>> {
-        let data = postcard::from_bytes::<Data<FxHashMap<&'a str, Digest>, ClassSet<'a>>>(bytes)
+        let data = postcard::from_bytes::<Data<FxHashMap<&'a str, Digest>, ClassSet<'a>, Option<Uses<'a>>>>(bytes)
             .map_err(|_| Cause::Missing)?;
         (data.configuration == *configuration && data.outputs == *outputs)
             .then_some(Self {
                 sources: data.sources,
                 output: data.output,
                 classpath: data.classpath,
+                uses: data.uses,
             })
             .ok_or(Cause::Unavailable)
     }
@@ -57,7 +60,7 @@ impl<'a> Previous<'a> {
         processors: bool,
     ) -> Result<Recompilation<'a>, Cause<'a>> {
         recompilation::recompile(
-            (self.output, self.classpath),
+            (self.output, self.uses, self.classpath),
             self.sources,
             (classpath, sources),
             processors,
@@ -65,19 +68,20 @@ impl<'a> Previous<'a> {
     }
 }
 
-pub fn store(
+pub fn store<'a>(
     path: &Path,
     (configuration, outputs): (&Digest, &Digest),
     sources: &[Source<'_>],
-    output: &ClassSet<'_>,
-    classpath: ClassSet<'_>,
+    (output, uses): (&ClassSet<'a>, Option<&Uses<'a>>),
+    classpath: ClassSet<'a>,
 ) -> io::Result<()> {
     let data = Data {
         configuration: *configuration,
         outputs: *outputs,
         sources: Digests(sources),
         output,
-        classpath: &classpath.reduced(output),
+        classpath: &classpath.reduced(output, uses),
+        uses,
     };
     postcard::to_io(&data, BufWriter::new(File::create(path)?))
         .map_err(io::Error::other)?

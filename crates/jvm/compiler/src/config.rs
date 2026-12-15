@@ -3,6 +3,11 @@ use std::time::Duration;
 pub(crate) const COMPILER_DIRECTORY: &str = "raddle-java-compiler";
 pub(crate) const SERVER_MAIN: &str = "CompilerServer";
 pub(crate) const SERVER_SOURCE: &str = "CompilerServer.java";
+pub(crate) const PLUGIN_SOURCE: &str = "ConstantsPlugin.java";
+/// Where javac looks up its plugins, and the one it finds there.
+pub(crate) const PLUGIN_SERVICE: (&str, &[u8]) = ("META-INF/services/com.sun.source.util.Plugin", b"ConstantsPlugin\n");
+/// The first JDK whose javac starts plugins by itself; before it, constants stay unrecorded.
+pub(crate) const PLUGIN_VERSION: u32 = 10;
 pub(crate) const CLASSES_DIRECTORY: &str = "classes";
 pub(crate) const PRIMED_DIRECTORY: &str = "primed";
 pub(crate) const SERVER_JAR: &str = "CompilerServer.jar";
@@ -34,6 +39,8 @@ pub(crate) const ARGUMENTS_FILE_PREFIX: &str = "@";
 pub(crate) const LINE_END: &[u8] = b"\n";
 pub(crate) const GREETING: u32 = 0x5261_6464;
 pub(crate) const MAX_REPLY: u32 = 256 << 20;
+/// The length the server sends in place of the uses of constants when it recorded none.
+pub(crate) const UNRECORDED: u32 = u32::MAX;
 /// The server's 16 random bytes, in hex.
 pub(crate) const TOKEN_LENGTH: usize = 32;
 /// Gradle's daemon idle timeout, which also ends its compiler workers.
